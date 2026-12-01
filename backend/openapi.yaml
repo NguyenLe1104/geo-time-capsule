@@ -1,0 +1,271 @@
+openapi: 3.1.0
+info:
+  title: Geo Time Capsule
+  version: 1.0.0
+servers:
+  - url: http://localhost:18080
+security:
+  - bearer: []
+paths:
+  /livez:
+    get:
+      operationId: live
+      security: []
+      responses:
+        '200': { description: Running }
+  /readyz:
+    get:
+      operationId: ready
+      security: []
+      responses:
+        '200': { description: Ready }
+        '503': { description: PostgreSQL or schema unavailable }
+  /v1/me:
+    get:
+      operationId: me
+      responses:
+        '200':
+          description: Current account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/recipients/{username}:
+    get:
+      operationId: recipient
+      parameters:
+        - in: path
+          name: username
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Exact match
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/capsules:
+    post:
+      operationId: createDraft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Draft' }
+      responses:
+        '201': { $ref: '#/components/responses/ID' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/capsules/{id}/uploads:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: uploadTicket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: { enum: [photo, audio] }
+      responses:
+        '200':
+          description: Presigned form fields for the private bucket
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, fields]
+                properties:
+                  url: { type: string, format: uri }
+                  fields: { type: object, additionalProperties: { type: string } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/capsules/{id}/publish:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: publish
+      responses:
+        '200': { $ref: '#/components/responses/ID' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/discovery/nearby:
+    post:
+      operationId: nearby
+      requestBody: { $ref: '#/components/requestBodies/Point' }
+      responses:
+        '200':
+          description: Up to 40 authorized capsules within 2 km
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Card' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/capsules/{id}/radar:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: radar
+      requestBody: { $ref: '#/components/requestBodies/Point' }
+      responses:
+        '200':
+          description: Rounded bearing and distance
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bearing, distance_m]
+                properties:
+                  bearing: { type: integer }
+                  distance_m: { type: integer }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/capsules/{id}/unlock:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: unlock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Point'
+                - type: object
+                  required: [accuracy_m, observed_at]
+                  properties:
+                    accuracy_m: { type: number, exclusiveMinimum: 0 }
+                    observed_at: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Existing or new unlock
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Unlock' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/capsules/{id}/content:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    get:
+      operationId: content
+      responses:
+        '200':
+          description: Message and signed media URLs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [title, message]
+                properties:
+                  title: { type: string }
+                  message: { type: string }
+                  photo_url: { type: string, format: uri }
+                  audio_url: { type: string, format: uri }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/passport:
+    get:
+      operationId: passport
+      parameters:
+        - in: query
+          name: before
+          schema: { type: string, format: date-time }
+          description: Last unlocked_at in the preceding page
+        - in: query
+          name: capsule_id
+          schema: { type: string, format: uuid }
+          description: Supply with before to break ties
+      responses:
+        '200':
+          description: Up to 40 unlocked capsules, descending
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - $ref: '#/components/schemas/Unlock'
+                    - type: object
+                      required: [title]
+                      properties:
+                        title: { type: string }
+        default: { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  requestBodies:
+    Point:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Point' }
+  parameters:
+    ID:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    ID:
+      description: Capsule ID
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [id]
+            properties:
+              id: { type: string, format: uuid }
+    Error:
+      description: unauthorized, not_found, invalid_request, conflict, too_early, outside_radius, invalid_location, locked, invalid_media, or internal_error
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string }
+  schemas:
+    User:
+      type: object
+      required: [id, username]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+    Point:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+    Draft:
+      type: object
+      required: [title, message, center, visibility, discovery_mode, radius_m, unlock_at]
+      properties:
+        id: { type: string, format: uuid, description: Client key for safe draft retries }
+        title: { type: string, minLength: 1, maxLength: 100 }
+        message: { type: string, maxLength: 4000 }
+        center: { $ref: '#/components/schemas/Point' }
+        visibility: { enum: [public, private] }
+        recipient_id: { type: string, format: uuid }
+        discovery_mode: { enum: [pin, radar] }
+        radius_m: { type: integer, minimum: 20, maximum: 500 }
+        unlock_at: { type: string, format: date-time }
+    Card:
+      type: object
+      required: [id, title, visibility, discovery_mode, radius_m, unlock_at, distance_m]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        center: { $ref: '#/components/schemas/Point' }
+        visibility: { enum: [public, private] }
+        discovery_mode: { enum: [pin, radar] }
+        radius_m: { type: integer }
+        distance_m: { type: integer }
+        unlock_at: { type: string, format: date-time }
+    Unlock:
+      type: object
+      required: [capsule_id, unlocked_at]
+      properties:
+        capsule_id: { type: string, format: uuid }
+        unlocked_at: { type: string, format: date-time }

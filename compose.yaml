@@ -1,0 +1,191 @@
+name: geo-time-capsule
+
+x-app: &app
+  image: geo-time-capsule-backend:local
+  build: ./backend
+  environment: &app-env
+    DATABASE_URL: postgres://capsule:${POSTGRES_PASSWORD:-capsule-local}@postgres:5432/capsule?sslmode=disable
+    OIDC_ISSUER: http://${CAPSULE_HOST:-localhost}:18081/realms/capsules
+    OIDC_JWKS_URL: http://keycloak:8080/realms/capsules/protocol/openid-connect/certs
+    REDIS_GEO_URL: redis://redis-geo:6379/0
+    REDIS_JOBS_URL: redis://redis-jobs:6379/0
+    KAFKA_BROKERS: kafka:9092
+    S3_ENDPOINT: http://minio:9000
+    S3_PUBLIC_ENDPOINT: http://${CAPSULE_HOST:-localhost}:19000
+    AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-capsule-local}
+    AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-capsule-local-storage}
+    AWS_REGION: us-east-1
+
+services:
+  postgres:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_USER: capsule
+      POSTGRES_DB: capsule
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-capsule-local}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak-local}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./infra/postgres/init-keycloak.sh:/docker-entrypoint-initdb.d/20-keycloak.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U capsule -d capsule"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  redis-geo:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", ""]
+  redis-jobs:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-jobs:/data
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.6.1
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak-local}
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-keycloak-admin-local}
+      KC_HOSTNAME: http://${CAPSULE_HOST:-localhost}:18081
+    ports:
+      - "${CAPSULE_BIND:-127.0.0.1}:18081:8080"
+    volumes:
+      - ./infra/keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/bin/bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /realms/capsules/.well-known/openid-configuration HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3; read -r status <&3; [[ $$status == *' 200 '* ]]"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  kafka:
+    image: apache/kafka:4.4.0
+    environment:
+      CLUSTER_ID: yVQnXUTuS0Sc7Yb76lN6yQ
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+    volumes:
+      - kafka:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 10s
+      timeout: 8s
+      retries: 15
+  kafka-init:
+    image: apache/kafka:4.4.0
+    entrypoint: ["/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--create", "--if-not-exists", "--topic", "capsule.events.v1", "--partitions", "3", "--replication-factor", "1"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+  minio:
+    build: ./infra/minio
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-capsule-local}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-capsule-local-storage}
+    ports:
+      - "${CAPSULE_BIND:-127.0.0.1}:19000:9000"
+    volumes:
+      - minio:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+  migrate:
+    <<: *app
+    command: ["migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  storage-init:
+    <<: *app
+    command: ["init-s3"]
+    depends_on:
+      minio:
+        condition: service_healthy
+  api:
+    <<: *app
+    command: ["api"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      storage-init:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
+      redis-geo:
+        condition: service_started
+    ports:
+      - "${CAPSULE_BIND:-127.0.0.1}:18080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+  worker:
+    <<: *app
+    command: ["worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
+      redis-geo:
+        condition: service_started
+      redis-jobs:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/metrics"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  seed:
+    <<: *app
+    profiles: ["tools"]
+    command: ["seed"]
+    environment:
+      <<: *app-env
+      DEMO_LAT: ${DEMO_LAT:-16.0610}
+      DEMO_LNG: ${DEMO_LNG:-108.2270}
+      DEMO_COUNT: ${DEMO_COUNT:-2}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  prometheus:
+    image: prom/prometheus:v3.5.1
+    volumes:
+      - ./infra/prometheus/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - prometheus:/prometheus
+  grafana:
+    image: grafana/grafana:12.1.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-grafana-local}
+    ports:
+      - "127.0.0.1:13000:3000"
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/etc/grafana/dashboards:ro
+
+volumes:
+  postgres:
+  redis-jobs:
+  kafka:
+  minio:
+  prometheus:
+  grafana:

@@ -1,5 +1,9 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+## Project handoff
+
+Read [PROJECT_PLAN.md](PROJECT_PLAN.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md) before resuming project work. The plan records the product scope and architecture for the Expo app and Go backend. The status file records completed checks and the next acceptance milestone. Use [README.md](README.md) for setup and test commands.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:

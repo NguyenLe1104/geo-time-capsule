@@ -1,0 +1,78 @@
+import { fetch as expoFetch } from 'expo/fetch';
+import { File } from 'expo-file-system';
+import type { DiscoveryDocument } from 'expo-auth-session';
+import { z } from 'zod';
+
+import { env } from '@/core/config/env';
+import { cardSchema, contentSchema, entrySchema, idSchema, radarSchema, unlockSchema, uploadSchema, userSchema, type Draft, type Point } from '@/domain/capsule';
+import { accessToken } from './session';
+
+const messages: Record<string, string> = {
+  unauthorized: 'Phiên hết hạn. Hãy đăng nhập lại.',
+  not_found: 'Không tìm thấy hộp hoặc người nhận.',
+  invalid_request: 'Kiểm tra dữ liệu đã nhập.',
+  too_early: 'Chưa đến giờ mở hộp.',
+  outside_radius: 'Hãy tiến gần hộp thêm một chút.',
+  invalid_location: 'GPS chưa đủ chính xác. Hãy lấy lại vị trí ngoài trời.',
+  locked: 'Bạn cần mở hộp trước khi xem nội dung.',
+  invalid_media: 'Tệp tải lên không hợp lệ hoặc chưa hoàn tất.',
+  conflict: 'Dữ liệu đã thay đổi. Hãy kiểm tra rồi thử lại.',
+};
+
+export class APIError extends Error {
+  constructor(readonly code: string) {
+    super(messages[code] ?? 'Máy chủ tạm thời gặp lỗi. Hãy thử lại.');
+  }
+}
+
+export function createAPI(discovery: DiscoveryDocument) {
+  async function request<T>(path: string, schema: z.ZodType<T>, body?: object): Promise<T> {
+    const send = async (force: boolean) => {
+      const token = await accessToken(discovery, force);
+      if (!token) throw new APIError('unauthorized');
+      return fetch(env.EXPO_PUBLIC_API_BASE_URL.replace(/\/$/, '') + '/v1' + path, {
+        method: body ? 'POST' : 'GET',
+        headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    };
+    let response = await send(false);
+    if (response.status === 401) response = await send(true);
+    if (!response.ok) {
+      const failure: unknown = await response.json().catch(() => null);
+      const details = z.object({ error: z.string() }).safeParse(failure);
+      throw new APIError(details.success ? details.data.error : 'unknown');
+    }
+    return schema.parse(await response.json());
+  }
+
+  return {
+    me: () => request('/me', userSchema),
+    recipient: (username: string) => request('/recipients/' + encodeURIComponent(username), userSchema),
+    create: (draft: Draft) => request('/capsules', idSchema, draft),
+    upload: async (id: string, kind: 'photo' | 'audio', uri: string) => {
+      const ticket = await request('/capsules/' + id + '/uploads', uploadSchema, { kind });
+      const file = new File(uri);
+      if (!file.size || file.size > (kind === 'photo' ? 8 : 3) * 1024 * 1024) {
+        throw new Error('Tệp vượt giới hạn kích thước hoặc đã bị xóa.');
+      }
+      const form = new FormData();
+      Object.entries(ticket.fields).forEach(([key, value]) => form.append(key, value));
+      form.append('file', file, kind === 'photo' ? 'photo.jpg' : 'audio.m4a');
+      const uploaded = await expoFetch(ticket.url, { method: 'POST', body: form });
+      if (!uploaded.ok) throw new Error('Tải tệp lên thất bại. Hãy thử lại.');
+    },
+    publish: (id: string) => request('/capsules/' + id + '/publish', idSchema, {}),
+    nearby: (point: Point) => request('/discovery/nearby', z.array(cardSchema), point),
+    radar: (id: string, point: Point) => request('/capsules/' + id + '/radar', radarSchema, point),
+    unlock: (id: string, sample: Point & { accuracy_m: number; observed_at: string }) =>
+      request('/capsules/' + id + '/unlock', unlockSchema, sample),
+    content: (id: string) => request('/capsules/' + id + '/content', contentSchema),
+    passport: (cursor?: z.infer<typeof unlockSchema>) => {
+      const query = cursor ? '?' + new URLSearchParams({ before: cursor.unlocked_at, capsule_id: cursor.capsule_id }) : '';
+      return request('/passport' + query, z.array(entrySchema));
+    },
+  };
+}
+
+export type CapsuleAPI = ReturnType<typeof createAPI>;

@@ -1,0 +1,94 @@
+{
+  "realm": "capsules",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": false,
+  "clients": [
+    {
+      "clientId": "capsule-api",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "capsule-mobile",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "com.geotimecapsule.app://oauthredirect"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "com.geotimecapsule.app://oauthredirect"
+      },
+      "protocolMappers": [
+        {
+          "name": "capsule-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "capsule-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "9703c292-3e43-459c-83cb-3224e606e901",
+      "username": "alice",
+      "enabled": true,
+      "firstName": "alice",
+      "lastName": "Demo",
+      "email": "alice@example.test",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "capsule-demo",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "9703c292-3e43-459c-83cb-3224e606e902",
+      "username": "bob",
+      "enabled": true,
+      "firstName": "bob",
+      "lastName": "Demo",
+      "email": "bob@example.test",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "capsule-demo",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "9703c292-3e43-459c-83cb-3224e606e903",
+      "username": "charlie",
+      "enabled": true,
+      "firstName": "charlie",
+      "lastName": "Demo",
+      "email": "charlie@example.test",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "capsule-demo",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

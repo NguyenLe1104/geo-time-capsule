@@ -1,56 +1,83 @@
-# Welcome to your Expo app 👋
+# Geo-fenced Time Capsule
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Ứng dụng React Native cho phép chôn lời nhắn, ảnh và audio, sau đó mở bằng hai điều kiện vị trí và thời gian. Backend Go chạy cùng Keycloak, PostgreSQL/PostGIS, Redis GEO, Asynq, Kafka, MinIO, Prometheus và Grafana.
 
-## Get started
+Nếu tiếp tục dự án từ một bản clone mới, đọc [kế hoạch tổng thể](PROJECT_PLAN.md) để nắm mục tiêu và kiến trúc, rồi xem [trạng thái bàn giao](PROJECT_STATUS.md) để chọn bước tiếp theo.
 
-1. Install dependencies
+## Chạy backend trên máy phát triển
 
-   ```bash
-   npm install
-   ```
+Yêu cầu Docker Compose và Node.js 24. Go 1.26 dùng khi chạy test ngoài container.
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```powershell
+Copy-Item .env.example .env
+docker compose up -d --build --wait --wait-timeout 240
+docker compose run --rm seed
+node scripts/smoke.mjs
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Lần đầu Compose dựng MinIO từ bản phát hành nguồn ghim phiên bản. Các tài khoản lab là `alice`, `bob`, `charlie` và dùng mật khẩu `capsule-demo`. Hộp riêng tư seed thuộc về Bob. Đặt `DEMO_LAT`, `DEMO_LNG` theo nơi thử nghiệm trước khi seed. Công cụ seed tạo ID cố định để giữ nguyên dữ liệu khi chạy lại với cùng tọa độ.
 
-### Other setup steps
+| Dịch vụ | Địa chỉ mặc định |
+|---|---|
+| Go API | `http://localhost:18080/readyz` |
+| Keycloak | `http://localhost:18081/realms/capsules` |
+| S3 | `http://localhost:19000` |
+| Grafana | `http://localhost:13000` với `admin` / `grafana-local` |
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Chạy trên Android
 
-## Learn more
+1. Đặt `CAPSULE_HOST` bằng IPv4 LAN của máy Windows và `CAPSULE_BIND=0.0.0.0` trong `.env`. Thay `localhost` bằng cùng IP ở `EXPO_PUBLIC_API_BASE_URL` và `EXPO_PUBLIC_OIDC_ISSUER`. Đặt máy và điện thoại trên cùng Wi-Fi riêng và cho phép thiết bị vào các cổng 18080, 18081 và 19000. Chạy lại `docker compose up -d` sau khi đổi địa chỉ.
+2. Chạy `npm.cmd ci` và đăng nhập bằng `npx.cmd --yes eas-cli@latest login`. Dùng `npx.cmd --yes eas-cli@latest init` hoặc tạo project trên Expo Dashboard. Đặt `$env:EAS_PROJECT_ID` và `$env:EXPO_ACCOUNT_OWNER` trong phiên PowerShell chạy EAS CLI để cấu hình TypeScript nhận được thông tin liên kết. Trên Expo Dashboard, cấu hình hai biến đó cùng `EXPO_PUBLIC_API_BASE_URL`, `EXPO_PUBLIC_OIDC_ISSUER`, `EXPO_PUBLIC_OIDC_CLIENT_ID` và `GOOGLE_MAPS_API_KEY` cho môi trường của profile.
+3. Chạy `npx.cmd --yes eas-cli@latest build --platform android --profile preview-lan`. Cài APK lên thiết bị. Dùng Google Maps key giới hạn cho `com.geotimecapsule.app` và SHA-1 của keystore đã ký APK. Khi chưa có Maps key, danh sách và radar vẫn hoạt động.
+4. Với development client, build profile `development`, cài app rồi chạy `npx.cmd expo start --dev-client`. Dùng lệnh `npx` trên macOS/Linux. Trên iOS, cấu hình signing và thiết bị đã đăng ký, dùng profile `development`, Apple Maps và backend HTTPS mà thiết bị truy cập được. Đặt issuer HTTPS tương ứng trong Keycloak và Go trước khi build.
 
-To learn more about developing your project with Expo, look at the following resources:
+Expo dùng Continuous Native Generation. Cấu hình backend được nhúng lúc bundle nên cần build lại APK standalone khi đổi địa chỉ LAN. HTTP, Keycloak chế độ dev và thông tin đăng nhập mặc định chỉ dành cho lab.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Demo và kiểm tra
 
-## Join the community
+- Alice đăng nhập, tạo hộp công khai có ghim và một hộp riêng tư radar cho Bob. Đăng nhập Bob để tra radar và đăng nhập Charlie để kiểm tra quyền.
+- Dùng bán kính 100 m và chọn giờ mở cách hiện tại vài phút. Thử mở trước giờ, sau đó thử từ ngoài vùng và ở gần tâm với GPS tốt. Kiểm tra ảnh, audio và danh sách Hộ chiếu sau khi worker đồng bộ.
+- Bật báo hộp gần đây khi còn ngoài vùng, cấp quyền vị trí nền và thông báo, rồi để app ở nền và đi vào vùng đã đăng ký. Nghiệm thu thêm trường hợp từ chối quyền và mở lại app sau force-stop.
+- `node scripts/smoke.mjs` kiểm tra backend bằng Authorization Code + PKCE thật, từ tạo hộp đến version media, xác thực người nhận và Hộ chiếu. `go test ./...` trong `backend` kiểm tra khóa kép. Chạy `npx.cmd tsc --noEmit` và `npx.cmd expo lint` cho mobile.
 
-Join our community of developers creating universal apps.
+## Dữ liệu và đường đi của sự kiện
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```mermaid
+erDiagram
+  USERS ||--o{ CAPSULES : creates
+  USERS |o--o{ CAPSULES : receives
+  CAPSULES ||--o{ MEDIA : contains
+  CAPSULES ||--o{ UNLOCKS : grants
+  USERS ||--o{ UNLOCKS : holds
+  UNLOCKS ||--o| PASSPORT : projects
+  CAPSULES ||--o{ OUTBOX : publishes
+```
+
+Go API ghi trạng thái nghiệp vụ và outbox trong cùng transaction. Worker chuyển sự kiện `capsule.published`, `capsule.time_reached`, `capsule.unlocked` sang Kafka. Consumer độc lập cập nhật Redis GEO, lên lịch Asynq hoặc xây dựng Hộ chiếu. Các cập nhật dựa vào ID và khóa duy nhất để chịu được phát lại. PostGIS quyết định khoảng cách và quyền đọc. API dựa vào thời gian PostgreSQL để mở hộp. Đặc tả API nằm ở [OpenAPI](backend/openapi.yaml).
+
+## Runbook và ôn phỏng vấn
+
+| Tình huống | Kiểm tra và phục hồi |
+|---|---|
+| Redis GEO dừng | Chạy `docker compose stop redis-geo` và thử discovery. API dùng PostGIS. Chạy `docker compose start redis-geo` và chờ worker dựng lại chỉ mục trong khoảng 30 giây. |
+| Kafka dừng | Dùng Grafana xem tuổi outbox khi chôn hoặc mở hộp. Khởi động Kafka để relay phát lại và kiểm tra Hộ chiếu. |
+| Worker dừng qua giờ hẹn | Thử mở sau giờ hẹn. Bật lại worker và kiểm tra `capsule_schedule_delay_seconds` cùng sự kiện báo đến hạn. |
+| Upload lỗi | Kiểm tra URL ký dùng host của thiết bị và cho phép cổng 19000. Tải lại tệp rồi thử chôn lại. |
+| Đo discovery | Đặt `DEMO_COUNT=100` trước khi seed, chạy `node scripts/discovery-load.mjs`. Chạy lại khi Redis GEO dừng, đối chiếu p95 và số lỗi. |
+
+`node scripts/recovery.mjs` tự diễn tập dừng và khởi động lại worker, Redis GEO và Kafka trên stack Compose cục bộ.
+
+Lần đo ngày 01/12/2026 dùng Docker với 12 vCPU và khoảng 9,7 GiB RAM được cấp. Với 100 hộp seed, 20 client đồng thời và 400 yêu cầu mỗi lượt, p95 là **53 ms** qua Redis GEO và **243 ms** khi dùng PostGIS dự phòng. Cả hai lượt đều có 0 lỗi.
+
+Mỗi tuần có một bài demo và một câu hỏi để luyện trình bày.
+
+1. **Nền tảng** · Vẽ ranh giới HTTP, use case và repository. Giải thích healthcheck và migration.
+2. **OIDC** · Tái hiện đăng nhập PKCE. Giải thích issuer, audience, expiry và JWKS.
+3. **PostGIS** · Dùng `EXPLAIN ANALYZE` cho truy vấn lân cận. Giải thích điều gì xảy ra khi hai yêu cầu mở cùng lúc.
+4. **S3** · Ghi đè một object sau khi chôn rồi đọc lại. Giải thích giao dịch giữa PostgreSQL và object store.
+5. **Redis GEO** · Đo cache nóng và đường dự phòng. Nêu mức chậm cập nhật có thể chấp nhận.
+6. **Asynq và Kafka** · Dừng Kafka hoặc worker. Giải thích dual write, redelivery và idempotency.
+7. **Chạy nền và observability** · Thử màn hình tắt rồi mô tả tại sao app đã force-stop cần người dùng mở lại. Chọn metric để khoanh vùng lỗi.
+8. **System design** · Demo 5 phút, sau đó trình bày cách hệ thống chịu tải gấp 10 và các điều kiện khôi phục dữ liệu.
+
+Trước khi triển khai công khai, dựng HTTPS, đổi MinIO lab sang S3 được bảo trì, tạo credential riêng cho dịch vụ, thử khôi phục backup và bổ sung xóa dữ liệu cùng báo cáo nội dung. Polaroid, chuỗi nhiệm vụ và thử nghiệm tín hiệu chống giả GPS là các mốc sản phẩm tiếp theo.

@@ -1,0 +1,9 @@
+global:
+  scrape_interval: 5s
+scrape_configs:
+  - job_name: capsule-api
+    static_configs:
+      - targets: ["api:9090"]
+  - job_name: capsule-worker
+    static_configs:
+      - targets: ["worker:9090"]
