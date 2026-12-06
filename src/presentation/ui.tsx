@@ -1,4 +1,4 @@
-import type { PropsWithChildren } from 'react';
+import { useState, type PropsWithChildren } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 export function Page({ children }: PropsWithChildren) {
@@ -14,8 +14,11 @@ export function Copy({ children }: PropsWithChildren) {
 }
 
 export function Action({ label, onPress, disabled, subtle }: { label: string; onPress: () => void; disabled?: boolean; subtle?: boolean }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
-    style={({ pressed }) => [styles.action, subtle && styles.subtle, (pressed || disabled) && styles.dim]}>
+  const [pressed, setPressed] = useState(false);
+  // NativeWind's JSX runtime drops function-style `style` on Pressable, so keep the style static.
+  return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+    onPressIn={() => setPressed(true)} onPressOut={() => setPressed(false)}
+    style={[styles.action, subtle && styles.subtle, (pressed || disabled) && styles.dim]}>
     <Text style={[styles.actionText, subtle && styles.subtleText]}>{label}</Text>
   </Pressable>;
 }
