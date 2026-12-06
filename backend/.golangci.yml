@@ -1,0 +1,72 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - contextcheck
+    - depguard
+    - errorlint
+    - gosec
+    - nilerr
+    - noctx
+    - rowserrcheck
+    - sqlclosecheck
+    - unconvert
+
+  settings:
+    depguard:
+      rules:
+        capsule-core:
+          files:
+            - "**/internal/capsule/**"
+          deny:
+            - pkg: "net/http"
+              desc: "internal/capsule must stay free of HTTP transport dependencies"
+            - pkg: "geotimecapsule/internal/store"
+              desc: "dependency rule: core must not import adapter store"
+            - pkg: "geotimecapsule/internal/transport"
+              desc: "dependency rule: core must not import adapter transport"
+            - pkg: "geotimecapsule/internal/worker"
+              desc: "dependency rule: core must not import adapter worker"
+            - pkg: "github.com/jackc/"
+              desc: "dependency rule: core must not import PostgreSQL driver"
+            - pkg: "github.com/redis/"
+              desc: "dependency rule: core must not import Redis client"
+            - pkg: "github.com/aws/"
+              desc: "dependency rule: core must not import AWS/S3 SDK"
+            - pkg: "github.com/hibiken/asynq"
+              desc: "dependency rule: core must not import Asynq"
+            - pkg: "github.com/twmb/franz-go"
+              desc: "dependency rule: core must not import Kafka client"
+            - pkg: "github.com/coreos/go-oidc"
+              desc: "dependency rule: core must not import OIDC verifier"
+
+    errcheck:
+      check-type-assertions: true
+      exclude-functions:
+        # pgx.Tx.Rollback returns pgx.ErrTxClosed after Commit; defer tx.Rollback(ctx) is idiomatic.
+        - (github.com/jackc/pgx/v5.Tx).Rollback
+
+    staticcheck:
+      checks:
+        - all
+        # Internal packages do not require godoc package comments.
+        - -ST1000
+        # Explicit embedded field selectors (e.g. sample.Point.Valid()) improve readability.
+        - -QF1008
+
+  exclusions:
+    rules:
+      # Test files may construct ad-hoc inputs and ignore helper returns.
+      - path: "_test\\.go$"
+        linters:
+          - gosec
+          - errcheck
+
+formatters:
+  enable:
+    - gofmt

@@ -79,7 +79,7 @@ func run(ctx context.Context, mode string) error {
 		return err
 	}
 	cache := redis.NewClient(redisOptions)
-	defer cache.Close()
+	defer func() { _ = cache.Close() }()
 	geo := store.RedisGeo{Redis: cache}
 	metrics := serve(ctx, ":9090", promhttp.Handler())
 	defer func() { _ = metrics.Close() }()
@@ -100,7 +100,7 @@ func run(ctx context.Context, mode string) error {
 		api := transport.API{Store: db, UseCases: capsule.Service{Repo: db, Objects: s, Geo: geo}, Verifier: verifier}
 		server := serve(ctx, ":8080", api.Handler())
 		<-ctx.Done()
-		return shutdown(server)
+		return shutdown(ctx, server)
 	case "worker":
 		jobs, err := asynq.ParseRedisURI(value("REDIS_JOBS_URL", "redis://localhost:6379/1"))
 		if err != nil {
@@ -122,10 +122,10 @@ func serve(ctx context.Context, addr string, h http.Handler) *http.Server {
 	return server
 }
 
-func shutdown(server *http.Server) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+func shutdown(ctx context.Context, server *http.Server) error {
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	return server.Shutdown(ctx)
+	return server.Shutdown(shutdownCtx)
 }
 
 func storage(ctx context.Context) (store.S3, error) {

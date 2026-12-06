@@ -40,7 +40,7 @@ func (w Worker) Run(ctx context.Context) error {
 	}
 	defer producer.Close()
 	tasks := asynq.NewClient(w.RedisJobs)
-	defer tasks.Close()
+	defer func() { _ = tasks.Close() }()
 	server := asynq.NewServer(w.RedisJobs, asynq.Config{Concurrency: 4, ShutdownTimeout: 5 * time.Second})
 	router := asynq.NewServeMux()
 	router.HandleFunc(TaskType, func(ctx context.Context, task *asynq.Task) error {

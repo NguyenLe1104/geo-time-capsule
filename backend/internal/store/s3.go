@@ -70,7 +70,7 @@ func (s S3) Validate(ctx context.Context, a capsule.Attachment) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	defer part.Body.Close()
+	defer func() { _ = part.Body.Close() }()
 	prefix, err := io.ReadAll(io.LimitReader(part.Body, 512))
 	if err != nil {
 		return "", err

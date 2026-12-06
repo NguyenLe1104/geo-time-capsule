@@ -259,7 +259,7 @@ func fail(w http.ResponseWriter, err error) {
 		{capsule.ErrEarly, 409}, {capsule.ErrOutside, 422}, {capsule.ErrLocation, 422}, {capsule.ErrMedia, 422},
 	} {
 		if errors.Is(err, rule.err) {
-			if rule.err == capsule.ErrEarly || rule.err == capsule.ErrOutside || rule.err == capsule.ErrLocation {
+			if errors.Is(rule.err, capsule.ErrEarly) || errors.Is(rule.err, capsule.ErrOutside) || errors.Is(rule.err, capsule.ErrLocation) {
 				rejected.WithLabelValues(rule.err.Error()).Inc()
 			}
 			reply(w, rule.status, map[string]string{"error": rule.err.Error()})
