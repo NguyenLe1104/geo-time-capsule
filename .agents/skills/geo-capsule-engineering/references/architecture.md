@@ -3,11 +3,11 @@
 ## Backend (Go module `geotimecapsule`)
 
 ```text
-cmd/capsule/main.go        composition root: reads env, builds pgxpool/redis/s3/oidc, picks the mode
-internal/capsule           CORE: entities, errors, CanUnlock, Service (use cases), port interfaces
-internal/transport         HTTP adapter: auth (JWT verify), decode/validate input, call Service, map errors
-internal/store             adapter: Postgres (repository + outbox), RedisGeo, S3
-internal/worker            background adapter: outbox relay → Kafka, consumers, Asynq, rebuild GEO
+cmd/capsule/main.go        composition root: reads env, builds pgxpool/redis/s3/oidc, wires adapters
+internal/capsule           CORE: entity.go, errors.go, rules.go, ports.go, service.go (zero infra imports)
+internal/transport         HTTP adapter: http.go, auth.go, dto.go, handlers.go (JWT verify, DTOs, calls Service)
+internal/store             infra adapter: postgres.go (repository + readyz), events.go (outbox), redis.go, s3.go
+internal/worker            background adapter: worker.go, consumer.go (outbox relay → Kafka, consumers, Asynq)
 ```
 
 Allowed import direction:
@@ -21,12 +21,11 @@ flowchart LR
   transport --> capsule
   store --> capsule
   worker --> capsule
-  worker --> store
 ```
 
 - `capsule` imports only the stdlib and small pure libraries (`uuid`). Enforced mechanically by both `depguard` in `backend/.golangci.yml` and the `go list -deps` check in `verify.ps1`.
-- `transport` currently calls `store.Postgres` directly for `Account`, `Recipient`, `Passport` and `readyz`. Do not add more direct calls of this kind; new read logic goes through a `Service` method with a `Repository` interface.
-- Interfaces are declared on the consumer side (in `capsule`), not in `store`.
+- `transport` and `worker` never import `store` (enforced by `depguard` in `backend/.golangci.yml`). All business reads/writes go through `capsule.Service` or narrow consumer-side port interfaces (`transport.ReadinessChecker`, `worker.Store`, `worker.GeoCache`).
+- Interfaces are declared on the consumer side (`capsule`, `transport`, `worker`), not in `store`.
 
 ## Mobile (Expo SDK 58, Expo Router, `src/`)
 

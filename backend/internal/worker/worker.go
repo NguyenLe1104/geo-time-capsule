@@ -6,29 +6,80 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"sync"
 	"time"
 
 	"geotimecapsule/internal/capsule"
-	"geotimecapsule/internal/store"
 	"github.com/hibiken/asynq"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/twmb/franz-go/pkg/kgo"
 )
 
-const Topic = "capsule.events.v1"
-const TaskType = "capsule:reach-time"
+const (
+	Topic    = "capsule.events.v1"
+	TaskType = "capsule:reach-time"
+)
 
-var dueLag = prometheus.NewHistogram(prometheus.HistogramOpts{Name: "capsule_schedule_delay_seconds", Help: "Delay from scheduled time to database notification", Buckets: []float64{.5, 1, 5, 10, 15, 30, 60, 120, 600}})
-var outboxAge = prometheus.NewGauge(prometheus.GaugeOpts{Name: "capsule_outbox_oldest_seconds", Help: "Age of the oldest unpublished event"})
-var consumerLag = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "capsule_kafka_consumer_lag", Help: "Records behind the partition high watermark"}, []string{"group", "partition"})
+var (
+	dueLag = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "capsule_schedule_delay_seconds",
+		Help:    "Delay from scheduled time to database notification",
+		Buckets: []float64{.5, 1, 5, 10, 15, 30, 60, 120, 600},
+	})
+	outboxAge = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "capsule_outbox_oldest_seconds",
+		Help: "Age of the oldest unpublished event",
+	})
+	consumerLag = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "capsule_kafka_consumer_lag",
+		Help: "Records behind the partition high watermark",
+	}, []string{"group", "partition"})
+)
 
-func init() { prometheus.MustRegister(dueLag, outboxAge, consumerLag) }
+func init() {
+	prometheus.MustRegister(dueLag, outboxAge, consumerLag)
+}
+
+type Store interface {
+	Relay(ctx context.Context, publish func(capsule.Event) error) (bool, error)
+	Oldest(ctx context.Context) (float64, error)
+	Timetable(ctx context.Context, id string) (time.Time, error)
+	MarkDue(ctx context.Context, id string) ([]float64, error)
+	ProjectPassport(ctx context.Context, event capsule.Event) error
+	GeoEntries(ctx context.Context, id string) ([]capsule.GeoEntry, error)
+}
+
+type GeoCache interface {
+	Add(ctx context.Context, entries []capsule.GeoEntry) error
+	Rebuild(ctx context.Context, entries []capsule.GeoEntry) error
+}
+
+type Scheduler interface {
+	ScheduleDue(ctx context.Context, capsuleID string, at time.Time) error
+}
+
+type asynqScheduler struct {
+	client *asynq.Client
+}
+
+func (s asynqScheduler) ScheduleDue(ctx context.Context, capsuleID string, at time.Time) error {
+	_, err := s.client.EnqueueContext(
+		ctx,
+		asynq.NewTask(TaskType, []byte(capsuleID)),
+		asynq.TaskID("time-"+capsuleID),
+		asynq.ProcessAt(at),
+		asynq.MaxRetry(8),
+		asynq.Timeout(15*time.Second),
+	)
+	if errors.Is(err, asynq.ErrTaskIDConflict) {
+		return nil
+	}
+	return err
+}
 
 type Worker struct {
-	DB        store.Postgres
-	Geo       store.RedisGeo
+	Store     Store
+	Geo       GeoCache
 	RedisJobs asynq.RedisConnOpt
 	Brokers   []string
 }
@@ -36,11 +87,14 @@ type Worker struct {
 func (w Worker) Run(ctx context.Context) error {
 	producer, err := kgo.NewClient(kgo.SeedBrokers(w.Brokers...), kgo.RecordDeliveryTimeout(5*time.Second))
 	if err != nil {
-		return err
+		return fmt.Errorf("create kafka producer: %w", err)
 	}
 	defer producer.Close()
+
 	tasks := asynq.NewClient(w.RedisJobs)
 	defer func() { _ = tasks.Close() }()
+	scheduler := asynqScheduler{client: tasks}
+
 	server := asynq.NewServer(w.RedisJobs, asynq.Config{Concurrency: 4, ShutdownTimeout: 5 * time.Second})
 	router := asynq.NewServeMux()
 	router.HandleFunc(TaskType, func(ctx context.Context, task *asynq.Task) error {
@@ -50,8 +104,10 @@ func (w Worker) Run(ctx context.Context) error {
 		}
 		return w.markDue(ctx, id)
 	})
+
 	var group sync.WaitGroup
 	run := func(f func()) { group.Go(f) }
+
 	run(func() {
 		ticker(ctx, 2*time.Second, func(ctx context.Context) error {
 			if err := server.Start(router); errors.Is(err, asynq.ErrServerClosed) {
@@ -64,16 +120,21 @@ func (w Worker) Run(ctx context.Context) error {
 			return nil
 		})
 	})
+
 	run(func() {
 		ticker(ctx, time.Second, func(ctx context.Context) error {
 			for range 50 {
 				eventCtx, cancel := context.WithTimeout(ctx, 7*time.Second)
-				sent, err := w.DB.Relay(eventCtx, func(e capsule.Event) error {
+				sent, err := w.Store.Relay(eventCtx, func(e capsule.Event) error {
 					body, err := json.Marshal(e)
 					if err != nil {
 						return err
 					}
-					return producer.ProduceSync(eventCtx, &kgo.Record{Topic: Topic, Key: []byte(e.CapsuleID), Value: body}).FirstErr()
+					return producer.ProduceSync(eventCtx, &kgo.Record{
+						Topic: Topic,
+						Key:   []byte(e.CapsuleID),
+						Value: body,
+					}).FirstErr()
 				})
 				cancel()
 				if err != nil || !sent {
@@ -83,122 +144,88 @@ func (w Worker) Run(ctx context.Context) error {
 			return nil
 		})
 	})
-	run(func() { ticker(ctx, 30*time.Second, func(ctx context.Context) error { return w.markDue(ctx, "") }) })
+
 	run(func() {
 		ticker(ctx, 30*time.Second, func(ctx context.Context) error {
-			rows, err := w.DB.GeoEntries(ctx, "")
+			return w.markDue(ctx, "")
+		})
+	})
+
+	run(func() {
+		ticker(ctx, 30*time.Second, func(ctx context.Context) error {
+			rows, err := w.Store.GeoEntries(ctx, "")
 			if err != nil {
 				return err
 			}
 			return w.Geo.Rebuild(ctx, rows)
 		})
 	})
+
 	run(func() {
 		ticker(ctx, 5*time.Second, func(ctx context.Context) error {
-			value, err := w.DB.Oldest(ctx)
+			value, err := w.Store.Oldest(ctx)
 			if err == nil {
 				outboxAge.Set(value)
 			}
 			return err
 		})
 	})
-	run(func() {
-		w.consume(ctx, "capsule-geo", func(ctx context.Context, e capsule.Event) error {
-			if e.Kind != "capsule.published" {
-				return nil
-			}
-			rows, err := w.DB.GeoEntries(ctx, e.CapsuleID)
-			if err != nil {
-				return err
-			}
-			return w.Geo.Add(ctx, rows)
-		})
-	})
+
+	run(func() { w.consume(ctx, "capsule-geo", w.handleGeoEvent) })
 	run(func() {
 		w.consume(ctx, "capsule-timer", func(ctx context.Context, e capsule.Event) error {
-			if e.Kind != "capsule.published" {
-				return nil
-			}
-			at, err := w.DB.Timetable(ctx, e.CapsuleID)
-			if err != nil {
-				return err
-			}
-			// Asynq persists schedule times with second precision.
-			if second := at.Truncate(time.Second); second.Before(at) {
-				at = second.Add(time.Second)
-			}
-			_, err = tasks.EnqueueContext(ctx, asynq.NewTask(TaskType, []byte(e.CapsuleID)), asynq.TaskID("time-"+e.CapsuleID),
-				asynq.ProcessAt(at), asynq.MaxRetry(8), asynq.Timeout(15*time.Second))
-			if errors.Is(err, asynq.ErrTaskIDConflict) {
-				return nil
-			}
-			return err
+			return w.handleTimerEvent(ctx, scheduler, e)
 		})
 	})
-	run(func() {
-		w.consume(ctx, "capsule-passport", func(ctx context.Context, e capsule.Event) error {
-			if e.Kind != "capsule.unlocked" {
-				return nil
-			}
-			return w.DB.ProjectPassport(ctx, e)
-		})
-	})
+	run(func() { w.consume(ctx, "capsule-passport", w.handlePassportEvent) })
+
 	group.Wait()
 	return nil
 }
 
 func (w Worker) markDue(ctx context.Context, id string) error {
-	ages, err := w.DB.MarkDue(ctx, id)
+	ages, err := w.Store.MarkDue(ctx, id)
 	for _, age := range ages {
 		dueLag.Observe(age)
 	}
 	return err
 }
 
-func (w Worker) consume(ctx context.Context, group string, handle func(context.Context, capsule.Event) error) {
-	client, err := kgo.NewClient(kgo.SeedBrokers(w.Brokers...), kgo.ConsumeTopics(Topic), kgo.ConsumerGroup(group),
-		kgo.DisableAutoCommit(), kgo.BlockRebalanceOnPoll())
+func (w Worker) handleGeoEvent(ctx context.Context, e capsule.Event) error {
+	if e.Kind != capsule.EventPublished {
+		return nil
+	}
+	rows, err := w.Store.GeoEntries(ctx, e.CapsuleID)
 	if err != nil {
-		slog.Error("consumer configuration", "group", group, "error", err)
-		return
+		return err
 	}
-	defer client.CloseAllowingRebalance()
-	for ctx.Err() == nil {
-		fetch := client.PollRecords(ctx, 1)
-		fetch.EachPartition(func(p kgo.FetchTopicPartition) {
-			for _, r := range p.Records {
-				consumerLag.WithLabelValues(group, fmt.Sprint(p.Partition)).Set(float64(max(0, p.HighWatermark-r.Offset-1)))
-				var e capsule.Event
-				valid := json.Unmarshal(r.Value, &e) == nil && e.Version == 1 && capsule.ValidID(e.ID) && capsule.ValidID(e.CapsuleID) &&
-					(e.Kind == "capsule.published" || e.Kind == "capsule.time_reached" || (e.Kind == "capsule.unlocked" && capsule.ValidID(e.UserID)))
-				if !valid {
-					slog.Error("invalid capsule event", "group", group, "offset", r.Offset)
-				}
-				for ctx.Err() == nil {
-					attempt, cancel := context.WithTimeout(ctx, 8*time.Second)
-					var err error
-					if valid {
-						err = handle(attempt, e)
-					}
-					if err == nil {
-						err = client.CommitRecords(attempt, r)
-					}
-					cancel()
-					if err == nil {
-						break
-					}
-					slog.Warn("consumer will retry", "group", group, "type", strings.TrimPrefix(fmt.Sprintf("%T", err), "*"))
-					if !pause(ctx, time.Second) {
-						break
-					}
-				}
-			}
-		})
-		client.AllowRebalance()
-		if len(fetch.Errors()) > 0 && !pause(ctx, time.Second) {
-			return
-		}
+	return w.Geo.Add(ctx, rows)
+}
+
+func (w Worker) handleTimerEvent(ctx context.Context, scheduler Scheduler, e capsule.Event) error {
+	if e.Kind != capsule.EventPublished {
+		return nil
 	}
+	at, err := w.Store.Timetable(ctx, e.CapsuleID)
+	if err != nil {
+		return err
+	}
+	return scheduler.ScheduleDue(ctx, e.CapsuleID, roundUpSecond(at))
+}
+
+func (w Worker) handlePassportEvent(ctx context.Context, e capsule.Event) error {
+	if e.Kind != capsule.EventUnlocked {
+		return nil
+	}
+	return w.Store.ProjectPassport(ctx, e)
+}
+
+// roundUpSecond aligns timestamps to Asynq's 1-second scheduling precision without firing early.
+func roundUpSecond(at time.Time) time.Time {
+	if second := at.Truncate(time.Second); second.Before(at) {
+		return second.Add(time.Second)
+	}
+	return at
 }
 
 func ticker(ctx context.Context, delay time.Duration, action func(context.Context) error) {

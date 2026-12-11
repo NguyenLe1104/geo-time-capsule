@@ -35,8 +35,24 @@ func main() {
 		slog.Error("expected mode api, worker, migrate, init-s3 or seed")
 		os.Exit(2)
 	}
-	if err := run(ctx, os.Args[1]); err != nil {
-		slog.Error("process failed", "mode", os.Args[1], "error", err)
+	var mode string
+	switch os.Args[1] {
+	case "api":
+		mode = "api"
+	case "worker":
+		mode = "worker"
+	case "migrate":
+		mode = "migrate"
+	case "init-s3":
+		mode = "init-s3"
+	case "seed":
+		mode = "seed"
+	default:
+		slog.Error("process failed", "error", errors.New("unknown mode"))
+		os.Exit(1)
+	}
+	if err := run(ctx, mode); err != nil {
+		slog.Error("process failed", "mode", mode, "error", err)
 		os.Exit(1)
 	}
 }
@@ -97,7 +113,11 @@ func run(ctx context.Context, mode string) error {
 		verifier := oidc.NewVerifier(issuer, oidc.NewRemoteKeySet(ctx, jwks), &oidc.Config{
 			ClientID: value("OIDC_AUDIENCE", "capsule-api"), SupportedSigningAlgs: []string{"RS256"},
 		})
-		api := transport.API{Store: db, UseCases: capsule.Service{Repo: db, Objects: s, Geo: geo}, Verifier: verifier}
+		api := transport.API{
+			UseCases:  capsule.Service{Repo: db, Objects: s, Geo: geo},
+			Verifier:  transport.OIDCVerifier{Verifier: verifier},
+			Readiness: db,
+		}
 		server := serve(ctx, ":8080", api.Handler())
 		<-ctx.Done()
 		return shutdown(ctx, server)
@@ -106,7 +126,12 @@ func run(ctx context.Context, mode string) error {
 		if err != nil {
 			return err
 		}
-		return (worker.Worker{DB: db, Geo: geo, RedisJobs: jobs, Brokers: strings.Split(value("KAFKA_BROKERS", "localhost:9092"), ",")}).Run(ctx)
+		return (worker.Worker{
+			Store:     db,
+			Geo:       geo,
+			RedisJobs: jobs,
+			Brokers:   strings.Split(value("KAFKA_BROKERS", "localhost:9092"), ","),
+		}).Run(ctx)
 	default:
 		return fmt.Errorf("unknown mode %q", mode)
 	}

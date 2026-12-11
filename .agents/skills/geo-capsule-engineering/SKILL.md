@@ -16,8 +16,8 @@ The goal is code that is clean, follows the architecture and passes review on th
 
 | Change type | Where to read first | Checklist |
 |---|---|---|
-| Business rules (unlock, validation, visibility) | `backend/internal/capsule/model.go` | [A](references/change-checklists.md#a-business-logic) |
-| HTTP endpoint / API contract | `backend/internal/transport/http.go`, `backend/openapi.yaml`, `src/domain/capsule.ts`, `src/data/api.ts` | [B](references/change-checklists.md#b-api-contract) |
+| Business rules (unlock, validation, visibility) | `backend/internal/capsule/rules.go`, `service.go` | [A](references/change-checklists.md#a-business-logic) |
+| HTTP endpoint / API contract | `backend/internal/transport/http.go`, `handlers.go`, `dto.go`, `backend/openapi.yaml`, `src/domain/capsule.ts`, `src/data/api.ts` | [B](references/change-checklists.md#b-api-contract) |
 | PostgreSQL schema / queries | `backend/internal/store/schema.sql`, `postgres.go` | [C](references/change-checklists.md#c-database) |
 | Events, outbox, worker, Redis, Kafka, Asynq | `backend/internal/store/events.go`, `backend/internal/worker/worker.go` | [D](references/change-checklists.md#d-events-and-worker) |
 | Mobile screens / UI | `src/app/*`, `src/presentation/*` | [E](references/change-checklists.md#e-mobile-ui) |
@@ -43,7 +43,7 @@ Read [architecture.md](references/architecture.md) if you do not yet know where 
 ## 4. Test and verify
 
 1. Add or update tests according to the checklist for the change type:
-   - Go unit tests: table-driven, next to the code (`*_test.go`), at least 1 success case plus the edge/error cases. See the pattern in `backend/internal/capsule/model_test.go`.
+   - Go unit tests: table-driven, next to the code (`*_test.go`), at least 1 success case plus the edge/error cases. See the pattern in `backend/internal/capsule/rules_test.go` and `service_test.go`.
    - Bug fix: write a regression test that fails before the fix and passes after it.
    - API flow changes: update `scripts/smoke.mjs` when the change adds a new end-to-end behaviour.
    - Mobile has no JS unit test runner yet: put pure logic in `src/domain` so it is testable. If a mobile test is really needed, propose adding `jest-expo` to the user before installing it.

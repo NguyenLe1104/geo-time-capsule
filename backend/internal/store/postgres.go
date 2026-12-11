@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"errors"
+	"fmt"
 	"time"
 
 	"geotimecapsule/internal/capsule"
@@ -31,6 +32,17 @@ func (p Postgres) Migrate(ctx context.Context) error {
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+func (p Postgres) Ready(ctx context.Context) error {
+	var ready bool
+	if err := p.DB.QueryRow(ctx, "SELECT to_regclass('public.capsules') IS NOT NULL").Scan(&ready); err != nil {
+		return fmt.Errorf("readiness check: %w", err)
+	}
+	if !ready {
+		return errors.New("capsules table is not ready")
+	}
+	return nil
 }
 
 func translate(err error) error {

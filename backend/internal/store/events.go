@@ -79,21 +79,16 @@ func (p Postgres) ProjectPassport(ctx context.Context, e capsule.Event) error {
 	return err
 }
 
-type GeoEntry struct {
-	ID    string
-	Point capsule.Point
-}
-
-func (p Postgres) GeoEntries(ctx context.Context, id string) ([]GeoEntry, error) {
+func (p Postgres) GeoEntries(ctx context.Context, id string) ([]capsule.GeoEntry, error) {
 	rows, err := p.DB.Query(ctx, `SELECT id::text,ST_Y(center::geometry),ST_X(center::geometry)
 		FROM capsules WHERE sealed_at IS NOT NULL AND visibility='public' AND ($1::text='' OR id=NULLIF($1,'')::uuid)`, id)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var entries []GeoEntry
+	var entries []capsule.GeoEntry
 	for rows.Next() {
-		var entry GeoEntry
+		var entry capsule.GeoEntry
 		if err := rows.Scan(&entry.ID, &entry.Point.Latitude, &entry.Point.Longitude); err != nil {
 			return nil, err
 		}

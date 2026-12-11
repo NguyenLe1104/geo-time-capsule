@@ -34,7 +34,7 @@ func (r RedisGeo) Candidates(ctx context.Context, p capsule.Point) ([]string, er
 	return result, nil
 }
 
-func locations(entries []GeoEntry) []*redis.GeoLocation {
+func locations(entries []capsule.GeoEntry) []*redis.GeoLocation {
 	list := make([]*redis.GeoLocation, 0, len(entries))
 	for _, e := range entries {
 		if math.Abs(e.Point.Latitude) <= 85.05112878 {
@@ -44,14 +44,14 @@ func locations(entries []GeoEntry) []*redis.GeoLocation {
 	return list
 }
 
-func (r RedisGeo) Add(ctx context.Context, entries []GeoEntry) error {
+func (r RedisGeo) Add(ctx context.Context, entries []capsule.GeoEntry) error {
 	if list := locations(entries); len(list) > 0 {
 		return r.Redis.GeoAdd(ctx, geoIndex, list...).Err()
 	}
 	return nil
 }
 
-func (r RedisGeo) Rebuild(ctx context.Context, entries []GeoEntry) error {
+func (r RedisGeo) Rebuild(ctx context.Context, entries []capsule.GeoEntry) error {
 	list := locations(entries)
 	_, err := r.Redis.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
 		pipe.Del(ctx, geoIndex)

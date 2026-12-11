@@ -44,6 +44,40 @@ linters:
               desc: "dependency rule: core must not import Kafka client"
             - pkg: "github.com/coreos/go-oidc"
               desc: "dependency rule: core must not import OIDC verifier"
+        transport-boundary:
+          files:
+            - "**/internal/transport/**"
+          deny:
+            - pkg: "geotimecapsule/internal/store"
+              desc: "dependency rule: transport must go through capsule use cases and port interfaces, not store"
+            - pkg: "geotimecapsule/internal/worker"
+              desc: "dependency rule: transport must not import worker"
+            - pkg: "github.com/jackc/"
+              desc: "dependency rule: transport must not import PostgreSQL driver"
+            - pkg: "github.com/redis/"
+              desc: "dependency rule: transport must not import Redis client"
+            - pkg: "github.com/aws/"
+              desc: "dependency rule: transport must not import AWS/S3 SDK"
+            - pkg: "github.com/hibiken/asynq"
+              desc: "dependency rule: transport must not import Asynq"
+            - pkg: "github.com/twmb/franz-go"
+              desc: "dependency rule: transport must not import Kafka client"
+        worker-boundary:
+          files:
+            - "**/internal/worker/**"
+          deny:
+            - pkg: "geotimecapsule/internal/store"
+              desc: "dependency rule: worker must depend on capsule and its own port interfaces, not store"
+            - pkg: "geotimecapsule/internal/transport"
+              desc: "dependency rule: worker must not import transport"
+            - pkg: "github.com/jackc/"
+              desc: "dependency rule: worker must not import PostgreSQL driver"
+            - pkg: "github.com/redis/"
+              desc: "dependency rule: worker must not import Redis client"
+            - pkg: "github.com/aws/"
+              desc: "dependency rule: worker must not import AWS/S3 SDK"
+            - pkg: "github.com/coreos/go-oidc"
+              desc: "dependency rule: worker must not import OIDC verifier"
 
     errcheck:
       check-type-assertions: true
