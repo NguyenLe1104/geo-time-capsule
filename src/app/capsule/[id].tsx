@@ -94,7 +94,11 @@ export default function CapsuleDetail() {
       if (location.accuracy_m === null) throw new Error('GPS chưa báo độ chính xác. Hãy thử lại ngoài trời.');
       return api.unlock(id, { ...location.point, accuracy_m: location.accuracy_m, observed_at: location.observed_at });
     },
-    onSuccess: () => { setOpened(true); void query.invalidateQueries({ queryKey: ['passport'] }); },
+    onSuccess: () => {
+      setOpened(true);
+      void query.invalidateQueries({ queryKey: ['passport'] });
+      void query.invalidateQueries({ queryKey: ['inbox'] });
+    },
   });
   const content = useQuery({
     queryKey: ['content', id], queryFn: () => api.content(id), enabled: opened, staleTime: 30_000,

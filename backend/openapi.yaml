@@ -164,6 +164,19 @@ paths:
                   photo_url: { type: string, format: uri }
                   audio_url: { type: string, format: uri }
         default: { $ref: '#/components/responses/Error' }
+  /v1/inbox:
+    get:
+      operationId: inbox
+      responses:
+        '200':
+          description: Published private capsules addressed to the authenticated user, ordered by unlock date and capsule ID. An empty inbox is an empty array.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InboxItem'
+        default: { $ref: '#/components/responses/Error' }
   /v1/passport:
     get:
       operationId: passport
@@ -263,6 +276,18 @@ components:
         radius_m: { type: integer }
         distance_m: { type: integer }
         unlock_at: { type: string, format: date-time }
+    InboxItem:
+      type: object
+      additionalProperties: false
+      required: [capsule_id, title, unlock_at, status]
+      properties:
+        capsule_id: { type: string, format: uuid }
+        title: { type: string }
+        unlock_at: { type: string, format: date-time }
+        status:
+          type: string
+          enum: [opened, due, not_due]
+          description: Opened for this recipient, due by server time, or not yet due. Opening still requires location verification.
     Unlock:
       type: object
       required: [capsule_id, unlocked_at]

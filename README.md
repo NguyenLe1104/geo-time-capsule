@@ -27,11 +27,25 @@ Lần đầu Compose dựng MinIO từ bản phát hành nguồn ghim phiên b�
 ## Chạy trên Android
 
 1. Đặt `CAPSULE_HOST` bằng IPv4 LAN của máy Windows và `CAPSULE_BIND=0.0.0.0` trong `.env`. Thay `localhost` bằng cùng IP ở `EXPO_PUBLIC_API_BASE_URL` và `EXPO_PUBLIC_OIDC_ISSUER`. Đặt máy và điện thoại trên cùng Wi-Fi riêng và cho phép thiết bị vào các cổng 18080, 18081 và 19000. Chạy lại `docker compose up -d` sau khi đổi địa chỉ.
-2. Chạy `npm.cmd ci` và đăng nhập bằng `npx.cmd --yes eas-cli@latest login`. Dùng `npx.cmd --yes eas-cli@latest init` hoặc tạo project trên Expo Dashboard. Đặt `$env:EAS_PROJECT_ID` và `$env:EXPO_ACCOUNT_OWNER` trong phiên PowerShell chạy EAS CLI để cấu hình TypeScript nhận được thông tin liên kết. Trên Expo Dashboard, cấu hình hai biến đó cùng `EXPO_PUBLIC_API_BASE_URL`, `EXPO_PUBLIC_OIDC_ISSUER`, `EXPO_PUBLIC_OIDC_CLIENT_ID` và `GOOGLE_MAPS_API_KEY` cho môi trường của profile.
+2. Chạy `npm.cmd ci` và đăng nhập bằng `npx.cmd --yes eas-cli@latest login`. Repo đã liên kết với `@nguyenle114s-team/geo-timecapsule`. Xác nhận bằng `npx.cmd --yes eas-cli@latest project:info`. Với APK chạy qua Wi-Fi, đặt `EXPO_PUBLIC_API_BASE_URL` và `EXPO_PUBLIC_OIDC_ISSUER` trong môi trường `preview` trên Expo Dashboard theo địa chỉ ở bước 1. `EXPO_PUBLIC_OIDC_CLIENT_ID` mặc định là `capsule-mobile`. Thêm `GOOGLE_MAPS_API_KEY` nếu thử bản đồ.
 3. Chạy `npx.cmd --yes eas-cli@latest build --platform android --profile preview-lan`. Cài APK lên thiết bị. Dùng Google Maps key giới hạn cho `com.geotimecapsule.app` và SHA-1 của keystore đã ký APK. Khi chưa có Maps key, danh sách và radar vẫn hoạt động.
 4. Với development client, build profile `development`, cài app rồi chạy `npx.cmd expo start --dev-client`. Dùng lệnh `npx` trên macOS/Linux. Trên iOS, cấu hình signing và thiết bị đã đăng ký, dùng profile `development`, Apple Maps và backend HTTPS mà thiết bị truy cập được. Đặt issuer HTTPS tương ứng trong Keycloak và Go trước khi build.
 
 Expo dùng Continuous Native Generation. Cấu hình backend được nhúng lúc bundle nên cần build lại APK standalone khi đổi địa chỉ LAN. HTTP, Keycloak chế độ dev và thông tin đăng nhập mặc định chỉ dành cho lab.
+
+### Thử APK qua ADB với backend localhost
+
+Giữ `.env` theo mặc định và dùng APK được build từ `preview-lan` với API và issuer `localhost`. Bật USB debugging trên Android rồi cắm cáp. Thay `ANDROID_SERIAL` bằng mã thiết bị từ `adb devices -l` và `preview-lan.apk` bằng đường dẫn APK tải về.
+
+```powershell
+adb devices -l
+adb -s ANDROID_SERIAL reverse tcp:18080 tcp:18080
+adb -s ANDROID_SERIAL reverse tcp:18081 tcp:18081
+adb -s ANDROID_SERIAL reverse tcp:19000 tcp:19000
+adb -s ANDROID_SERIAL install -r .\preview-lan.apk
+```
+
+Giữ kết nối ADB khi thử. Chạy lại ba lệnh `reverse` sau khi kết nối lại thiết bị.
 
 ## Demo và kiểm tra
 

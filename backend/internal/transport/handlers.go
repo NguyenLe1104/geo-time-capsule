@@ -91,6 +91,11 @@ func (a API) handleContent(w http.ResponseWriter, r *http.Request, user, id stri
 	send(w, http.StatusOK, body, err)
 }
 
+func (a API) handleInbox(w http.ResponseWriter, r *http.Request, user capsule.User) {
+	items, err := a.UseCases.Inbox(r.Context(), user.ID)
+	send(w, http.StatusOK, items, err)
+}
+
 func (a API) handlePassport(w http.ResponseWriter, r *http.Request, user capsule.User) {
 	var cursor *capsule.Unlock
 	before, id := r.URL.Query().Get("before"), r.URL.Query().Get("capsule_id")

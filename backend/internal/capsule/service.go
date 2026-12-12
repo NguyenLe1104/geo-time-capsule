@@ -119,6 +119,17 @@ func (s Service) Content(ctx context.Context, user, id string) (Content, error) 
 	return body, nil
 }
 
+func (s Service) Inbox(ctx context.Context, user string) ([]InboxItem, error) {
+	items, err := s.Repo.Inbox(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	if items == nil {
+		return []InboxItem{}, nil
+	}
+	return items, nil
+}
+
 func (s Service) Passport(ctx context.Context, user string, cursor *Unlock) ([]Entry, error) {
 	if cursor != nil && (cursor.UnlockedAt.IsZero() || !ValidID(cursor.CapsuleID)) {
 		return nil, ErrInvalid

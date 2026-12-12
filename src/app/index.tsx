@@ -51,6 +51,7 @@ export default function Home() {
     <Title>Tìm quanh đây</Title>
     {profile.data && <Text className="text-base font-semibold text-emerald-900">@{profile.data.username}</Text>}
     <Action label="Chôn hộp mới" onPress={() => router.push('/create')} disabled={!profile.data} />
+    <Action label="Hộp đến" onPress={() => router.push('/inbox')} subtle />
     <Action label="Hộ chiếu Ký ức" onPress={() => router.push('/passport')} subtle />
     <Action label={point ? 'Cập nhật vị trí' : 'Tìm hộp gần tôi'} onPress={() => location.mutate()} disabled={location.isPending} />
     <Problem error={profile.error ?? location.error ?? nearby.error} />

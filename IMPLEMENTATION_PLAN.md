@@ -1,0 +1,99 @@
+# Lịch triển khai Geo Time Capsule
+
+Mục tiêu đầu tiên là beta Android cho nhóm được mời. Hai người có thể tự gửi, nhận và mở hộp riêng trên hai mạng khác nhau. Sau beta, thử các tính năng thu hút người mới, triển khai **Hẹn mở ở hai nơi** và chuẩn bị phát hành công khai.
+
+Dự kiến 5 buổi mỗi tuần, 90–120 phút mỗi buổi. Dùng màn hình, form và nút tối giản để kiểm tra nghiệp vụ. Chọn template UI sau khi các luồng chính chạy ổn và đã có phản hồi beta.
+
+## Cách theo dõi
+
+- Bắt đầu từ mục chưa tích đầu tiên. Hộp đến v1 là tính năng đầu tiên trên nhánh `feature/inbox-v1`.
+- Sau mỗi buổi, ghi ngày, commit hoặc PR, ca đã thử và lỗi còn lại ngay dưới mục tương ứng. Tích checkbox khi đạt kết quả ghi trong mục. Nếu cần thêm thời gian, tiếp tục cùng mục ở buổi kế tiếp.
+- Trước khi code, tự lần theo luồng từ thao tác trên app tới request, quyền và dữ liệu. Bạn viết phần chính. Agent chỉ đường trong repo, review diff, bổ sung ca kiểm thử đã thống nhất và tự chạy kiểm tra.
+- Đọc [quy tắc repo](AGENTS.md), [kiến trúc và roadmap](PROJECT_PLAN.md), [trạng thái bàn giao](PROJECT_STATUS.md) và [lệnh chạy dự án](README.md) khi bắt đầu một phiên mới.
+
+## Tuần 1 · Nắm MVP và làm Hộp đến
+
+- [x] **01 · Dựng lab.** Build stack từ code hiện tại và chạy smoke test. Dùng Alice, Bob và Charlie để lần theo một hộp từ lúc chôn tới lúc mở.
+  - 11/12/2026 · Build lại API và worker. Smoke test qua luồng chôn, phân quyền, khóa giờ và GPS, media và Hộ chiếu. [Kết quả kiểm tra](PROJECT_STATUS.md#kiểm-tra-lại-lab-và-phiên-đăng-nhập).
+- [ ] **02 · Thử APK hiện tại.** Cài `preview-lan` trên Android thật. Thử chôn, tìm, mở và xem lại hộp. Ghi kết quả camera, mic, GPS và thông báo gần hộp theo [checklist thiết bị](PROJECT_STATUS.md#việc-kế-tiếp-trên-android-thật).
+  - 11/12/2026 · Đã build [APK `preview-lan`](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/efbdfc91-3e39-4a90-a85f-c80c1c596ce8), tải về `.expo/preview-lan.apk` và cài trên LDPlayer Android 9. Đã xem lại lời nhắn và thử ghi âm trên máy ảo. GPS báo lỗi cài đặt thiết bị. Nghiệm thu đầy đủ còn chờ điện thoại Android thật.
+- [x] **03 · Hiểu phiên đăng nhập.** Lần theo `AuthGate` → Keycloak → phiên → `/me`. Thử đóng app, hết phiên, đăng xuất và đổi tài khoản.
+  - 11/12/2026 · API trả `401` khi access token hết hạn tự nhiên và Keycloak từ chối refresh token sau đăng xuất. Trên APK cài ở LDPlayer, force-stop rồi mở lại khôi phục Alice, đăng xuất rồi mở lại về màn đăng nhập, sau đó đổi sang Bob và Charlie thành công. [Kết quả kiểm tra](PROJECT_STATUS.md#kiểm-tra-lại-lab-và-phiên-đăng-nhập).
+- [x] **04 · Backend Hộp đến v1.** Viết `GET /v1/inbox`, lấy người nhận từ phiên đăng nhập. Trả ID, tiêu đề, giờ mở và trạng thái do máy chủ xác định cho hộp riêng đã chôn. Kiểm tra Bob thấy hộp khi ở xa và Charlie chỉ thấy hộp gửi cho Charlie.
+  - 11/12/2026 · Smoke test trên stack mới qua các ca phân quyền, hộp nháp và ba trạng thái. Go race test qua trong Docker.
+- [x] **05 · Màn Hộp đến.** Nối OpenAPI, Zod và API client vào màn danh sách. Thử tải, danh sách rỗng, lỗi, thử lại và bấm vào màn mở hộp hiện có.
+  - 12/12/2026 · `preview-lan` trên LDPlayer đã qua các ca đang tải, danh sách rỗng với Alice, lỗi HTTP và mất kết nối, thử lại với API thật, mở đúng hộp với Bob. Lint, typecheck và smoke test đều qua. [Kết quả nghiệm thu](PROJECT_STATUS.md#nghiệm-thu-màn-hộp-đến).
+
+## Tuần 2 · Tài khoản beta và lời mời
+
+- [ ] **06 · Tài khoản beta.** Cấp tài khoản Keycloak cho nhóm thử. Thêm Hồ sơ/Cài đặt tối giản và kiểm tra tài khoản mới vào được trang chính.
+- [ ] **07 · Tạo lời mời.** Vẽ trạng thái tạo, đã nhận, hết hạn và bị thu hồi. Viết API tạo lời mời và kiểm tra quyền người gửi, hạn dùng và thu hồi.
+- [ ] **08 · Nhận lời mời.** Viết API nhận bằng tài khoản đã đăng nhập. Thử nhận hợp lệ, nhận lại, sai tài khoản, hết hạn và bị thu hồi. Nếu người nhận chưa có tài khoản, giữ hộp ở bản nháp cho tới khi người gửi xác nhận tài khoản nhận để chôn.
+- [ ] **09 · Màn nhận lời mời.** Nhận bằng link hoặc mã. Khôi phục đúng lời mời sau đăng nhập và cho nhập lại mã sau khi cài app.
+- [ ] **10 · Chia sẻ từ điện thoại.** Gửi lời mời qua Zalo hoặc Messenger. Dùng hai máy để thử từ lúc mở link đến lúc thấy đúng hộp trong Hộp đến.
+
+## Tuần 3 · Hộp đã gửi, bản nháp và gửi lại
+
+- [ ] **11 · Hộp đã gửi.** Hiển thị người nhận, giờ mở và trạng thái lời mời. Thêm thao tác bỏ bản nháp và thu hồi lời mời chưa nhận.
+- [ ] **12 · Xem lại trước khi chôn.** Hoàn thiện chọn ngày giờ, vị trí, bán kính và ghim hoặc radar. Cho xem lại người nhận và quyền riêng tư trước khi chôn.
+- [ ] **13 · Lưu nháp chữ.** Lưu theo tài khoản. Thử đóng app, mở lại và đổi tài khoản giữa chừng.
+- [ ] **14 · Lưu nháp media.** Thêm chọn ảnh từ thư viện, nghe thử audio, thay và xóa tệp. Thử đóng app rồi tiếp tục với đủ ảnh và audio.
+- [ ] **15 · Gửi lại cùng ID.** Tái hiện ca server đã chôn hộp nhưng điện thoại mất phản hồi. Thử gửi lại và xác nhận chỉ có một hộp.
+
+## Tuần 4 · Đưa beta tới tay người dùng
+
+- [ ] **16 · Mở và xem lại hộp.** Hướng dẫn khi chưa đến giờ, ngoài vùng, GPS yếu hoặc thiếu quyền. Khi mở thành công, kiểm tra cập nhật Hộp đến và Hộ chiếu. Thử xem lại ảnh và audio sau đăng nhập lại và khi link media hết hạn.
+- [ ] **17 · Thông báo hộp mới và đến giờ.** Bấm thông báo vào đúng hộp. Cho bật hoặc tắt từng loại và thử trường hợp từ chối quyền.
+- [ ] **18 · Môi trường thử nghiệm HTTPS.** Dựng API, Keycloak và media. Từ điện thoại ngoài LAN, xác nhận đăng nhập, tải lên và đọc media.
+- [ ] **19 · APK beta.** Build và thử toàn bộ luồng trên hai máy, hai mạng khác nhau. Thử cả mất mạng giữa lúc gửi và đổi tài khoản.
+- [ ] **20 · Beta với người dùng thật.** Đưa APK cho một cặp tự nhận và mở hộp. Ghi điểm cần trợ giúp và chọn một lỗi chặn có bước tái hiện.
+
+## Tuần 5 · Tạo lý do để quay lại và rủ bạn bè
+
+- [ ] **21 · Sửa lỗi chặn từ beta.** Cho người đã gặp lỗi thử lại đúng ca đó.
+- [ ] **22 · Mẫu theo dịp.** Thêm Sinh nhật, Hẹn ở quán cũ và Gửi mình một năm sau vào form tạo hộp. Cho chỉnh nội dung và ngày giờ đã gợi ý.
+- [ ] **23 · Gửi hộp đáp lại.** Từ hộp đã mở, tạo hộp mới với người gửi ban đầu được điền sẵn làm người nhận.
+- [ ] **24 · Thẻ Polaroid.** Xuất một ảnh sau khi mở hộp. Cho xem trước và chọn ảnh, ngày mở và thông tin địa điểm trước khi lưu hoặc chia sẻ.
+- [ ] **25 · Thử với nhóm mới.** Ghi số người mở lời mời, nhận đúng hộp, mở thành công và tự gửi một hộp tiếp theo.
+
+## Tuần 6–7 · Hẹn mở ở hai nơi
+
+- [ ] **26 · Vẽ trạng thái cuộc hẹn.** Xác định các bước tạo, chấp nhận, niêm phong, đã ghé, đã mở và hết hẹn cho hai người, hai điểm và một khung thời gian.
+- [ ] **27 · Tạo và chấp nhận hẹn.** Kiểm tra chỉ người tham gia được xử lý lời hẹn của mình.
+- [ ] **28 · Niêm phong lời nhắn.** Mỗi người lưu một lời nhắn. Nội dung được cấp sau khi cuộc hẹn đủ điều kiện mở.
+- [ ] **29 · Xác nhận đã ghé.** Máy chủ kiểm tra đúng người, đúng điểm và đúng thời gian. Người kia chỉ thấy trạng thái lượt ghé.
+- [ ] **30 · Mở cho cả hai.** Lượt ghé hợp lệ thứ hai mở hai lời nhắn cho hai người tham gia. Thử gửi lại yêu cầu để kiểm tra kết quả nhất quán.
+- [ ] **31 · Kiểm thử thời gian và đồng thời.** Thử đến lệch giờ, hết hẹn và hai lượt xác nhận đến gần như đồng thời.
+- [ ] **32 · Màn chấp nhận hẹn.** Nối luồng nhận hẹn, chọn điểm và niêm phong lời nhắn bằng UI tối giản.
+- [ ] **33 · Màn tiến độ và mở.** Hiển thị trạng thái lượt ghé và cho đọc lời nhắn sau khi máy chủ xác nhận mở.
+- [ ] **34 · Thử ở hai địa điểm thật.** Dùng hai thiết bị, ghi ca lỗi và chạy lại sau bản sửa.
+- [ ] **35 · Thử với một cặp mới.** Quan sát họ tự nhận hẹn, ghé đúng điểm và mở hai lời nhắn. Ghi chỗ họ cần trợ giúp.
+
+## Buổi 36–45 · Chuẩn bị phát hành công khai
+
+- [ ] **36 · Tự đăng ký và khôi phục.** Thiết lập xác minh email và đặt lại mật khẩu qua Keycloak. Thử quay lại đúng lời mời sau xác thực.
+- [ ] **37 · Xóa tài khoản và dữ liệu.** Thử một yêu cầu xóa và kiểm chứng dữ liệu trong database lẫn tệp media liên quan.
+- [ ] **38 · Yêu cầu xóa và hỗ trợ.** Bổ sung điểm bắt đầu yêu cầu từ app và trang web. Hoàn thiện trang riêng tư và hỗ trợ.
+- [ ] **39 · Báo cáo hộp.** Ghi nhận báo cáo từ người dùng và quyền xem báo cáo của người vận hành.
+- [ ] **40 · Chặn và giới hạn lời mời.** Thử chặn người gửi và xử lý gửi lời mời hàng loạt.
+- [ ] **41 · Xử lý báo cáo.** Thử trọn luồng từ lúc người dùng báo cáo đến lúc người vận hành xử lý.
+- [ ] **42 · Production và backup.** Tách cấu hình, thông tin xác thực và storage. Thử khôi phục backup và kiểm tra dữ liệu sau khôi phục.
+- [ ] **43 · Cảnh báo và phát hành.** Thiết lập cảnh báo lỗi và crash. Diễn tập cập nhật và quay về bản trước.
+- [ ] **44 · Kiểm thử Android mở rộng.** Thử trên nhiều máy với chữ phóng to, TalkBack và quyền vị trí nền. Ghi kết quả theo model, phiên bản Android và APK.
+- [ ] **45 · Chuẩn bị bản review.** Chuẩn bị bản build, thông tin store và tài khoản thử. Dùng kết quả beta để chốt phạm vi refactor UI.
+
+## Backlog sau buổi 45
+
+- [ ] Thêm ghi âm và lưu cặp kỷ niệm của **Hẹn mở ở hai nơi** vào Hộ chiếu.
+- [ ] Nhắc ngày kỷ niệm và tạo lại cuộc hẹn từ một hộp đã mở.
+- [ ] Thử hộp nhóm cho chuyến đi hoặc họp lớp.
+- [ ] Thử chuỗi 2–3 địa điểm, mỗi chặng mở sau khi hoàn thành chặng trước.
+- [ ] Thử QR tại một quán hoặc CLB. Đo số người tự nhận, tìm và mở được hộp.
+- [ ] Kiểm chứng luồng cốt lõi trên iPhone.
+- [ ] Chọn template và refactor các màn hình đã ổn định về nghiệp vụ.
+
+## Điều kiện nghiệm thu
+
+- Bạn giải thích được app gửi gì, backend kiểm tra gì, dữ liệu thay đổi thế nào và người dùng thấy gì.
+- Agent review diff, chạy [verify.ps1](.agents/skills/geo-capsule-engineering/scripts/verify.ps1) và ghi kết quả. Khi đổi luồng API, thêm `-Smoke` và dùng stack build từ code mới. Cập nhật OpenAPI và schema Zod cùng thay đổi hợp đồng.
+- Với GPS, media và thông báo nền, xác nhận trên APK thật. Ghi ca thành công, ca lỗi và việc cần thử lại.

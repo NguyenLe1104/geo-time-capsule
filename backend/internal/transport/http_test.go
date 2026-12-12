@@ -34,6 +34,7 @@ type stubRepo struct {
 	saveDraftFn func(ctx context.Context, owner string, draft capsule.Draft) error
 	unlockFn    func(ctx context.Context, user, id string, sample capsule.Sample, check func(time.Time, time.Time, float64, int, capsule.Sample) error) (capsule.Unlock, error)
 	contentFn   func(ctx context.Context, user, id string) (capsule.Content, []capsule.Attachment, error)
+	inboxFn     func(ctx context.Context, user string) ([]capsule.InboxItem, error)
 	passportFn  func(ctx context.Context, user string, cursor *capsule.Unlock) ([]capsule.Entry, error)
 }
 
@@ -81,6 +82,10 @@ func (s *stubRepo) Unlock(ctx context.Context, user, id string, sample capsule.S
 
 func (s *stubRepo) Content(ctx context.Context, user, id string) (capsule.Content, []capsule.Attachment, error) {
 	return s.contentFn(ctx, user, id)
+}
+
+func (s *stubRepo) Inbox(ctx context.Context, user string) ([]capsule.InboxItem, error) {
+	return s.inboxFn(ctx, user)
 }
 
 func (s *stubRepo) Passport(ctx context.Context, user string, cursor *capsule.Unlock) ([]capsule.Entry, error) {
@@ -259,6 +264,42 @@ func TestErrorMappingAndPrivacy(t *testing.T) {
 			}
 			if got.Error != tc.wantCode {
 				t.Fatalf("error code = %q, want %q", got.Error, tc.wantCode)
+			}
+		})
+	}
+}
+
+func TestInboxEndpoint(t *testing.T) {
+	signedInUser := "43369eb0-be53-432e-9ce1-cc8a5aba9f01"
+	items := []capsule.InboxItem{{
+		CapsuleID: "74aee73f-fe1d-4dc3-a288-2d8aa5e02305",
+		Title:     "Coffee",
+		UnlockAt:  time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC),
+		Status:    "not_due",
+	}}
+	for _, tc := range []struct {
+		name, token, user, body string
+		status                  int
+		items                   []capsule.InboxItem
+		err                     error
+	}{
+		{"missing token", "", "", `{"error":"unauthorized"}`, http.StatusUnauthorized, nil, nil},
+		{"empty inbox", "valid-token", signedInUser, `[]`, http.StatusOK, nil, nil},
+		{"signed-in recipient", "valid-token", signedInUser,
+			`[{"capsule_id":"74aee73f-fe1d-4dc3-a288-2d8aa5e02305","title":"Coffee","unlock_at":"2026-12-11T12:00:00Z","status":"not_due"}]`,
+			http.StatusOK, items, nil},
+		{"repository error", "valid-token", signedInUser, `{"error":"internal_error"}`, http.StatusInternalServerError, nil, errors.New("database unavailable")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var queriedUser string
+			repo := &stubRepo{inboxFn: func(_ context.Context, user string) ([]capsule.InboxItem, error) {
+				queriedUser = user
+				return tc.items, tc.err
+			}}
+			h := newTestAPI(repo, stubReadiness{}).Handler()
+			rec := doRequest(t, h, http.MethodGet, "/v1/inbox?recipient_id=74aee73f-fe1d-4dc3-a288-2d8aa5e02305", tc.token, "")
+			if rec.Code != tc.status || strings.TrimSpace(rec.Body.String()) != tc.body || queriedUser != tc.user {
+				t.Fatalf("inbox: status=%d body=%s user=%q", rec.Code, rec.Body.String(), queriedUser)
 			}
 		})
 	}

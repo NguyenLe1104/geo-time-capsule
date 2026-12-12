@@ -18,6 +18,7 @@ function Routes() {
     }}>
       <Stack.Screen name="index" options={{ title: 'Hộp thời gian' }} />
       <Stack.Screen name="create" options={{ title: 'Chôn hộp' }} />
+      <Stack.Screen name="inbox" options={{ title: 'Hộp đến' }} />
       <Stack.Screen name="passport" options={{ title: 'Hộ chiếu Ký ức' }} />
       <Stack.Screen name="capsule/[id]" options={{ title: 'Hộp thời gian' }} />
     </Stack>

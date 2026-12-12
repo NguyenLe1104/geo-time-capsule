@@ -16,6 +16,12 @@ export type Card = z.infer<typeof cardSchema>;
 export const radarSchema = z.object({ bearing: z.number(), distance_m: z.number() });
 export const unlockSchema = z.object({ capsule_id: z.uuid(), unlocked_at: z.iso.datetime({ offset: true }) });
 export const entrySchema = unlockSchema.extend({ title: z.string() });
+export const inboxItemSchema = z.object({
+  capsule_id: z.uuid(),
+  title: z.string(),
+  unlock_at: z.iso.datetime({ offset: true }),
+  status: z.enum(['opened', 'due', 'not_due']),
+});
 export const contentSchema = z.object({
   title: z.string(), message: z.string(), photo_url: z.url().optional(), audio_url: z.url().optional(),
 });

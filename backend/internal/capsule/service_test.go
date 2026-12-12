@@ -62,6 +62,10 @@ func (f *fakeRepo) Content(ctx context.Context, user, id string) (Content, []Att
 	return f.contentFn(ctx, user, id)
 }
 
+func (f *fakeRepo) Inbox(context.Context, string) ([]InboxItem, error) {
+	return nil, nil
+}
+
 func (f *fakeRepo) Passport(ctx context.Context, user string, cursor *Unlock) ([]Entry, error) {
 	return f.passportFn(ctx, user, cursor)
 }
