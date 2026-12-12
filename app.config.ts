@@ -10,12 +10,12 @@ const cameraPermission =
   'Allow $(PRODUCT_NAME) to take photos and record videos for your time capsules.';
 
 const googleMapsApiKey = process.env.GOOGLE_MAPS_API_KEY?.trim();
-const easProjectID = process.env.EAS_PROJECT_ID?.trim();
+const easProjectID = process.env.EAS_PROJECT_ID?.trim() || '021f02b4-7611-4d76-ab91-15ef8b3ecbae';
 
 const config: ExpoConfig = {
   name: 'geo-time-capsule',
-  slug: 'geo-time-capsule',
-  owner: process.env.EXPO_ACCOUNT_OWNER?.trim() || undefined,
+  slug: process.env.EXPO_PROJECT_SLUG?.trim() || 'geo-timecapsule',
+  owner: process.env.EXPO_ACCOUNT_OWNER?.trim() || 'nguyenle114s-team',
   version: '1.0.0',
   orientation: 'portrait',
   icon: './assets/images/icon.png',
@@ -58,6 +58,7 @@ const config: ExpoConfig = {
   },
   plugins: [
     'expo-router',
+    'expo-asset',
     'expo-maps',
     'expo-notifications',
     'expo-secure-store',
@@ -92,7 +93,7 @@ const config: ExpoConfig = {
   ],
   extra: {
     androidMapsEnabled: Boolean(googleMapsApiKey),
-    ...(easProjectID ? { eas: { projectId: easProjectID } } : {}),
+    eas: { projectId: easProjectID },
   },
   experiments: {
     typedRoutes: true,

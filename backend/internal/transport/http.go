@@ -61,6 +61,7 @@ func (a API) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/capsules/{id}/radar", a.withID(a.handleRadar))
 	mux.HandleFunc("POST /v1/capsules/{id}/unlock", a.withID(a.handleUnlock))
 	mux.HandleFunc("GET /v1/capsules/{id}/content", a.withID(a.handleContent))
+	mux.HandleFunc("GET /v1/inbox", a.authorize(a.handleInbox))
 	mux.HandleFunc("GET /v1/passport", a.authorize(a.handlePassport))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

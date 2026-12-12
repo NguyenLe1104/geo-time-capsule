@@ -95,6 +95,13 @@ type Entry struct {
 	Title string `json:"title"`
 }
 
+type InboxItem struct {
+	CapsuleID string    `json:"capsule_id"`
+	Title     string    `json:"title"`
+	UnlockAt  time.Time `json:"unlock_at"`
+	Status    string    `json:"status"`
+}
+
 type Event struct {
 	ID         string    `json:"event_id"`
 	Kind       string    `json:"type"`

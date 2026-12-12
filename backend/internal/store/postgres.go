@@ -303,6 +303,34 @@ func (p Postgres) Content(ctx context.Context, user, id string) (body capsule.Co
 	return body, items, err
 }
 
+func (p Postgres) Inbox(ctx context.Context, user string) ([]capsule.InboxItem, error) {
+	rows, err := p.DB.Query(ctx, `
+		SELECT c.id::text, c.title, c.unlock_at,
+			CASE
+				WHEN u.capsule_id IS NOT NULL THEN 'opened'
+				WHEN clock_timestamp() >= c.unlock_at THEN 'due'
+				ELSE 'not_due'
+			END
+		FROM capsules c
+		LEFT JOIN unlocks u ON u.capsule_id=c.id AND u.user_id=c.recipient_id
+		WHERE c.recipient_id=$1::uuid AND c.visibility='private' AND c.sealed_at IS NOT NULL
+		ORDER BY c.unlock_at, c.id`, user)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var items []capsule.InboxItem
+	for rows.Next() {
+		var item capsule.InboxItem
+		if err := rows.Scan(&item.CapsuleID, &item.Title, &item.UnlockAt, &item.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
 func (p Postgres) Passport(ctx context.Context, user string, cursor *capsule.Unlock) ([]capsule.Entry, error) {
 	var timestamp *time.Time
 	var id string

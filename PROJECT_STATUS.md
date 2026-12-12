@@ -1,6 +1,6 @@
 # Geo-fenced Time Capsule — bàn giao để làm tiếp
 
-Cập nhật ngày **01/12/2026**. Mốc hiện tại là **nghiệm thu Android thật ở tuần 8**. MVP đã có mã nguồn, backend đã chạy qua các bài kiểm tra tích hợp, app đã xuất bundle Expo. Việc cần làm tiếp là cài APK và thử GPS, media, thông báo nền trên điện thoại.
+Cập nhật ngày **12/12/2026**. Mốc hiện tại là **nghiệm thu Android thật**. Buổi 05 Hộp đến đã qua trên APK. Việc còn lại trong tuần 1 là cài APK và thử GPS, media, thông báo nền trên điện thoại ở buổi 02.
 
 [PROJECT_PLAN.md](PROJECT_PLAN.md) lưu mục tiêu, kiến trúc, lộ trình đầy đủ và câu nhắc để bắt đầu phiên AI mới trên máy khác.
 
@@ -11,9 +11,36 @@ Cập nhật ngày **01/12/2026**. Mốc hiện tại là **nghiệm thu Android
 | Tuần 1–3 · Nền tảng, xác thực, khóa kép | Đã triển khai và kiểm thử backend | Compose chạy với Keycloak và PostGIS. Smoke test xác nhận đăng nhập PKCE, quyền người nhận, vị trí, giờ máy chủ và các yêu cầu mở đồng thời. |
 | Tuần 4–6 · Media, discovery, lịch và Hộ chiếu | Đã triển khai và kiểm thử tích hợp | MinIO trả đúng phiên bản media và từ chối URL đã hết hạn. Worker, Kafka và Redis GEO phục hồi sau khi dừng. Hộ chiếu cập nhật từ sự kiện mở hộp. |
 | Tuần 7 · Chạy nền và quan sát | Đã có mã và xác nhận dashboard | Prometheus thu metric của API và worker. Geofencing đã có trong app, chờ thử thực địa với màn hình tắt. |
-| Tuần 8 · Nghiệm thu | Đã qua kiểm tra trên máy phát triển, chờ Android thật | Go tests, ESLint, TypeScript strict và Expo export đã qua. EAS CLI chưa đăng nhập. APK và video demo thiết bị còn chờ. |
+| Tuần 8 · Nghiệm thu | Đã cài APK trên LDPlayer, chờ Android thật | Go race test, lint, typecheck và Expo export đã qua. APK `preview-lan` đã chạy và qua ca đăng nhập, khôi phục phiên, đăng xuất và đổi tài khoản. |
 
 Lần đo discovery trên máy lab dùng 100 hộp seed và 20 client đồng thời. Mỗi lượt có 400 yêu cầu và 0 lỗi. p95 đạt **53 ms** qua Redis GEO và **243 ms** qua PostGIS dự phòng. Các bước tái hiện ở [README](README.md). Hợp đồng REST ở [OpenAPI](backend/openapi.yaml).
+
+## Kiểm tra lại lab và phiên đăng nhập
+
+Ngày **11/12/2026**, thử trên nhánh `feature/inbox-v1` với backend được dựng từ code trong workspace.
+
+- **Lab đạt** · `docker compose build api`, `docker compose up -d --wait --wait-timeout 120 api worker` và `node scripts/smoke.mjs` đều qua. Alice chôn hộp, Bob mở đúng giờ và vị trí, Charlie chỉ thấy hộp gửi cho Charlie. Smoke cũng kiểm tra media, mở đồng thời và Hộ chiếu. Expo lint và typecheck đều qua.
+- **Luồng tài khoản** · [AuthGate](src/presentation/auth.tsx) mở Keycloak qua trình duyệt và đổi mã PKCE lấy token. [Module phiên](src/data/session.ts) giữ access token trong bộ nhớ, lưu refresh token vào SecureStore và dùng refresh token khi mở lại app. [API client](src/data/api.ts) gửi token tới `/me`. [HTTP auth](backend/internal/transport/auth.go) xác minh token và ánh xạ `(issuer, subject)` sang tài khoản ứng dụng.
+- **Kết quả phiên** · Trên Keycloak thật, Bob đăng nhập và làm mới phiên với cùng ID. Sau đăng xuất, refresh token của phiên bị từ chối bằng `invalid_grant`. Đăng nhập Charlie trong cùng phiên trình duyệt trả tài khoản Charlie. Access token của Bob hết hạn tự nhiên sau khoảng 5 phút và `/v1/me` trả `401`. Chạy mã phiên với SecureStore giả lập xác nhận khôi phục phiên, làm mới access token, dọn refresh token khi gặp `invalid_grant` và đổi tài khoản.
+- **APK** · Đã liên kết `@nguyenle114s-team/geo-timecapsule`, bổ sung `expo-asset` cho `expo-audio` và đồng bộ dependency trong SDK 58. Expo Doctor đạt 20/20. Lint, typecheck và Android export đều qua. [Build EAS `preview-lan`](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/efbdfc91-3e39-4a90-a85f-c80c1c596ce8) đã ký và hoàn tất. File trên máy là `.expo/preview-lan.apk`, phiên bản `1.0.0` (`versionCode 1`), SHA-256 `51525b6751c24471687b5fdc1ed0d448e02eb2b9d2580e2f807ff1f406d0fe16`.
+- **Phiên trên APK** · Cài APK thành công trên LDPlayer Android 9 và nối API, Keycloak, MinIO bằng `adb reverse`. Đăng nhập Alice qua Keycloak, force-stop rồi mở lại vẫn hiện `@alice`. Đăng xuất rồi force-stop và mở lại về màn đăng nhập. Đăng nhập tiếp Bob và Charlie trên cùng bản cài đặt, `/v1/me` hiện đúng tài khoản ở mỗi lượt.
+- **Tính năng trên APK** · Bob thấy hộp riêng trong Hộp đến, đọc lại lời nhắn của hộp đã mở và thấy các mục tương ứng trong Hộ chiếu. Sau khi đổi sang Charlie, Hộp đến hiển thị danh sách riêng của Charlie. Đã thử cấp quyền mic, ghi và dừng một đoạn trên máy ảo. Đã bật được báo hộp gần đây và tùy chọn trở về tắt sau khi đăng xuất.
+- **Giới hạn thử trên LDPlayer** · Sau khi cấp quyền vị trí, Android trả `Location request failed due to unsatisfied device settings`. Trình xử lý chụp ảnh của hệ thống cũng vắng mặt. Hai việc này chặn thử chôn hộp, mở bằng GPS, chụp ảnh và nhận thông báo khi đi vào vùng trên máy ảo. Cần Android thật để nghiệm thu đầy đủ các luồng đó và kiểm tra chất lượng ghi, tải lên, phát lại audio.
+
+## Nghiệm thu màn Hộp đến
+
+Ngày **12/12/2026**, thử bản APK `preview-lan` 1.0.0 (`versionCode 1`) trên LDPlayer Android 9 với backend Docker Compose. Dùng hai tài khoản lab và tạo độ trễ cùng phản hồi `503` qua một proxy localhost chỉ nối với máy ảo.
+
+| Ca kiểm tra | Kết quả trên APK |
+|---|---|
+| Đang tải | Trì hoãn phản hồi thật của `GET /v1/inbox`. Màn hình hiện vòng tải và tạm khóa nút cập nhật. Khi phản hồi tới, danh sách Bob hiện tiêu đề, giờ mở và trạng thái. |
+| Danh sách rỗng | Đăng nhập Alice sau Bob. API trả `200` với `[]`. Màn hình hiện “Bạn chưa nhận được hộp nào.” |
+| HTTP `503` | Lần tải đầu và lần tự thử lại đều nhận `503`. App hiện thông báo máy chủ gặp lỗi và nút “Thử lại”. |
+| Thử lại | Bấm “Thử lại” sau khi proxy chuyển về API thật. App tải được danh sách Bob và ẩn thông báo lỗi. |
+| Mất kết nối | Ngắt đường ADB tới API. App hiện thông báo kết nối gốc của Android và nút “Thử lại”. Nối lại cổng `18080`, bấm nút và app trở về danh sách rỗng của Alice. |
+| Mở đúng hộp | Bob bấm “Xem hộp”, vào màn “Mở hộp” và đọc lại lời nhắn của hộp đã mở. Yêu cầu nội dung trả `200` với đúng `capsule_id` đã chọn trong danh sách. |
+
+Typecheck, Expo lint và smoke test Compose đều qua. Sau thử nghiệm đã khôi phục đường ADB trực tiếp tới lab.
 
 ## Lưu vào Git trước khi đổi máy
 
@@ -57,8 +84,8 @@ node scripts/smoke.mjs
 
 ## Việc kế tiếp trên Android thật
 
-1. Đăng nhập EAS bằng `npx.cmd --yes eas-cli@latest login`. Liên kết project và đặt các biến cho môi trường `preview` theo mục **Chạy trên Android** trong [README](README.md). Giá trị public của API và issuer phải trùng cấu hình LAN ở trên.
-2. Build APK bằng `npx.cmd --yes eas-cli@latest build --platform android --profile preview-lan`. Cài APK lên điện thoại. Google Maps cần key gắn với package `com.geotimecapsule.app` và SHA-1 của khóa ký APK. Có thể thử danh sách, radar và khóa kép trước khi có key.
+1. Dùng `.expo/preview-lan.apk` trên máy hoặc tải từ [bản build EAS](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/efbdfc91-3e39-4a90-a85f-c80c1c596ce8). APK này dùng backend `localhost` và cần [nối cổng qua ADB](README.md#thử-apk-qua-adb-với-backend-localhost). Để thử qua Wi-Fi, cấu hình địa chỉ LAN trong môi trường `preview` rồi build theo mục **Chạy trên Android** trong [README](README.md#chạy-trên-android).
+2. Cài APK lên điện thoại. Google Maps cần key gắn với package `com.geotimecapsule.app` và SHA-1 của khóa ký APK. Có thể thử danh sách, radar và khóa kép trước khi có key.
 3. Thực hiện checklist dưới đây. Ghi model máy, phiên bản Android, bản APK, kết quả và lỗi tái hiện được. Ưu tiên sửa lỗi tái hiện trên máy thật rồi chạy lại smoke và các kiểm tra liên quan.
 
 - [ ] Đăng nhập Alice, Bob và Charlie, rồi thử đăng xuất và đổi tài khoản.

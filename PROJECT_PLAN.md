@@ -84,6 +84,12 @@ Sau mỗi chặng, lưu một quyết định kỹ thuật, một lỗi đã tá
 2. **Staging trước khi mở công khai** · Dựng HTTPS cho API, Keycloak và media. Chuyển lab MinIO sang S3 được bảo trì qua cùng adapter, dùng thông tin xác thực dịch vụ riêng. Thử backup/restore, xóa dữ liệu hoặc tài khoản, báo cáo và quản lý nội dung trước khi mở đăng ký.
 3. **Mở rộng sản phẩm** · Thử sổ lưu bút địa điểm, rồi chạy thử chiến dịch trả phí cho quán hoặc thương hiệu với hộp quà và mã ưu đãi. Theo dõi tỷ lệ tìm thấy → đến nơi → mở hộp. Đánh giá tín hiệu chống giả GPS và chuyển động bất thường trên dữ liệu thực địa trước khi quyết định ngưỡng hoặc chế tài.
 
+### Hẹn mở ở hai nơi
+
+Hai người ở xa nhau có thể hẹn trao đổi kỷ niệm. Mỗi người chọn một địa điểm có ý nghĩa và niêm phong một lời nhắn. Họ có thể ghé vào các thời điểm khác nhau trong cùng một khung giờ hẹn. Khi máy chủ xác nhận cả hai đã ghé đúng nơi trong khung giờ đó, mỗi người nhận được lời nhắn của người kia. App chỉ hiển thị trạng thái đã ghé của đối phương.
+
+Thử tính năng này sau khi hai người đã tự gửi và nhận được hộp riêng trong beta. Bản đầu gồm hai người, hai địa điểm, một khung giờ và một lời nhắn cho mỗi người. Nghiệm thu trường hợp đến lệch giờ, hết hẹn và xác nhận gần như đồng thời trên hai thiết bị. Bổ sung ghi âm và lưu cặp kỷ niệm vào Hộ chiếu ở vòng tiếp theo.
+
 ## 7. Bắt đầu phiên AI mới
 
 1. Đọc [AGENTS.md](AGENTS.md), tài liệu này và [PROJECT_STATUS.md](PROJECT_STATUS.md).

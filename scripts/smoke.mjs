@@ -64,9 +64,18 @@ async function waitFor(operation, description) {
   assert.fail('Timed out waiting for ' + description);
 }
 
+function assertInboxItem(items, draft, status) {
+  const item = items.find(({ capsule_id }) => capsule_id === draft.id);
+  assert.ok(item, 'Inbox is missing capsule ' + draft.id);
+  assert.deepEqual({ ...item, unlock_at: Date.parse(item.unlock_at) }, {
+    capsule_id: draft.id, title: draft.title, unlock_at: Date.parse(draft.unlock_at), status,
+  });
+}
+
 export async function smoke() {
   await request(null, '/readyz');
   await request(null, '/v1/me', undefined, 401);
+  await request(null, '/v1/inbox', undefined, 401);
   const [alice, bob, charlie] = await Promise.all(['alice', 'bob', 'charlie'].map(login));
   const profiles = await Promise.all([alice, bob, charlie].map((token) => request(token, '/v1/me')));
   assert.deepEqual(profiles.map(({ username }) => username), ['alice', 'bob', 'charlie']);
@@ -104,11 +113,32 @@ export async function smoke() {
   assert.equal((await request(charlie, '/v1/discovery/nearby', center)).some((card) => card.id === id), false);
   await upload(Buffer.from([...jpegMarker, 1]));
 
+  const farPoint = { ...center, latitude: center.latitude + 0.03 };
+  const distantCards = await request(bob, '/v1/discovery/nearby', farPoint);
+  assert.equal(distantCards.some((card) => card.id === id), false);
+
+  const bobDraft = { ...draft, id: randomUUID(), unlock_at: new Date(Date.now() + 3_600_000).toISOString() };
+  const charlieCapsule = { ...bobDraft, id: randomUUID(), recipient_id: profiles[2].id };
+  await request(alice, '/v1/capsules', bobDraft, 201);
+  await request(alice, '/v1/capsules', charlieCapsule, 201);
+  await request(alice, '/v1/capsules/' + charlieCapsule.id + '/publish', {});
+
+  const bobInbox = await request(bob, '/v1/inbox');
+  assert.ok(bobInbox.some((item) => item.capsule_id === id), 'Bob can list his capsule from outside discovery range');
+  assert.equal(bobInbox.some((item) => item.capsule_id === bobDraft.id || item.capsule_id === charlieCapsule.id), false);
+  const charlieInbox = await request(charlie, '/v1/inbox');
+  assertInboxItem(charlieInbox, charlieCapsule, 'not_due');
+  assert.equal(charlieInbox.some((item) => item.capsule_id === id), false);
+  await request(alice, '/v1/capsules/' + bobDraft.id + '/publish', {});
+  assertInboxItem(await request(bob, '/v1/inbox'), bobDraft, 'not_due');
+
   await delay(Math.max(0, Date.parse(draft.unlock_at) - Date.now() + 200));
+  assertInboxItem(await request(bob, '/v1/inbox'), draft, 'due');
   await request(bob, path + '/unlock', { accuracy_m: 5, observed_at: new Date().toISOString() }, 400);
   assert.equal((await request(bob, path + '/unlock', sample({ ...center, latitude: center.latitude + 0.01 }), 422)).error, 'outside_radius');
   const opened = await Promise.all(Array.from({ length: 12 }, () => request(bob, path + '/unlock', sample())));
   assert.equal(new Set(opened.map(({ unlocked_at }) => unlocked_at)).size, 1);
+  assertInboxItem(await request(bob, '/v1/inbox'), draft, 'opened');
   const content = await request(bob, path + '/content');
   assert.equal(content.message, draft.message);
   assert.equal(new URL(content.photo_url).searchParams.get('X-Amz-Expires'), '60');
@@ -116,7 +146,7 @@ export async function smoke() {
   assert.equal(media.status, 200);
   assert.deepEqual(Buffer.from(await media.arrayBuffer()), jpegMarker);
   await waitFor(async () => (await request(bob, '/v1/passport')).some((entry) => entry.capsule_id === id), 'passport projection');
-  console.log('Compose smoke passed for Keycloak PKCE, private radar, media version pinning, time and GPS locks, concurrent unlock, and Kafka passport.');
+  console.log('Compose smoke passed for Keycloak PKCE, private radar and inbox, media version pinning, time and GPS locks, concurrent unlock, and Kafka passport.');
 }
 
 if (process.argv[1]?.endsWith('smoke.mjs')) await smoke();

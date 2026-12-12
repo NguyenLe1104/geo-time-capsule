@@ -4,7 +4,7 @@ import type { DiscoveryDocument } from 'expo-auth-session';
 import { z } from 'zod';
 
 import { env } from '@/core/config/env';
-import { cardSchema, contentSchema, entrySchema, idSchema, radarSchema, unlockSchema, uploadSchema, userSchema, type Draft, type Point } from '@/domain/capsule';
+import { cardSchema, contentSchema, entrySchema, idSchema, inboxItemSchema, radarSchema, unlockSchema, uploadSchema, userSchema, type Draft, type Point } from '@/domain/capsule';
 import { accessToken } from './session';
 
 const messages: Record<string, string> = {
@@ -68,6 +68,7 @@ export function createAPI(discovery: DiscoveryDocument) {
     unlock: (id: string, sample: Point & { accuracy_m: number; observed_at: string }) =>
       request('/capsules/' + id + '/unlock', unlockSchema, sample),
     content: (id: string) => request('/capsules/' + id + '/content', contentSchema),
+    inbox: () => request('/inbox', z.array(inboxItemSchema)),
     passport: (cursor?: z.infer<typeof unlockSchema>) => {
       const query = cursor ? '?' + new URLSearchParams({ before: cursor.unlocked_at, capsule_id: cursor.capsule_id }) : '';
       return request('/passport' + query, z.array(entrySchema));

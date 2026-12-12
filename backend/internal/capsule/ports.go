@@ -16,6 +16,7 @@ type Repository interface {
 	Radar(ctx context.Context, user, id string, point Point) (Radar, error)
 	Unlock(ctx context.Context, user, id string, sample Sample, check func(time.Time, time.Time, float64, int, Sample) error) (Unlock, error)
 	Content(ctx context.Context, user, id string) (Content, []Attachment, error)
+	Inbox(ctx context.Context, user string) ([]InboxItem, error)
 	Passport(ctx context.Context, user string, cursor *Unlock) ([]Entry, error)
 }
 
