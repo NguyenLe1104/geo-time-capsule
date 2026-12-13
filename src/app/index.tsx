@@ -52,6 +52,10 @@ export default function Home() {
     {profile.data && <Text className="text-base font-semibold text-emerald-900">@{profile.data.username}</Text>}
     <Action label="Chôn hộp mới" onPress={() => router.push('/create')} disabled={!profile.data} />
     <Action label="Hộp đến" onPress={() => router.push('/inbox')} subtle />
+    <Action label="Nhận lời mời" onPress={() => router.push('/invite')} subtle />
+    <Action label="Hộp đã gửi" onPress={() => router.push('/sent-invitations')} subtle />
+    <Action label="Bản nháp" onPress={() => router.push('/drafts')} subtle />
+    <Action label="Hồ sơ và cài đặt" onPress={() => router.push('/profile')} subtle />
     <Action label="Hộ chiếu Ký ức" onPress={() => router.push('/passport')} subtle />
     <Action label={point ? 'Cập nhật vị trí' : 'Tìm hộp gần tôi'} onPress={() => location.mutate()} disabled={location.isPending} />
     <Problem error={profile.error ?? location.error ?? nearby.error} />

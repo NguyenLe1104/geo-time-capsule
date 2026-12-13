@@ -1,5 +1,10 @@
-// Expo Router receives the OIDC callback deep link as well as expo-auth-session.
-// Keep the user on the home screen instead of navigating to a missing /oauthredirect route.
-export function redirectSystemPath({ path }: { path: string; initial: boolean }) {
-  return path.includes('oauthredirect') ? '/' : path;
+import { rememberInvite } from '@/data/invitations';
+import { parseInviteCode } from '@/domain/invitation';
+
+export async function redirectSystemPath({ path }: { path: string; initial: boolean }) {
+  if (path.includes('oauthredirect')) return '/';
+  const code = parseInviteCode(path);
+  if (!code) return path;
+  await rememberInvite(code).catch(() => undefined);
+  return '/invite?code=' + code;
 }

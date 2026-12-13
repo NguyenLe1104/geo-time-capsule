@@ -1,11 +1,31 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
-import { useState } from 'react';
+import { router, Stack, usePathname, useRootNavigationState } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import '@/global.css';
 import '@/data/nearby-alerts';
+import { pendingInvite } from '@/data/invitations';
 import { AuthGate } from '@/presentation/auth';
+
+export const unstable_settings = { anchor: 'index' };
+
+function OpenPendingInvite() {
+  const ready = Boolean(useRootNavigationState()?.key);
+  const pathname = usePathname();
+  const handled = useRef(false);
+  useEffect(() => {
+    if (!ready || handled.current) return;
+    let active = true;
+    void pendingInvite().then((code) => {
+      if (!active) return;
+      handled.current = true;
+      if (code && pathname !== '/invite') router.push({ pathname: '/invite', params: { code } }, { withAnchor: true });
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [pathname, ready]);
+  return null;
+}
 
 function Routes() {
   const [query] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 5_000 } } }));
@@ -18,10 +38,15 @@ function Routes() {
     }}>
       <Stack.Screen name="index" options={{ title: 'Hộp thời gian' }} />
       <Stack.Screen name="create" options={{ title: 'Chôn hộp' }} />
+      <Stack.Screen name="drafts" options={{ title: 'Bản nháp' }} />
       <Stack.Screen name="inbox" options={{ title: 'Hộp đến' }} />
+      <Stack.Screen name="invite" options={{ title: 'Nhận lời mời' }} />
+      <Stack.Screen name="sent-invitations" options={{ title: 'Hộp đã gửi' }} />
+      <Stack.Screen name="profile" options={{ title: 'Hồ sơ và cài đặt' }} />
       <Stack.Screen name="passport" options={{ title: 'Hộ chiếu Ký ức' }} />
       <Stack.Screen name="capsule/[id]" options={{ title: 'Hộp thời gian' }} />
     </Stack>
+    <OpenPendingInvite />
   </QueryClientProvider>;
 }
 

@@ -79,8 +79,30 @@ func (p Postgres) Recipient(ctx context.Context, handle string) (u capsule.User,
 }
 
 func (p Postgres) SaveDraft(ctx context.Context, owner string, d capsule.Draft) error {
+	tx, err := p.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if err := saveDraft(ctx, tx, owner, d); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func saveDraft(ctx context.Context, tx pgx.Tx, owner string, d capsule.Draft) error {
+	if err := lockDraftID(ctx, tx, d.ID); err != nil {
+		return err
+	}
+	discarded, err := draftDiscarded(ctx, tx, owner, d.ID)
+	if err != nil {
+		return err
+	}
+	if discarded {
+		return capsule.ErrConflict
+	}
 	var id string
-	err := p.DB.QueryRow(ctx, `
+	err = tx.QueryRow(ctx, `
 		INSERT INTO capsules(id,owner_id,recipient_id,title,message,visibility,discovery_mode,center,radius_m,unlock_at)
 		VALUES($1::uuid,$2::uuid,NULLIF($3,'')::uuid,$4,$5,$6,$7,
 			ST_SetSRID(ST_MakePoint($8,$9),4326)::geography,$10,$11)
@@ -99,7 +121,14 @@ func (p Postgres) SaveDraft(ctx context.Context, owner string, d capsule.Draft) 
 
 func lockDraft(ctx context.Context, tx pgx.Tx, owner, id string) (sealed bool, err error) {
 	err = tx.QueryRow(ctx, "SELECT sealed_at IS NOT NULL FROM capsules WHERE id=$1::uuid AND owner_id=$2::uuid FOR UPDATE", id, owner).Scan(&sealed)
-	return sealed, translate(err)
+	if err != nil {
+		return false, translate(err)
+	}
+	discarded, err := draftDiscarded(ctx, tx, owner, id)
+	if discarded {
+		return false, capsule.ErrMissing
+	}
+	return sealed, err
 }
 
 func (p Postgres) Attachment(ctx context.Context, owner, id, kind string) (a capsule.Attachment, err error) {
@@ -151,20 +180,26 @@ func attachments(ctx context.Context, q queryer, id string) ([]capsule.Attachmen
 
 func (p Postgres) DraftAttachments(ctx context.Context, owner, id string) ([]capsule.Attachment, bool, error) {
 	var sealed bool
-	if err := p.DB.QueryRow(ctx, "SELECT sealed_at IS NOT NULL FROM capsules WHERE id=$1::uuid AND owner_id=$2::uuid", id, owner).Scan(&sealed); err != nil {
+	if err := p.DB.QueryRow(ctx, `
+		SELECT sealed_at IS NOT NULL FROM capsules c WHERE id=$1::uuid AND owner_id=$2::uuid
+			AND NOT EXISTS (SELECT 1 FROM capsule_draft_discards d WHERE d.capsule_id=c.id AND d.owner_id=c.owner_id)`, id, owner).Scan(&sealed); err != nil {
 		return nil, false, translate(err)
 	}
 	items, err := attachments(ctx, p.DB, id)
 	return items, sealed, err
 }
 
-func (p Postgres) Publish(ctx context.Context, owner, id string, validated []capsule.Attachment) error {
+func (p Postgres) Publish(ctx context.Context, owner, id, recipient string, validated []capsule.Attachment) error {
 	tx, err := p.DB.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
 	sealed, err := lockDraft(ctx, tx, owner, id)
+	if err != nil {
+		return err
+	}
+	invited, err := checkInvitationRecipient(ctx, tx, id, recipient)
 	if err != nil || sealed {
 		return err
 	}
@@ -183,7 +218,10 @@ func (p Postgres) Publish(ctx context.Context, owner, id string, validated []cap
 			return err
 		}
 	}
-	result, err := tx.Exec(ctx, "UPDATE capsules SET sealed_at=clock_timestamp() WHERE id=$1::uuid AND (message <> '' OR EXISTS(SELECT 1 FROM media WHERE capsule_id=$1::uuid))", id)
+	result, err := tx.Exec(ctx, `
+		UPDATE capsules SET sealed_at=clock_timestamp(),
+			recipient_id=CASE WHEN $2 THEN NULLIF($3,'')::uuid ELSE recipient_id END
+		WHERE id=$1::uuid AND (message <> '' OR EXISTS(SELECT 1 FROM media WHERE capsule_id=$1::uuid))`, id, invited, recipient)
 	if err != nil {
 		return err
 	}

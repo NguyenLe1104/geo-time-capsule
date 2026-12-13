@@ -50,7 +50,7 @@ function NativeAuthGate({ children }: PropsWithChildren) {
     return () => { active = false; };
   }, [attempt]);
 
-  const api = useMemo(() => discovery && createAPI(discovery), [discovery]);
+  const api = useMemo(() => authorized && discovery ? createAPI(discovery) : null, [authorized, discovery]);
 
   async function signIn() {
     if (!discovery) return;

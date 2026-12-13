@@ -1,0 +1,120 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Alert } from 'react-native';
+
+import { discardLocalDraft, readDraft } from '@/data/drafts';
+import { clearSentInvite, renewSentInvite, shareSentInvite } from '@/data/invitations';
+import type { Invitation } from '@/domain/invitation';
+import { useCapsuleSession } from '@/presentation/auth';
+import { capsuleReviewText } from '@/presentation/draft-editor';
+import { Action, Copy, Group, Loading, Page, Problem } from '@/presentation/ui';
+
+const statusLabels = {
+  pending: 'Chờ nhận',
+  claimed: 'Đã nhận',
+  expired: 'Hết hạn',
+  revoked: 'Đã thu hồi',
+};
+
+type InviteAction = 'share' | 'renew' | 'revoke' | 'publish' | 'discard';
+
+function InvitationCard({ item, owner }: { item: Invitation; owner?: string }) {
+  const { api } = useCapsuleSession();
+  const query = useQueryClient();
+  const action = useMutation({
+    mutationFn: async (kind: InviteAction) => {
+      const id = item.capsule_id;
+      switch (kind) {
+        case 'share':
+          await shareSentInvite(id);
+          return;
+        case 'renew':
+          await renewSentInvite(id, (code) => api.renewInvitation(id, code));
+          return;
+        case 'revoke':
+          await api.revokeInvitation(id);
+          break;
+        case 'publish':
+          if (!item.claimant) throw new Error('Hãy cập nhật để xem tài khoản nhận.');
+          await api.publishInvitation(id, item.claimant.id);
+          break;
+        case 'discard': {
+          const local = owner && readDraft(owner, id);
+          if (owner && local) await discardLocalDraft(api, owner, local);
+          else await api.discardDraft(id);
+          break;
+        }
+      }
+      await clearSentInvite(id).catch(() => undefined);
+    },
+    onSettled: (_, __, kind) => {
+      if (kind !== 'share') void query.invalidateQueries({ queryKey: ['invitations'] });
+      if (kind === 'publish') {
+        void query.invalidateQueries({ queryKey: ['nearby'] });
+        void query.invalidateQueries({ queryKey: ['sent'] });
+      }
+    },
+  });
+
+  return <Group>
+    <Copy>{item.title}</Copy>
+    <Copy>{statusLabels[item.status]}</Copy>
+    <Copy>Giờ mở {new Date(item.unlock_at).toLocaleString('vi-VN')}</Copy>
+    {item.status === 'pending' && <Copy>Hạn nhận {new Date(item.expires_at).toLocaleString('vi-VN')}</Copy>}
+    {item.expected_username && <Copy>Dành cho @{item.expected_username}</Copy>}
+    {item.status === 'pending' && <Action label="Chia sẻ lời mời" disabled={action.isPending} onPress={() => action.mutate('share')} />}
+    {item.claimant && <>
+      <Copy>@{item.claimant.username} đã nhận lời mời.</Copy>
+      <Action label="Xem lại trước khi chôn" disabled={action.isPending} onPress={() => {
+        Alert.alert(item.title, `Riêng tư · @${item.claimant?.username}\n${capsuleReviewText(item)}`, [
+          { text: 'Quay lại', style: 'cancel' },
+          { text: 'Xác nhận chôn', onPress: () => action.mutate('publish') },
+        ]);
+      }} />
+    </>}
+    {item.status !== 'claimed' && <Action label="Tạo mã mới" subtle disabled={action.isPending} onPress={() => action.mutate('renew')} />}
+    {(item.status === 'pending' || item.status === 'claimed') &&
+      <Action label={item.status === 'claimed' ? 'Từ chối người nhận và thu hồi' : 'Thu hồi lời mời'} subtle
+        disabled={action.isPending} onPress={() => action.mutate('revoke')} />}
+    <Action label="Bỏ bản nháp" subtle disabled={action.isPending} onPress={() =>
+      Alert.alert('Bỏ bản nháp?', 'Mã lời mời của hộp này sẽ hết hiệu lực.', [
+        { text: 'Giữ lại', style: 'cancel' },
+        { text: 'Bỏ bản nháp', style: 'destructive', onPress: () => action.mutate('discard') },
+      ])} />
+    {action.isPending && <Loading />}
+    <Problem error={action.error} />
+  </Group>;
+}
+
+export default function SentInvitations() {
+  const { api } = useCapsuleSession();
+  const { view } = useLocalSearchParams();
+  const [tab, setTab] = useState<'sent' | 'invites'>(view === 'invites' ? 'invites' : 'sent');
+  const profile = useQuery({ queryKey: ['profile'], queryFn: api.me });
+  const invitations = useQuery({ queryKey: ['invitations'], queryFn: api.invitations, refetchOnMount: 'always' });
+  const sent = useQuery({ queryKey: ['sent'], queryFn: api.sent, refetchOnMount: 'always' });
+  const loading = invitations.isFetching || sent.isFetching;
+  const error = invitations.error ?? sent.error;
+  return <Page>
+    <Action label={error ? 'Thử lại' : 'Cập nhật'} subtle disabled={loading}
+      onPress={() => void Promise.all([invitations.refetch(), sent.refetch()])} />
+    <Action label="Bản nháp trên thiết bị" subtle onPress={() => router.push('/drafts')} />
+    <Action label="Hộp đã chôn" subtle={tab !== 'sent'} onPress={() => setTab('sent')} />
+    <Action label="Lời mời đang quản lý" subtle={tab !== 'invites'} onPress={() => setTab('invites')} />
+    {loading && <Loading />}
+    <Problem error={error} />
+    {tab === 'sent' ? <>
+      {sent.isSuccess && sent.data.length === 0 && <Copy>Bạn chưa chôn hộp nào.</Copy>}
+      {sent.data?.map((item) => <Group key={item.capsule_id}>
+        <Copy>{item.title}</Copy>
+        <Copy>{item.visibility === 'private' ? 'Riêng tư' + (item.recipient_username ? ' · @' + item.recipient_username : '') : 'Công khai'}</Copy>
+        <Copy>Giờ mở {new Date(item.unlock_at).toLocaleString('vi-VN')}</Copy>
+        {item.invitation_status === 'claimed' && <Copy>Đã nhận lời mời</Copy>}
+      </Group>)}
+    </> : <>
+      {invitations.isSuccess && invitations.data.length === 0 && <Copy>Bạn chưa có bản nháp nào gửi qua lời mời.</Copy>}
+      {invitations.data?.map((item) => <InvitationCard key={item.capsule_id} item={item} owner={profile.data?.id} />)}
+    </>}
+  </Page>;
+}

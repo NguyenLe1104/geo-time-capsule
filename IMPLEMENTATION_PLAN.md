@@ -26,19 +26,29 @@ Dự kiến 5 buổi mỗi tuần, 90–120 phút mỗi buổi. Dùng màn hình
 
 ## Tuần 2 · Tài khoản beta và lời mời
 
-- [ ] **06 · Tài khoản beta.** Cấp tài khoản Keycloak cho nhóm thử. Thêm Hồ sơ/Cài đặt tối giản và kiểm tra tài khoản mới vào được trang chính.
-- [ ] **07 · Tạo lời mời.** Vẽ trạng thái tạo, đã nhận, hết hạn và bị thu hồi. Viết API tạo lời mời và kiểm tra quyền người gửi, hạn dùng và thu hồi.
-- [ ] **08 · Nhận lời mời.** Viết API nhận bằng tài khoản đã đăng nhập. Thử nhận hợp lệ, nhận lại, sai tài khoản, hết hạn và bị thu hồi. Nếu người nhận chưa có tài khoản, giữ hộp ở bản nháp cho tới khi người gửi xác nhận tài khoản nhận để chôn.
-- [ ] **09 · Màn nhận lời mời.** Nhận bằng link hoặc mã. Khôi phục đúng lời mời sau đăng nhập và cho nhập lại mã sau khi cài app.
+- [x] **06 · Tài khoản beta.** Cấp tài khoản Keycloak cho nhóm thử. Thêm Hồ sơ/Cài đặt tối giản và kiểm tra tài khoản mới vào được trang chính.
+  - 12/12/2026 · Đã cấp tài khoản thử trong Keycloak lab. Trên APK, tài khoản mới đổi mật khẩu tạm, vào trang chính và thấy đúng tên trong Hồ sơ và cài đặt.
+- [x] **07 · Tạo lời mời.** Vẽ trạng thái tạo, đã nhận, hết hạn và bị thu hồi. Viết API tạo lời mời và kiểm tra quyền người gửi, hạn dùng và thu hồi.
+  - 12/12/2026 · API tạo lời mời cùng bản nháp, liệt kê theo chủ hộp, thu hồi và đổi mã. Compose smoke và migration trên dữ liệu hiện có đã qua. [Luồng trạng thái](PROJECT_STATUS.md#tuần-2--tài-khoản-beta-và-lời-mời).
+- [x] **08 · Nhận lời mời.** Viết API nhận bằng tài khoản đã đăng nhập. Thử nhận hợp lệ, nhận lại, sai tài khoản, hết hạn và bị thu hồi. Nếu người nhận chưa có tài khoản, giữ hộp ở bản nháp cho tới khi người gửi xác nhận tài khoản nhận để chôn.
+  - 12/12/2026 · Đã qua các ca nhận, nhận lại, sai tài khoản, hết hạn, thu hồi và nhận đồng thời. Đã thử tạo lời mời trước khi người nhận được cấp tài khoản Keycloak. Chỉ sau khi người gửi xác nhận chôn, hộp mới hiện ở Hộp đến.
+- [x] **09 · Màn nhận lời mời.** Nhận bằng link hoặc mã. Khôi phục đúng lời mời sau đăng nhập và cho nhập lại mã sau khi cài app.
+  - 12/12/2026 · Trên APK, mở link khi chưa đăng nhập, force-stop và mở lại app rồi nhận đúng lời mời sau Keycloak. Nhập lại mã thủ công sau khi người gửi xác nhận và xem đúng hộp trong Hộp đến. [Kết quả trên APK](PROJECT_STATUS.md#nghiệm-thu-apk-tuần-2).
 - [ ] **10 · Chia sẻ từ điện thoại.** Gửi lời mời qua Zalo hoặc Messenger. Dùng hai máy để thử từ lúc mở link đến lúc thấy đúng hộp trong Hộp đến.
+  - 12/12/2026 · Đã thử đổi mã, mở bảng chia sẻ Android, thu hồi và kiểm tra trang đích nhận lời mời. Kịch bản Zalo/Messenger trên hai điện thoại với backend HTTPS còn chờ thiết bị và môi trường beta.
 
 ## Tuần 3 · Hộp đã gửi, bản nháp và gửi lại
 
-- [ ] **11 · Hộp đã gửi.** Hiển thị người nhận, giờ mở và trạng thái lời mời. Thêm thao tác bỏ bản nháp và thu hồi lời mời chưa nhận.
-- [ ] **12 · Xem lại trước khi chôn.** Hoàn thiện chọn ngày giờ, vị trí, bán kính và ghim hoặc radar. Cho xem lại người nhận và quyền riêng tư trước khi chôn.
-- [ ] **13 · Lưu nháp chữ.** Lưu theo tài khoản. Thử đóng app, mở lại và đổi tài khoản giữa chừng.
+- [x] **11 · Hộp đã gửi.** Hiển thị người nhận, giờ mở và trạng thái lời mời. Thêm thao tác bỏ bản nháp và thu hồi lời mời chưa nhận.
+  - 12/12/2026 · APK đã qua tạo lời mời, xác nhận người nhận, thu hồi, bỏ bản nháp trên server và bỏ bản nháp trên máy. Smoke test kiểm tra quyền chủ hộp và ca bỏ nháp đồng thời với chôn.
+- [x] **12 · Xem lại trước khi chôn.** Hoàn thiện chọn ngày giờ, vị trí, bán kính và ghim hoặc radar. Cho xem lại người nhận và quyền riêng tư trước khi chôn.
+  - 12/12/2026 · Đã kiểm tra bộ chọn ngày giờ, tọa độ nhập tay, bán kính, ghim, radar và quyền riêng tư trên APK. Đo GPS ngoài thực địa nằm trong checklist Android thật.
+- [x] **13 · Lưu nháp chữ.** Lưu theo tài khoản. Thử đóng app, mở lại và đổi tài khoản giữa chừng.
+  - 12/12/2026 · Đã force-stop và khôi phục bản nháp Alice. Bob mở app trên cùng máy với danh sách trống. Đăng nhập lại Alice vẫn thấy nội dung và các thiết lập đã lưu.
 - [ ] **14 · Lưu nháp media.** Thêm chọn ảnh từ thư viện, nghe thử audio, thay và xóa tệp. Thử đóng app rồi tiếp tục với đủ ảnh và audio.
-- [ ] **15 · Gửi lại cùng ID.** Tái hiện ca server đã chôn hộp nhưng điện thoại mất phản hồi. Thử gửi lại và xác nhận chỉ có một hộp.
+  - 12/12/2026 · APK trên LDPlayer đã qua chọn ảnh, thay ảnh, thu và nghe thử audio, xóa tệp, force-stop, mở lại và gửi đủ ảnh lẫn audio. Còn nghiệm thu camera, mic và phát audio trên Android thật.
+- [x] **15 · Gửi lại cùng ID.** Tái hiện ca server đã chôn hộp nhưng điện thoại mất phản hồi. Thử gửi lại và xác nhận chỉ có một hộp.
+  - 12/12/2026 · Relay đã ngắt phản hồi publish sau khi server trả `200` cho APK. Force-stop, mở lại và gửi lại cùng ID. Compose xác nhận một hộp, giờ chôn giữ nguyên và một sự kiện publish. [Chi tiết kiểm thử tuần 3](PROJECT_STATUS.md#nghiệm-thu-apk-tuần-3).
 
 ## Tuần 4 · Đưa beta tới tay người dùng
 

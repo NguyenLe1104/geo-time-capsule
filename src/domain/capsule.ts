@@ -27,17 +27,19 @@ export const contentSchema = z.object({
 });
 export const uploadSchema = z.object({ url: z.url(), fields: z.record(z.string(), z.string()) });
 
-export type Draft = {
-  id: string;
-  title: string;
-  message: string;
-  visibility: Card['visibility'];
-  recipient_id?: string;
-  discovery_mode: Card['discovery_mode'];
-  center: Point;
-  radius_m: number;
-  unlock_at: string;
-};
+export const draftSchema = cardSchema.pick({ id: true, title: true, visibility: true, discovery_mode: true, unlock_at: true }).extend({
+  message: z.string(), recipient_id: z.uuid().optional(), center: pointSchema,
+  radius_m: z.number().int().min(20).max(500),
+});
+export type Draft = z.infer<typeof draftSchema>;
+
+export const sendStateSchema = z.object({ published: z.boolean(), invited: z.boolean() });
+export const sentItemSchema = inboxItemSchema.omit({ status: true }).extend({
+  sealed_at: z.iso.datetime({ offset: true }),
+  visibility: cardSchema.shape.visibility,
+  recipient_username: z.string().optional(),
+  invitation_status: z.literal('claimed').optional(),
+});
 
 export function parseLocalDate(value: string): Date | null {
   const parts = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(value.trim());

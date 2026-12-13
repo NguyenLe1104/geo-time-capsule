@@ -125,6 +125,9 @@ func fail(w http.ResponseWriter, err error) {
 		{capsule.ErrOutside, http.StatusUnprocessableEntity},
 		{capsule.ErrLocation, http.StatusUnprocessableEntity},
 		{capsule.ErrMedia, http.StatusUnprocessableEntity},
+		{capsule.ErrInviteExpired, http.StatusGone},
+		{capsule.ErrInviteRevoked, http.StatusGone},
+		{capsule.ErrInviteRecipient, http.StatusConflict},
 	} {
 		if errors.Is(err, rule.err) {
 			if errors.Is(rule.err, capsule.ErrEarly) || errors.Is(rule.err, capsule.ErrOutside) || errors.Is(rule.err, capsule.ErrLocation) {
