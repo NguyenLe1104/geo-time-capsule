@@ -29,6 +29,7 @@ type stubReadiness struct {
 func (s stubReadiness) Ready(_ context.Context) error { return s.err }
 
 type stubRepo struct {
+	capsule.Repository
 	accountFn   func(ctx context.Context, issuer, subject, username string) (capsule.User, error)
 	recipientFn func(ctx context.Context, username string) (capsule.User, error)
 	saveDraftFn func(ctx context.Context, owner string, draft capsule.Draft) error
@@ -64,7 +65,7 @@ func (s *stubRepo) DraftAttachments(context.Context, string, string) ([]capsule.
 	return nil, false, nil
 }
 
-func (s *stubRepo) Publish(context.Context, string, string, []capsule.Attachment) error {
+func (s *stubRepo) Publish(context.Context, string, string, string, []capsule.Attachment) error {
 	return nil
 }
 

@@ -32,6 +32,10 @@ export function currentIDToken() {
   return session?.idToken;
 }
 
+export function sessionRevision() {
+  return revision;
+}
+
 export async function accessToken(discovery: AuthSession.DiscoveryDocument, force = false) {
   if (!force && session && session.issuedAt + (session.expiresIn ?? 60) > Date.now() / 1000 + 15) {
     return session.accessToken;

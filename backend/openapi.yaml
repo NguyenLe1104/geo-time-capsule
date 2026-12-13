@@ -20,6 +20,17 @@ paths:
       responses:
         '200': { description: Ready }
         '503': { description: PostgreSQL or schema unavailable }
+  /invite:
+    get:
+      operationId: invitationLandingPage
+      security: []
+      description: Static handoff page for a code in the URL fragment. The page shows the code for manual entry and a native app link.
+      responses:
+        '200':
+          description: Invitation handoff page
+          content:
+            text/html:
+              schema: { type: string }
   /v1/me:
     get:
       operationId: me
@@ -89,6 +100,37 @@ paths:
       operationId: publish
       responses:
         '200': { $ref: '#/components/responses/ID' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/capsules/{id}/send-state:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    get:
+      operationId: capsuleSendState
+      description: Owner-only reconciliation after a delivery attempt. Missing or discarded drafts return 404.
+      responses:
+        '200':
+          description: Current sending state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [published, invited]
+                properties:
+                  published: { type: boolean }
+                  invited: { type: boolean }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/capsules/{id}/discard:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: discardDraft
+      description: Idempotently discard an unsealed draft as its owner. Recording a discard before a draft arrives prevents a delayed create from restoring it.
+      responses:
+        '200': { $ref: '#/components/responses/ID' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /v1/discovery/nearby:
     post:
@@ -177,6 +219,116 @@ paths:
                 items:
                   $ref: '#/components/schemas/InboxItem'
         default: { $ref: '#/components/responses/Error' }
+  /v1/sent:
+    get:
+      operationId: sentCapsules
+      responses:
+        '200':
+          description: Published capsules owned by the authenticated sender, most recently published first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SentItem' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/invitations:
+    get:
+      operationId: listInvitations
+      responses:
+        '200':
+          description: Invitations for the authenticated sender's unsealed drafts, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Invitation' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createInvitation
+      description: Save a private draft and its invitation atomically. Retrying with the same draft ID, payload and code preserves the original expiration.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Draft'
+                - type: object
+                  required: [id, code]
+                  not: { required: [recipient_id] }
+                  properties:
+                    visibility: { const: private }
+                    code: { $ref: '#/components/schemas/InvitationCode' }
+                    expected_username: { type: string, minLength: 1, maxLength: 64 }
+                    expires_in_seconds: { type: integer, minimum: 1, maximum: 604800, default: 259200 }
+      responses:
+        '201': { $ref: '#/components/responses/ID' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/invitations/claim:
+    post:
+      operationId: claimInvitation
+      description: Claim for the authenticated account. An intended username, when supplied by the sender, must match. A successful claim can be retried by the same account. The sender must publish before the capsule appears in Inbox.
+      requestBody:
+        $ref: '#/components/requestBodies/InvitationCode'
+      responses:
+        '200':
+          description: Invitation claimed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [published]
+                properties:
+                  published: { type: boolean }
+        '404': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/invitations/{id}/revoke:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: revokeInvitation
+      description: Revoke an invitation for an unsealed draft. Only the sender may revoke it.
+      responses:
+        '200': { $ref: '#/components/responses/ID' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/invitations/{id}/renew:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: renewInvitation
+      description: Replace a pending, expired or revoked invitation code for an unsealed draft and set a new 72-hour claim window. A live claim must first be revoked.
+      requestBody:
+        $ref: '#/components/requestBodies/InvitationCode'
+      responses:
+        '200': { $ref: '#/components/responses/ID' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/invitations/{id}/publish:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: publishInvitation
+      description: The sender confirms the current claimant and seals the private capsule for that account in one transaction.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recipient_id]
+              properties:
+                recipient_id: { type: string, format: uuid }
+      responses:
+        '200': { $ref: '#/components/responses/ID' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /v1/passport:
     get:
       operationId: passport
@@ -213,6 +365,15 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Point' }
+    InvitationCode:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code]
+            properties:
+              code: { $ref: '#/components/schemas/InvitationCode' }
   parameters:
     ID:
       in: path
@@ -230,7 +391,7 @@ components:
             properties:
               id: { type: string, format: uuid }
     Error:
-      description: unauthorized, not_found, invalid_request, conflict, too_early, outside_radius, invalid_location, locked, invalid_media, or internal_error
+      description: unauthorized, not_found, invalid_request, conflict, too_early, outside_radius, invalid_location, locked, invalid_media, invite_expired, invite_revoked, invite_recipient_required, or internal_error
       content:
         application/json:
           schema:
@@ -239,6 +400,35 @@ components:
             properties:
               error: { type: string }
   schemas:
+    InvitationCode:
+      type: string
+      format: uuid
+      description: Client-generated UUID v4 from a cryptographically secure random source.
+    Invitation:
+      type: object
+      required: [capsule_id, title, expires_at, status]
+      properties:
+        capsule_id: { type: string, format: uuid }
+        title: { type: string }
+        expires_at: { type: string, format: date-time }
+        unlock_at: { type: string, format: date-time }
+        center: { $ref: '#/components/schemas/Point' }
+        radius_m: { type: integer }
+        discovery_mode: { enum: [pin, radar] }
+        status: { enum: [pending, claimed, expired, revoked] }
+        expected_username: { type: string }
+        claimant: { $ref: '#/components/schemas/User' }
+    SentItem:
+      type: object
+      required: [capsule_id, title, unlock_at, sealed_at, visibility]
+      properties:
+        capsule_id: { type: string, format: uuid }
+        title: { type: string }
+        unlock_at: { type: string, format: date-time }
+        sealed_at: { type: string, format: date-time }
+        visibility: { enum: [public, private] }
+        recipient_username: { type: string }
+        invitation_status: { const: claimed }
     User:
       type: object
       required: [id, username]

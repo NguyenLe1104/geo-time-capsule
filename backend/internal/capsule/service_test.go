@@ -9,6 +9,7 @@ import (
 )
 
 type fakeRepo struct {
+	Repository
 	accountFn    func(ctx context.Context, issuer, subject, username string) (User, error)
 	recipientFn  func(ctx context.Context, username string) (User, error)
 	saveDraftFn  func(ctx context.Context, owner string, draft Draft) error
@@ -42,7 +43,7 @@ func (f *fakeRepo) DraftAttachments(ctx context.Context, owner, id string) ([]At
 	return f.draftMediaFn(ctx, owner, id)
 }
 
-func (f *fakeRepo) Publish(ctx context.Context, owner, id string, validated []Attachment) error {
+func (f *fakeRepo) Publish(ctx context.Context, owner, id, _ string, validated []Attachment) error {
 	return f.publishFn(ctx, owner, id, validated)
 }
 

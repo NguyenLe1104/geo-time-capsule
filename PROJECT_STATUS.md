@@ -1,6 +1,6 @@
 # Geo-fenced Time Capsule — bàn giao để làm tiếp
 
-Cập nhật ngày **12/12/2026**. Mốc hiện tại là **nghiệm thu Android thật**. Buổi 05 Hộp đến đã qua trên APK. Việc còn lại trong tuần 1 là cài APK và thử GPS, media, thông báo nền trên điện thoại ở buổi 02.
+Cập nhật ngày **12/12/2026**. Tuần 3 đã triển khai Hộp đã gửi, bản nháp và gửi lại. Buổi 11–13 và 15 đã kiểm tra trên APK. Buổi 14 qua trên LDPlayer và còn nghiệm thu media trên Android thật. Buổi 02 còn kiểm tra ngoài thực địa, buổi 10 còn gửi lời mời qua ứng dụng nhắn tin trên hai điện thoại.
 
 [PROJECT_PLAN.md](PROJECT_PLAN.md) lưu mục tiêu, kiến trúc, lộ trình đầy đủ và câu nhắc để bắt đầu phiên AI mới trên máy khác.
 
@@ -41,6 +41,77 @@ Ngày **12/12/2026**, thử bản APK `preview-lan` 1.0.0 (`versionCode 1`) trê
 | Mở đúng hộp | Bob bấm “Xem hộp”, vào màn “Mở hộp” và đọc lại lời nhắn của hộp đã mở. Yêu cầu nội dung trả `200` với đúng `capsule_id` đã chọn trong danh sách. |
 
 Typecheck, Expo lint và smoke test Compose đều qua. Sau thử nghiệm đã khôi phục đường ADB trực tiếp tới lab.
+
+## Tuần 2 · Tài khoản beta và lời mời
+
+~~~mermaid
+stateDiagram-v2
+    state "Chờ nhận" as ChoNhan
+    state "Đã nhận" as DaNhan
+    state "Hết hạn" as HetHan
+    state "Thu hồi" as ThuHoi
+    state "Đã chôn" as DaChon
+    [*] --> ChoNhan: Lưu bản nháp và tạo mã
+    ChoNhan --> DaNhan: Đúng tài khoản nhận mã
+    ChoNhan --> HetHan: Hết hạn nhận
+    ChoNhan --> ThuHoi: Chủ hộp thu hồi
+    DaNhan --> ThuHoi: Chủ hộp từ chối tài khoản đã nhận
+    ThuHoi --> ChoNhan: Tạo mã mới
+    HetHan --> ChoNhan: Tạo mã mới
+    DaNhan --> DaChon: Chủ hộp xác nhận và chôn
+    DaChon --> [*]: Người nhận thấy hộp trong Hộp đến
+~~~
+
+Tạo lời mời và lưu bản nháp trong cùng transaction. PostgreSQL giữ SHA-256 của mã, kiểm tra người nhận và hạn dùng. Khóa hàng hộp dùng chung cho các thao tác nhận, thu hồi, đổi mã và chôn. Publish chỉ thành công khi người gửi xác nhận đúng tài khoản đã nhận. Gán người nhận, niêm phong hộp và ghi sự kiện publish diễn ra trong cùng transaction.
+
+- **Tài khoản beta** · Đã cấp hai tài khoản mới trong realm Keycloak của lab và kiểm tra cả hai qua Authorization Code + PKCE và `/v1/me`. Đã tạo bản nháp trước khi tài khoản nhận tồn tại, cấp tài khoản nhận, nhận mã, xác nhận người nhận và kiểm tra đúng hộp xuất hiện trong Hộp đến.
+- **API và dữ liệu** · Đã dựng lại Compose, chạy migration hai lần trên volume hiện tại và chạy lại seed. Smoke test thử nhận lại, sai tài khoản, yêu cầu đồng thời, thu hồi, đổi mã, hết hạn và chặn chôn khi chưa xác nhận.
+- **Link** · Đã kiểm tra nhận dạng mã dán tay, scheme của app, link HTTPS mang fragment và tài nguyên trang đích. Cấu hình và cách cấp tài khoản nhóm thử ở [README](README.md#tài-khoản-beta-và-lời-mời).
+
+### Nghiệm thu APK tuần 2
+
+Ngày **12/12/2026**, cài thành công APK `preview-lan` 1.0.0 (`versionCode 1`) trên LDPlayer Android 9 bằng `adb install -r`. APK nối Compose qua `adb reverse`. SHA-256 là `811ce676218fad4d597cf4450bcb5f01dcc468ca598578d292fdd41615dea84a`. [Tải APK từ EAS](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/efd997de-4c92-48a1-b5d0-62c62b1a16a9)
+
+| Ca kiểm tra | Kết quả |
+|---|---|
+| Đăng nhập lần đầu | Tài khoản beta mới dùng mật khẩu tạm, đổi mật khẩu theo yêu cầu Keycloak, vào trang chính và thấy đúng tên trong Hồ sơ và cài đặt. |
+| Mở link khi chưa đăng nhập | Mở link từ Android, force-stop rồi khởi động lại app từ launcher. Sau khi đăng nhập, app đưa về đúng lời mời và nhận được hộp đang chờ xác nhận. |
+| Xác nhận trong app | Hộp đến của người nhận ban đầu rỗng. Alice thấy đúng tên người nhận trong “Lời mời của tôi”, bấm xác nhận chôn và API trả đúng hộp cho người nhận. |
+| Nhập lại mã | Đăng nhập lại với tài khoản nhận và nhập mã trong màn Nhận lời mời. App nhận diện lời mời đã dùng và hiện đúng hộp trong Hộp đến. |
+| Đổi mã và chia sẻ | Alice đổi mã, app mở bảng chia sẻ Android, rồi người gửi thu hồi và thấy trạng thái “Đã thu hồi”. |
+| Mất kết nối | Tạm ngắt cổng API khỏi máy ảo, khởi động lại app và thấy thông báo tiếng Việt hướng dẫn kiểm tra mạng. Đã khôi phục kết nối ADB. |
+
+Bản nháp dùng để thử trên APK được tạo qua API trong lab. Cần điện thoại để thử thao tác tạo mới bằng GPS thật. Buổi 10 chờ hai điện thoại và môi trường beta HTTPS để thử mở link từ Zalo hoặc Messenger tới Hộp đến. Migration thêm bảng và chỉ mục, API cũ tiếp tục phục vụ APK trước đó. Triển khai migration cùng bản API mới và cập nhật APK để có màn lời mời.
+
+## Tuần 3 · Hộp đã gửi, bản nháp và gửi lại
+
+Triển khai ngày **12/12/2026** trên `feature/inbox-v1`. **Hộp đã gửi** có phần hộp đã chôn và phần quản lý lời mời. Chủ hộp có thể bỏ bản nháp hoặc thu hồi lời mời khi hộp còn chưa chôn. Bản nháp tự lưu văn bản và tệp trong vùng dữ liệu riêng của app, theo tài khoản trên thiết bị. Màn xem lại hiển thị giờ mở, điểm chôn, bán kính, ghim hoặc radar, quyền riêng tư và người nhận.
+
+App lưu ID hộp và dữ liệu đã xác nhận trước khi bắt đầu gửi. Nếu phản hồi bị mất, app dùng `GET /v1/capsules/{id}/send-state` để kiểm tra ID đó. Trên PostgreSQL, thao tác bỏ bản nháp khóa cùng hàng với thao tác chôn. Dấu bỏ nháp chặn yêu cầu đến muộn kể cả khi hàng hộp chưa được tạo. Sự kiện chôn được ghi một lần cùng transaction.
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Build, khởi động Compose và migration | API và worker báo healthy. Migration áp dụng hai lần trên volume hiện có; seed chạy lại thành công. |
+| `verify.ps1 -Smoke` | Gofmt, kiểm tra phụ thuộc, Go vet, golangci-lint, Go race tests, TypeScript, Expo lint và Compose smoke đều qua. Go chạy trong Docker. |
+| Smoke bổ sung cho tuần 3 | Kiểm tra Hộp đã gửi theo chủ hộp, chặn đọc trạng thái hộp của người khác, bỏ nháp và dùng lại ID đã bỏ, bỏ nháp cạnh tranh với tạo hoặc chôn, mời và thu hồi. Relay ngắt kết nối sau khi API trả publish `200`. Gửi lại giữ nguyên `sealed_at` và chỉ có một hộp trong Hộp đã gửi và Hộp đến. |
+| Logic bản nháp mobile | Kiểm tra độc lập bằng dữ liệu mô phỏng cho xác thực form, đọc lại nháp sau khi khởi tạo lại module, cô lập theo tài khoản, giữ đúng ảnh và audio đã thay, và dò trạng thái bằng cùng ID sau mất phản hồi. |
+| Expo export Android | Tạo bundle Android thành công. |
+
+### Nghiệm thu APK tuần 3
+
+Đã cài đè APK `preview-lan` 1.0.0 (`versionCode 1`) lên APK tuần 2 trên LDPlayer Android 9. Phiên Alice được khôi phục sau khi cập nhật. APK dùng Compose qua `adb reverse`. SHA-256 là `a3550c897cdc9862614b4abacd54e1f8a57a6846ae985ea36fc2aab3397aa909`. [Tải APK từ EAS](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/db6c48f1-fd19-468d-9af5-e9b8ede9ecbd)
+
+| Buổi | Kết quả trên APK |
+|---|---|
+| 11 · Hộp đã gửi | Đã thấy @bob, giờ mở và trạng thái lời mời. Tạo lời mời từ app, kiểm tra Hộp đến chưa có hộp trước xác nhận. Thử chôn sau khi người nhận đã nhận lời mời, thu hồi lời mời đang chờ, bỏ bản nháp đã lên server và bỏ nháp trên máy rồi mở lại app. Đối chiếu Hộp đã gửi, danh sách lời mời và Hộp đến qua API. |
+| 12 · Xem lại trước khi chôn | Đổi ngày và giờ bằng bộ chọn Android, nhập tọa độ thử, đặt bán kính 135 m, chọn riêng tư cho @bob và kiểm tra chế độ radar. Đã thấy chế độ ghim ở bản xem lại lời mời. |
+| 13 · Lưu nháp chữ | Alice tạo bản nháp, force-stop APK, mở lại và thấy đúng bản nháp. Bob đăng nhập cùng máy và thấy danh sách trống. Đăng nhập lại Alice lấy được cả tiêu đề, lời nhắn và thiết lập đã lưu. |
+| 14 · Lưu nháp media | Chọn hai ảnh mẫu khác nhau từ thư viện Android và kiểm tra ảnh thay thế. Ghi âm, bấm nghe thử và thấy điều khiển chuyển sang tạm dừng. Ghi lại, xóa ảnh và audio, gắn lại rồi force-stop. App mở được ảnh và audio đã lưu. PostgreSQL ghi nhận cả hai loại media sau khi gửi. Còn nghiệm thu chất lượng mic, camera và phát media trên điện thoại thật. |
+| 15 · Gửi lại cùng ID | ADB định tuyến cổng API của APK qua relay lab. Relay đợi API trả publish `200` rồi ngắt phản hồi. APK hiện lỗi mạng và giữ lần gửi. Force-stop, mở **Bản nháp → Xem lần gửi → Kiểm tra và gửi lại**. Relay ghi nhận `GET send-state` cho cùng ID. Alice và Bob đều thấy hộp trong danh sách tương ứng trên APK. API xác nhận mỗi bên có đúng một mục, Charlie không thấy hộp, còn `sealed_at` giữ nguyên. PostgreSQL có một sự kiện publish và hai loại media. |
+
+Máy lab hiện kết nối LDPlayer. GPS thực địa và chất lượng thu, phát media còn chờ điện thoại Android. Ca buổi 10 còn chờ hai máy và môi trường beta HTTPS.
+
+Migration và hợp đồng API được bổ sung để hỗ trợ APK tuần 3. API tuần 1–2 vẫn hoạt động với schema mới. Bỏ nháp chặn truy cập dữ liệu đã gửi trên server và dọn tệp trên máy. Các blob media đã tải lên server còn cần chính sách dọn theo thời hạn lưu trữ.
 
 ## Lưu vào Git trước khi đổi máy
 

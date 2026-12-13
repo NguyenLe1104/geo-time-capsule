@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nhận lời mời · Hộp thời gian</title>
+  <style>
+    body { background: #f4f7f1; color: #102f28; font: 1rem/1.5 system-ui, sans-serif; margin: 0 }
+    main { max-width: 30rem; margin: 0 auto; padding: 2rem 1.25rem }
+    code { display: block; overflow-wrap: anywhere; user-select: all; margin: 1rem 0 }
+    a, button { font: inherit; padding: .65rem 1rem; border: 0; border-radius: .6rem }
+    a { display: inline-block; color: white; background: #126452; text-decoration: none }
+    [hidden] { display: none }
+  </style>
+  <script defer src="/invite.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Nhận lời mời</h1>
+    <p id="missing">Mở lại link đầy đủ hoặc nhập mã lời mời trong app.</p>
+    <section id="invitation" hidden>
+      <a id="open-app">Mở Hộp thời gian</a>
+      <p>Nếu chưa có app, giữ mã này. Sau khi cài APK beta và đăng nhập, vào Nhận lời mời để dán mã.</p>
+      <code id="code"></code>
+      <button id="copy-code" type="button" hidden>Sao chép mã</button>
+      <p id="copied" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>

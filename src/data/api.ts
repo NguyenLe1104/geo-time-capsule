@@ -4,8 +4,9 @@ import type { DiscoveryDocument } from 'expo-auth-session';
 import { z } from 'zod';
 
 import { env } from '@/core/config/env';
-import { cardSchema, contentSchema, entrySchema, idSchema, inboxItemSchema, radarSchema, unlockSchema, uploadSchema, userSchema, type Draft, type Point } from '@/domain/capsule';
-import { accessToken } from './session';
+import { cardSchema, contentSchema, entrySchema, idSchema, inboxItemSchema, radarSchema, sendStateSchema, sentItemSchema, unlockSchema, uploadSchema, userSchema, type Draft, type Point } from '@/domain/capsule';
+import { invitationSchema, inviteReceiptSchema } from '@/domain/invitation';
+import { accessToken, sessionRevision } from './session';
 
 const messages: Record<string, string> = {
   unauthorized: 'Phiên hết hạn. Hãy đăng nhập lại.',
@@ -17,6 +18,9 @@ const messages: Record<string, string> = {
   locked: 'Bạn cần mở hộp trước khi xem nội dung.',
   invalid_media: 'Tệp tải lên không hợp lệ hoặc chưa hoàn tất.',
   conflict: 'Dữ liệu đã thay đổi. Hãy kiểm tra rồi thử lại.',
+  invite_expired: 'Lời mời đã hết hạn. Hãy xin người gửi một mã mới.',
+  invite_revoked: 'Người gửi đã thu hồi lời mời.',
+  invite_recipient_required: 'Lời mời cần người nhận hợp lệ. Hãy cập nhật và xác nhận tài khoản trước khi chôn.',
 };
 
 export class APIError extends Error {
@@ -26,14 +30,22 @@ export class APIError extends Error {
 }
 
 export function createAPI(discovery: DiscoveryDocument) {
+  const revision = sessionRevision();
+  function assertSession() {
+    if (sessionRevision() !== revision) throw new APIError('unauthorized');
+  }
   async function request<T>(path: string, schema: z.ZodType<T>, body?: object): Promise<T> {
     const send = async (force: boolean) => {
+      assertSession();
       const token = await accessToken(discovery, force);
+      assertSession();
       if (!token) throw new APIError('unauthorized');
       return fetch(env.EXPO_PUBLIC_API_BASE_URL.replace(/\/$/, '') + '/v1' + path, {
         method: body ? 'POST' : 'GET',
         headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
         body: body ? JSON.stringify(body) : undefined,
+      }).catch(() => {
+        throw new Error('Không thể kết nối máy chủ. Hãy kiểm tra mạng rồi thử lại.');
       });
     };
     let response = await send(false);
@@ -50,6 +62,17 @@ export function createAPI(discovery: DiscoveryDocument) {
     me: () => request('/me', userSchema),
     recipient: (username: string) => request('/recipients/' + encodeURIComponent(username), userSchema),
     create: (draft: Draft) => request('/capsules', idSchema, draft),
+    discardDraft: (id: string) => request('/capsules/' + id + '/discard', idSchema, {}),
+    sendState: (id: string) => request('/capsules/' + id + '/send-state', sendStateSchema),
+    sent: () => request('/sent', z.array(sentItemSchema)),
+    createInvitation: (draft: Draft, code: string, expectedUsername?: string) =>
+      request('/invitations', idSchema, { ...draft, code, expected_username: expectedUsername }),
+    invitations: () => request('/invitations', z.array(invitationSchema)),
+    claimInvitation: (code: string) => request('/invitations/claim', inviteReceiptSchema, { code }),
+    revokeInvitation: (id: string) => request('/invitations/' + id + '/revoke', idSchema, {}),
+    renewInvitation: (id: string, code: string) => request('/invitations/' + id + '/renew', idSchema, { code }),
+    publishInvitation: (id: string, recipientID: string) =>
+      request('/invitations/' + id + '/publish', idSchema, { recipient_id: recipientID }),
     upload: async (id: string, kind: 'photo' | 'audio', uri: string) => {
       const ticket = await request('/capsules/' + id + '/uploads', uploadSchema, { kind });
       const file = new File(uri);
@@ -59,6 +82,7 @@ export function createAPI(discovery: DiscoveryDocument) {
       const form = new FormData();
       Object.entries(ticket.fields).forEach(([key, value]) => form.append(key, value));
       form.append('file', file, kind === 'photo' ? 'photo.jpg' : 'audio.m4a');
+      assertSession();
       const uploaded = await expoFetch(ticket.url, { method: 'POST', body: form });
       if (!uploaded.ok) throw new Error('Tải tệp lên thất bại. Hãy thử lại.');
     },

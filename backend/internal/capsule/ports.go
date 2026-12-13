@@ -9,9 +9,17 @@ type Repository interface {
 	Account(ctx context.Context, issuer, subject, username string) (User, error)
 	Recipient(ctx context.Context, username string) (User, error)
 	SaveDraft(ctx context.Context, owner string, draft Draft) error
+	DiscardDraft(ctx context.Context, owner, id string) error
+	SendState(ctx context.Context, owner, id string) (SendState, error)
+	Sent(ctx context.Context, owner string) ([]SentItem, error)
 	Attachment(ctx context.Context, owner, id, kind string) (Attachment, error)
 	DraftAttachments(ctx context.Context, owner, id string) ([]Attachment, bool, error)
-	Publish(ctx context.Context, owner, id string, validated []Attachment) error
+	Publish(ctx context.Context, owner, id, recipient string, validated []Attachment) error
+	CreateInvitation(ctx context.Context, owner string, draft Draft, codeHash [32]byte, expected string, ttl time.Duration) error
+	Invitations(ctx context.Context, owner string) ([]Invitation, error)
+	ClaimInvitation(ctx context.Context, user User, codeHash [32]byte) (InviteReceipt, error)
+	RevokeInvitation(ctx context.Context, owner, id string) error
+	RenewInvitation(ctx context.Context, owner, id string, codeHash [32]byte, ttl time.Duration) error
 	Nearby(ctx context.Context, user string, point Point, candidates []string) ([]Card, error)
 	Radar(ctx context.Context, user, id string, point Point) (Radar, error)
 	Unlock(ctx context.Context, user, id string, sample Sample, check func(time.Time, time.Time, float64, int, Sample) error) (Unlock, error)

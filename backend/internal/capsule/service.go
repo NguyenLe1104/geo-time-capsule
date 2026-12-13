@@ -30,6 +30,14 @@ func (s Service) Recipient(ctx context.Context, username string) (User, error) {
 }
 
 func (s Service) Create(ctx context.Context, user string, d Draft) (string, error) {
+	d, err := prepareDraft(d)
+	if err != nil {
+		return "", err
+	}
+	return d.ID, s.Repo.SaveDraft(ctx, user, d)
+}
+
+func prepareDraft(d Draft) (Draft, error) {
 	d.Title, d.Message = strings.TrimSpace(d.Title), strings.TrimSpace(d.Message)
 	if d.ID == "" {
 		d.ID = uuid.NewString()
@@ -40,9 +48,9 @@ func (s Service) Create(ctx context.Context, user string, d Draft) (string, erro
 		(d.Visibility != VisibilityPublic && d.Visibility != VisibilityPrivate) ||
 		(d.Visibility == VisibilityPrivate && !ValidID(d.RecipientID)) ||
 		(d.Visibility == VisibilityPublic && d.RecipientID != "") {
-		return "", ErrInvalid
+		return Draft{}, ErrInvalid
 	}
-	return d.ID, s.Repo.SaveDraft(ctx, user, d)
+	return d, nil
 }
 
 func (s Service) Upload(ctx context.Context, user, id, kind string) (Upload, error) {
@@ -57,9 +65,19 @@ func (s Service) Upload(ctx context.Context, user, id, kind string) (Upload, err
 }
 
 func (s Service) Publish(ctx context.Context, user, id string) error {
+	return s.publish(ctx, user, id, "")
+}
+
+func (s Service) publish(ctx context.Context, user, id, recipient string) error {
 	media, sealed, err := s.Repo.DraftAttachments(ctx, user, id)
-	if err != nil || sealed {
+	if err != nil {
 		return err
+	}
+	if sealed {
+		if recipient == "" {
+			return nil
+		}
+		return s.Repo.Publish(ctx, user, id, recipient, nil)
 	}
 	for i := range media {
 		media[i].Version, err = s.Objects.Validate(ctx, media[i])
@@ -67,7 +85,7 @@ func (s Service) Publish(ctx context.Context, user, id string) error {
 			return err
 		}
 	}
-	return s.Repo.Publish(ctx, user, id, media)
+	return s.Repo.Publish(ctx, user, id, recipient, media)
 }
 
 func (s Service) Nearby(ctx context.Context, user string, point Point) ([]Card, error) {

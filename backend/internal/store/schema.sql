@@ -27,6 +27,24 @@ CREATE INDEX IF NOT EXISTS capsules_center_idx ON capsules USING gist (center) W
 CREATE INDEX IF NOT EXISTS capsules_recipient_idx ON capsules (recipient_id) WHERE sealed_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS capsules_due_idx ON capsules (unlock_at) WHERE sealed_at IS NOT NULL AND time_reached_at IS NULL;
 
+CREATE TABLE IF NOT EXISTS capsule_invitations (
+    capsule_id uuid PRIMARY KEY REFERENCES capsules(id),
+    code_hash bytea NOT NULL UNIQUE CHECK (octet_length(code_hash) = 32),
+    expected_username text CHECK (expected_username ~ '^[a-z0-9][a-z0-9_.-]{0,63}$'),
+    expires_at timestamptz NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    claimant_id uuid REFERENCES users(id),
+    revoked_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS capsules_owner_drafts_idx ON capsules (owner_id, id) WHERE sealed_at IS NULL;
+CREATE INDEX IF NOT EXISTS capsules_owner_sent_idx ON capsules (owner_id, sealed_at DESC, id) WHERE sealed_at IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS capsule_draft_discards (
+    capsule_id uuid NOT NULL,
+    owner_id uuid NOT NULL REFERENCES users(id),
+    PRIMARY KEY (capsule_id, owner_id)
+);
+
 CREATE TABLE IF NOT EXISTS media (
     id uuid PRIMARY KEY,
     capsule_id uuid NOT NULL REFERENCES capsules(id),

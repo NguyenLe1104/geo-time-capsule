@@ -47,6 +47,24 @@ adb -s ANDROID_SERIAL install -r .\preview-lan.apk
 
 Giữ kết nối ADB khi thử. Chạy lại ba lệnh `reverse` sau khi kết nối lại thiết bị.
 
+## Tài khoản beta và lời mời
+
+Trong Keycloak Admin Console, chọn realm `capsules`, vào **Users → Add user** và tạo một tài khoản riêng cho mỗi người thử. Giữ tự đăng ký tắt. Đặt mật khẩu tạm ở **Credentials** hoặc dùng luồng đặt mật khẩu qua email nếu đã cấu hình SMTP. Tài khoản ứng dụng được tạo khi người dùng đăng nhập vào app lần đầu. Mục **Hồ sơ và cài đặt** hiển thị tên dùng để nhận hộp. [Keycloak Server Administration Guide](https://www.keycloak.org/docs/latest/server_admin/#proc-creating-user_server_administration_guide)
+
+1. Người gửi vào **Chôn hộp mới**, chọn **Riêng tư qua lời mời** và điền tên người nhận nếu đã biết. Chọn **Xem lại trước khi chôn** rồi **Tạo lời mời**.
+2. Vào **Hộp đã gửi → Lời mời đang quản lý** và chọn **Chia sẻ lời mời**. Tin chia sẻ gồm link và mã. Khi người nhận chưa có APK, họ giữ mã, cài app, đăng nhập rồi dán mã vào **Nhận lời mời**.
+3. Người nhận mở link hoặc dán mã, rồi bấm **Nhận lời mời**. Link đã mở trong app được lưu qua bước đăng nhập. Hạn nhận mặc định là 72 giờ.
+4. Người gửi bấm **Cập nhật**, chọn **Xem lại trước khi chôn**, kiểm tra `@username` và chọn **Xác nhận chôn**. Sau bước này hộp xuất hiện trong **Hộp đến** của tài khoản đó. Khi hộp còn là bản nháp, người gửi có thể thu hồi lời mời, tạo mã mới hoặc bỏ bản nháp.
+
+Để link bấm được từ ứng dụng nhắn tin trên các mạng khác nhau, dựng API và Keycloak sau HTTPS. Đặt `EXPO_PUBLIC_INVITE_BASE_URL` bằng origin HTTPS phục vụ `GET /invite` và `GET /invite.js`, rồi build APK với các địa chỉ public tương ứng. Trang đích dùng mã trong fragment URL để hiện nút mở app và cho sao chép mã. Bản lab mặc định chia sẻ link scheme của app kèm mã để dán tay.
+
+## Bản nháp và hộp đã gửi
+
+- **Bản nháp** lưu nội dung, cài đặt, ảnh đã chọn và audio đã ghi trên thiết bị theo tài khoản. Đóng app hoặc đăng xuất rồi quay lại cùng tài khoản để chỉnh sửa tiếp. Khi đổi máy, dùng **Hộp đã gửi** để xem hộp đã chôn và quản lý lời mời trên server.
+- **Xem lại trước khi chôn** hiển thị người nhận, quyền riêng tư, giờ mở theo giờ trên máy, vị trí chôn, bán kính và chế độ ghim hoặc radar. Có thể dùng GPS hiện tại hoặc nhập tọa độ điểm chôn. Khi người nhận mở hộp, máy chủ vẫn kiểm tra vị trí của họ.
+- Khi mạng mất giữa lúc gửi, mở **Bản nháp → Xem lần gửi → Kiểm tra và gửi lại**. App dùng ID đã lưu để kiểm tra trạng thái trên server trước khi thử lại. Bản nháp được dọn trên máy sau khi app xác nhận đã chôn hoặc đã tạo lời mời.
+- **Bỏ bản nháp** xóa dữ liệu trên thiết bị. Nếu bản nháp đã được gửi lên server, bước này cần mạng để khóa ID và vô hiệu hóa lời mời. Các đối tượng media đã tải lên server cần được dọn theo chính sách lưu giữ dữ liệu.
+
 ## Demo và kiểm tra
 
 - Alice đăng nhập, tạo hộp công khai có ghim và một hộp riêng tư radar cho Bob. Đăng nhập Bob để tra radar và đăng nhập Charlie để kiểm tra quyền.
