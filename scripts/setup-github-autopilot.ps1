@@ -33,16 +33,32 @@ function Invoke-Native {
   $prev = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
   try {
-    $out = & $Exe @Arguments 2>&1
+    $raw = & $Exe @Arguments 2>&1
     $code = $LASTEXITCODE
   } finally {
     $ErrorActionPreference = $prev
   }
-  $lines = @($out | ForEach-Object { $_.ToString() })
+  $stdout = New-Object System.Collections.Generic.List[string]
+  $stderr = New-Object System.Collections.Generic.List[string]
+  if ($null -ne $raw) {
+    foreach ($item in @($raw)) {
+      if ($null -eq $item) { continue }
+      if ($item -is [System.Management.Automation.ErrorRecord]) {
+        $stderr.Add($item.ToString())
+      } else {
+        $stdout.Add($item.ToString())
+      }
+    }
+  }
+  $combined = New-Object System.Collections.Generic.List[string]
+  foreach ($s in $stdout) { $combined.Add($s) }
+  foreach ($e in $stderr) { $combined.Add($e) }
   return [pscustomobject]@{
-    ExitCode = $code
-    Lines    = $lines
-    Output   = ($lines -join "`n")
+    ExitCode       = $code
+    Lines          = $stdout.ToArray()
+    Output         = ($stdout.ToArray() -join "`n")
+    StdErr         = ($stderr.ToArray() -join "`n")
+    CombinedOutput = ($combined.ToArray() -join "`n")
   }
 }
 
@@ -78,7 +94,7 @@ if ($authRes.ExitCode -ne 0) {
 
 $repoRes = Invoke-Native -Exe $gh -Arguments @('repo', 'view', '--json', 'nameWithOwner,defaultBranchRef,isPrivate')
 if ($repoRes.ExitCode -ne 0) {
-  throw "Unable to inspect GitHub repository from current folder: $($repoRes.Output)"
+  throw "Unable to inspect GitHub repository from current folder: $($repoRes.CombinedOutput)"
 }
 $repoInfo = $repoRes.Output | ConvertFrom-Json
 $repoFull = $repoInfo.nameWithOwner
@@ -97,7 +113,7 @@ $res = Invoke-GhApiJson -GhExe $gh -Method 'PATCH' -Endpoint "/repos/$repoFull" 
 if ($res.ExitCode -eq 0) {
   $summary.Add([pscustomobject]@{ Setting = 'Squash merge + auto-delete head branch'; Status = 'OK'; Notes = 'Enabled' })
 } else {
-  $summary.Add([pscustomobject]@{ Setting = 'Squash merge + auto-delete head branch'; Status = 'FAIL'; Notes = $res.Output })
+  $summary.Add([pscustomobject]@{ Setting = 'Squash merge + auto-delete head branch'; Status = 'FAIL'; Notes = $res.CombinedOutput })
 }
 
 # 2. Native auto-merge (requires Public repo or GitHub Pro/Team on Private repo)
@@ -122,7 +138,7 @@ $resWf = Invoke-GhApiJson -GhExe $gh -Method 'PUT' -Endpoint "/repos/$repoFull/a
 if ($resWf.ExitCode -eq 0) {
   $summary.Add([pscustomobject]@{ Setting = 'Actions PR creation permission'; Status = 'OK'; Notes = 'default=read, can_create_pr=true' })
 } else {
-  $summary.Add([pscustomobject]@{ Setting = 'Actions PR creation permission'; Status = 'FAIL'; Notes = $resWf.Output })
+  $summary.Add([pscustomobject]@{ Setting = 'Actions PR creation permission'; Status = 'FAIL'; Notes = $resWf.CombinedOutput })
 }
 
 # 4. Automation labels
@@ -143,7 +159,7 @@ foreach ($lbl in $labels) {
     '--force'
   )
   if ($lblRes.ExitCode -ne 0) {
-    $labelErrors.Add("$($lbl.Name): $($lblRes.Output)")
+    $labelErrors.Add("$($lbl.Name): $($lblRes.CombinedOutput)")
   }
 }
 if ($labelErrors.Count -eq 0) {
@@ -167,7 +183,11 @@ if ($existingRulesetsRes.ExitCode -ne 0) {
     Notes   = 'Rulesets require Public repo or GitHub Pro; .github/workflows/auto-merge.yaml enforces mobile + backend + ai-reviewed gates.'
   })
 } else {
-  $existingRulesets = $existingRulesetsRes.Output | ConvertFrom-Json
+  $existingRulesets = @()
+  if ($existingRulesetsRes.Output.Trim()) {
+    $parsedRulesets = $existingRulesetsRes.Output | ConvertFrom-Json
+    if ($null -ne $parsedRulesets) { $existingRulesets = @($parsedRulesets) }
+  }
   $match = $null
   foreach ($rs in $existingRulesets) {
     if ($rs.name -eq $rulesetName) { $match = $rs; break }
@@ -217,8 +237,14 @@ if ($existingRulesetsRes.ExitCode -ne 0) {
   if ($resRs.ExitCode -eq 0) {
     $actionWord = if ($match) { 'Updated' } else { 'Created' }
     $summary.Add([pscustomobject]@{ Setting = "Branch Ruleset ($branch)"; Status = 'OK'; Notes = "$actionWord (PR required, thread resolution, checks: mobile + backend)" })
+  } elseif ($resRs.CombinedOutput -match 'HTTP 403|Upgrade to GitHub Pro') {
+    $summary.Add([pscustomobject]@{
+      Setting = "Branch Ruleset ($branch)"
+      Status  = 'FALLBACK'
+      Notes   = 'Rulesets require Public repo or GitHub Pro; .github/workflows/auto-merge.yaml enforces mobile + backend + ai-reviewed gates.'
+    })
   } else {
-    $summary.Add([pscustomobject]@{ Setting = "Branch Ruleset ($branch)"; Status = 'FAIL'; Notes = $resRs.Output })
+    $summary.Add([pscustomobject]@{ Setting = "Branch Ruleset ($branch)"; Status = 'FAIL'; Notes = $resRs.CombinedOutput })
   }
 }
 

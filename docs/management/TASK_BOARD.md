@@ -36,10 +36,10 @@ Bảng theo dõi tập trung cho quy trình phát triển đa-agent (hoặc 1 ag
 |---|---|---|---|---|---|---|---|
 | — | *(Chưa có task mới trên board — chốt commit phần code hiện tại trên `feature/sent-drafts` rồi tạo `TASK-001`)* | — | — | — | — | — | Xem mục 2 & 3 bên dưới |
 
-### Công việc chưa commit trên nhánh `feature/sent-drafts` (cần chốt trước khi chạy `TASK-001`)
+### Nhánh hiện tại (`feature/sent-drafts`)
 
-- Tuần 4–5 (thông báo push/worker, beta HTTPS, mẫu hộp theo dịp, gửi hộp đáp lại, thẻ Polaroid) và mã nguồn Tuần 6–7 (**Hẹn mở ở hai nơi**, buổi 26–33) đang nằm trong working tree.
-- Việc cần làm trước khi bắt đầu vòng task mới: chạy `verify.ps1 -Smoke`, đối chiếu trạng thái buổi 26–33 trong [IMPLEMENTATION_PLAN.md](../../IMPLEMENTATION_PLAN.md), rồi commit/merge sạch để làm nền sạch cho `git diff` theo task.
+- Tuần 4–5 (thông báo push/worker, beta HTTPS, mẫu hộp theo dịp, gửi hộp đáp lại, thẻ Polaroid), Tuần 6–7 (**Hẹn mở ở hai nơi**, buổi 26–33), và hệ thống **GitHub PR Autopilot** đã được commit trên `feature/sent-drafts` và mở PR vào `master`.
+- Sau khi PR merge sạch vào `master`, bắt đầu vòng task mới từ `TASK-001` trên nền `master` sạch.
 
 ---
 

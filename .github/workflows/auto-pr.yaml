@@ -10,6 +10,7 @@ permissions:
   contents: read
   pull-requests: write
   issues: write
+  actions: write
 
 concurrency:
   group: auto-pr-${{ github.ref_name }}
@@ -95,6 +96,7 @@ jobs:
             );
 
             let pr;
+            let createdByThisRun = false;
             try {
               const res = await github.rest.pulls.create({
                 owner,
@@ -106,7 +108,22 @@ jobs:
                 draft: isDraft,
               });
               pr = res.data;
+              createdByThisRun = true;
             } catch (err) {
+              if (err.status === 422) {
+                const { data: raced } = await github.rest.pulls.list({
+                  owner,
+                  repo,
+                  state: 'open',
+                  head: `${owner}:${branch}`,
+                  base: defaultBranch,
+                  per_page: 10,
+                });
+                if (raced.length > 0) {
+                  core.info(`PR #${raced[0].number} was created concurrently: ${raced[0].html_url}`);
+                  return;
+                }
+              }
               if (err.status === 403) {
                 core.setFailed(
                   'GitHub Actions is not allowed to create pull requests yet. ' +
@@ -130,5 +147,20 @@ jobs:
                 });
               } catch (err) {
                 core.warning(`Could not attach 'automerge' label to PR #${pr.number}: ${err.message}`);
+              }
+            }
+
+            // PRs created by GITHUB_TOKEN do not trigger on:pull_request; dispatch Checks explicitly.
+            if (createdByThisRun) {
+              try {
+                await github.rest.actions.createWorkflowDispatch({
+                  owner,
+                  repo,
+                  workflow_id: 'checks.yaml',
+                  ref: branch,
+                });
+                core.info(`Dispatched Checks workflow on branch '${branch}'.`);
+              } catch (err) {
+                core.warning(`Could not dispatch Checks workflow for '${branch}': ${err.message}`);
               }
             }
