@@ -33,15 +33,15 @@ export const localDraftSchema = z.object({
 export type LocalDraft = z.infer<typeof localDraftSchema>;
 export type DraftMedia = 'photo' | 'audio';
 
-export function emptyDraft(id: string, now: number): LocalDraft {
+export function emptyDraft(id: string, now: number, recipient?: string): LocalDraft {
   return {
     id, title: '', message: '', unlockAt: new Date(now + 180_000).toISOString(),
-    radius: '100', latitude: '', longitude: '', audience: 'public', username: '',
+    radius: '100', latitude: '', longitude: '', audience: recipient ? 'recipient' : 'public', username: recipient ?? '',
     discovery: 'pin', updatedAt: now,
   };
 }
 
-function coordinate(raw: string, limit: number) {
+export function coordinate(raw: string, limit: number) {
   const value = raw.trim().replace(',', '.');
   if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)) return undefined;
   const number = Number(value);

@@ -1,0 +1,65 @@
+# Architecture & Process Decisions (ADR Log)
+
+Ghi lại các quyết định kiến trúc và quy trình quan trọng của `geo-time-capsule` để mọi agent và phiên làm việc mới không tự ý thay đổi trái ngược quyết định cũ.
+
+> Khi một task (`TASK-xxx.md`) tạo ra quyết định kiến trúc mới (đổi cấu trúc dữ liệu, cơ chế đồng bộ, thư viện native, bảo mật…), bổ sung một mục `ADR-xxx` ngắn ngay tại đây trước khi chuyển sang `REVIEW`.
+
+---
+
+## ADR-001 · Backend Go + PostgreSQL/PostGIS là nguồn sự thật duy nhất
+- **Trạng thái:** Accepted
+- **Bối cảnh:** Ứng dụng có khóa kép theo thời gian và vị trí, hộp riêng tư và đồng bộ bất đồng bộ.
+- **Quyết định:** Mọi quyền đọc, kiểm tra giờ mở (`clock_timestamp()` trong PostgreSQL) và khoảng cách (`ST_DWithin` / PostGIS) đều do Go backend + PostgreSQL quyết định. Mobile chỉ hiển thị trạng thái từ API. Redis GEO, Kafka và Asynq chỉ là thành phần phụ trợ — khi gián đoạn có thể chậm hoặc cũ hơn nhưng không được trả kết quả sai.
+- **Tham chiếu:** [PROJECT_PLAN.md](../../PROJECT_PLAN.md), [architecture.md](../../.agents/skills/geo-capsule-engineering/references/architecture.md)
+
+## ADR-002 · Hexagonal / Clean Architecture cho Go backend & phân tầng chặt cho Expo Mobile
+- **Trạng thái:** Accepted
+- **Bối cảnh:** Cần giữ nghiệp vụ (`CanUnlock`, quyền riêng tư, trạng thái lời mời/cuộc hẹn) tách khỏi HTTP, database và giao diện để kiểm thử nhanh và tránh coupling.
+- **Quyết định:**
+  - Go: `backend/internal/capsule` chứa entity, rule, use case và port interface; không import `transport`, `store`, `worker`, pgx, redis, aws hay `net/http`. Bắt buộc kiểm tra tự động bằng `depguard` và `verify.ps1`.
+  - Mobile: tách rõ `src/app` (route), `src/presentation` (UI/display state), `src/domain` (Zod/pure logic), `src/data` (API client, session, device). Mọi dữ liệu ngoài đi qua Zod; không gọi `fetch` trực tiếp trong màn hình. Kiểm tra tự động bằng `eslint.config.js`.
+- **Tham chiếu:** [AGENTS.md](../../AGENTS.md), [architecture.md](../../.agents/skills/geo-capsule-engineering/references/architecture.md)
+
+## ADR-003 · Xác thực OIDC/PKCE với Keycloak và lưu token an toàn
+- **Trạng thái:** Accepted
+- **Bối cảnh:** Cần đăng nhập an toàn trên mobile và tránh nhúng secret vào bundle Expo.
+- **Quyết định:** Dùng Authorization Code + PKCE qua trình duyệt hệ thống với Keycloak; Go xác minh JWT qua JWKS (`iss`, `aud=capsule-api`, `exp`) và ánh xạ `(issuer, subject)` sang tài khoản ứng dụng. Access token chỉ giữ trong bộ nhớ, refresh token lưu trong `SecureStore`. Không đặt secret vào `EXPO_PUBLIC_*`.
+
+## ADR-004 · Transactional Outbox + Idempotent Consumers
+- **Trạng thái:** Accepted
+- **Bối cảnh:** Phát sự kiện sang Kafka và đặt lịch Asynq có rủi ro dual-write và giao lại sự kiện (at-least-once).
+- **Quyết định:** Ghi thay đổi trạng thái nghiệp vụ và dòng `outbox` trong cùng transaction PostgreSQL. Relay dùng `FOR UPDATE SKIP LOCKED`; consumer và job dùng `ON CONFLICT` và `TaskID` ổn định để chịu được phát lại.
+
+## ADR-005 · Bảo vệ riêng tư & Media qua Presigned URL ngắn hạn
+- **Trạng thái:** Accepted
+- **Bối cảnh:** Tránh lộ sự tồn tại của hộp riêng tư, tọa độ hộp radar và tệp ảnh/audio chưa được phép mở.
+- **Quyết định:** Người không phải người nhận nhận `404`. Discovery hộp radar bỏ tọa độ tâm và làm tròn khoảng cách/góc. Upload dùng presigned POST 5 phút; publish kiểm tra magic bytes và ghim `version_id`; URL đọc ký 60 giây và chỉ cấp sau khi đã có bản ghi unlock.
+
+## ADR-006 · Expo Continuous Native Generation (CNG)
+- **Trạng thái:** Accepted
+- **Bối cảnh:** Dự án dùng Expo SDK 58 với cấu hình native qua `app.config.ts` và EAS build.
+- **Quyết định:** Không tạo hoặc sửa tay `android/`, `ios/`, `.expo/`. Mọi thay đổi native đi qua `app.config.ts` và config plugin; cài gói mobile bằng `npx expo install` để khớp SDK.
+
+## ADR-007 · Quy trình quản lý Task theo Vai trò (hỗ trợ 2 agent và dự phòng 1 agent)
+- **Ngày:** 2026-12-14
+- **Trạng thái:** Accepted
+- **Bối cảnh:** Dự án cá nhân hiện dùng 2 agent (`Codex` và `Antigravity`), nhưng cần đảm bảo vẫn vận hành bình thường nếu sau này chỉ còn 1 agent, đồng thời không làm trùng lặp các tài liệu sẵn có (`PROJECT_PLAN.md`, `IMPLEMENTATION_PLAN.md`, `PROJECT_STATUS.md`, `openapi.yaml`, `schema.sql`).
+- **Quyết định:**
+  - Đặt toàn bộ quản lý task tại `docs/management/` (`TASK_BOARD.md`, `DECISIONS.md`, `CHANGELOG.md`, `ORCHESTRATOR.md`, `tasks/TASK-xxx.md`) và giữ nguyên các tài liệu gốc làm nguồn chuẩn.
+  - Phân quyền mặc định theo thư mục (Backend/Contract cho `Codex`, Mobile UI/Device cho `Antigravity`), mỗi task có đúng 1 `Primary Owner` và cấm 2 agent sửa cùng file đồng thời.
+  - Thiết kế theo **Vai trò (Role)** để khi chỉ còn 1 agent, agent đó đảm nhận được mọi track và dùng **phiên chat mới (fresh session)** cho bước `REVIEW` thay thế review chéo.
+  - Chỉ bắt buộc tạo `TASK-xxx.md` cho feature lớn, thay đổi DB/API hoặc công việc chạy song song; việc sửa nhỏ làm trực tiếp theo [AGENTS.md](../../AGENTS.md) và `verify.ps1`.
+
+---
+
+## Mẫu thêm quyết định mới
+
+```markdown
+## ADR-XXX · <Tiêu đề ngắn>
+- **Ngày:** YYYY-MM-DD
+- **Task:** TASK-XXX (nếu có)
+- **Trạng thái:** Proposed | Accepted | Superseded by ADR-YYY
+- **Bối cảnh:** <Vấn đề cần giải quyết>
+- **Quyết định:** <Giải pháp đã chọn và phạm vi áp dụng>
+- **Hệ quả / Đánh đổi:** <Tác động lên kiến trúc, tương thích APK/DB/API>
+```

@@ -137,6 +137,13 @@ func (s Service) Content(ctx context.Context, user, id string) (Content, error) 
 	return body, nil
 }
 
+func (s Service) Opening(ctx context.Context, user, id string) (InboxItem, error) {
+	if !ValidID(id) {
+		return InboxItem{}, ErrInvalid
+	}
+	return s.Repo.Opening(ctx, user, id)
+}
+
 func (s Service) Inbox(ctx context.Context, user string) ([]InboxItem, error) {
 	items, err := s.Repo.Inbox(ctx, user)
 	if err != nil {

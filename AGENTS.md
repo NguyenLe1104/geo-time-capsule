@@ -2,7 +2,22 @@ This is an Expo/React Native mobile application. Prioritize mobile-first pattern
 
 ## Project handoff
 
-Read [PROJECT_PLAN.md](PROJECT_PLAN.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md) before resuming project work. The plan records the product scope and architecture for the Expo app and Go backend. The status file records completed checks and the next acceptance milestone. Use [README.md](README.md) for setup and test commands.
+Read [PROJECT_PLAN.md](PROJECT_PLAN.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), and [docs/management/TASK_BOARD.md](docs/management/TASK_BOARD.md) before resuming project work. The plan records the product scope and architecture for the Expo app and Go backend. The status file records completed checks and the next acceptance milestone. The task board tracks active, blocked, and planned tasks. Use [README.md](README.md) for setup and test commands.
+
+## Task workflow & agent collaboration
+
+Manage features, DB/API contract changes, and multi-agent work through `docs/management/` ([TASK_BOARD.md](docs/management/TASK_BOARD.md), `docs/management/tasks/TASK-xxx.md` from [_TEMPLATE.md](docs/management/tasks/_TEMPLATE.md), [DECISIONS.md](docs/management/DECISIONS.md), [CHANGELOG.md](docs/management/CHANGELOG.md), and [ORCHESTRATOR.md](docs/management/ORCHESTRATOR.md)). Small bug fixes, minor UI tweaks, or doc edits do not require a `TASK-xxx.md` file but still follow all Engineering Rules and verification steps.
+
+- **Statuses:** `BACKLOG` → `PLANNING` → `READY` → `IN PROGRESS` → `REVIEW` → `DONE` (plus `BLOCKED`).
+- **Role-based ownership (2-agent default & 1-agent fallback):**
+  - Default (2 agents): **Codex** owns Go backend (`backend/`), DB (`schema.sql`), infra (`compose*.yaml`, `infra/`), API contract (`openapi.yaml`, `src/domain/`, `src/data/api.ts`, `scripts/smoke.mjs`), and orchestration; **Antigravity** owns Expo screens/UI (`src/app/`, `src/presentation/`) and mobile device flows (`src/data/location.ts`, `push*.ts`, `polaroid*.ts`, `nearby-alerts*`). The non-owner agent acts as `Reviewer`.
+  - Fallback (1 agent): if Codex is unavailable, Antigravity (or another assigned agent) may take any role (`Tech Lead`, `Backend`, `Mobile`). Use a **fresh review session** reading only `TASK-xxx.md` and `git diff` for `REVIEW`.
+- **Mandatory rules:**
+  1. Each task has exactly one `Primary Owner`. Do not pick up a task that is not `READY` and assigned to you unless explicitly instructed by the Human (Product Owner).
+  2. Before implementing a task, check `git status`, read its `TASK-xxx.md`, confirm dependencies and allowed files, and share a brief plan.
+  3. Only edit files listed in `4. Files / Modules` of `TASK-xxx.md`. Do not change `schema.sql` or `openapi.yaml` outside approved scope. Never let two active tasks edit the same file concurrently.
+  4. Never self-mark `DONE`. Run `.agents/skills/geo-capsule-engineering/scripts/verify.ps1` (add `-Smoke` for API/DB changes), complete `9. Completion Report` in `TASK-xxx.md`, and move the task to `REVIEW`.
+  5. Any task failing Acceptance Criteria returns to `IN PROGRESS`. Only the Human (Product Owner) marks a task `DONE` and merges.
 
 ## Engineering rules (always apply)
 

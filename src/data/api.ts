@@ -6,6 +6,8 @@ import { z } from 'zod';
 import { env } from '@/core/config/env';
 import { cardSchema, contentSchema, entrySchema, idSchema, inboxItemSchema, radarSchema, sendStateSchema, sentItemSchema, unlockSchema, uploadSchema, userSchema, type Draft, type Point } from '@/domain/capsule';
 import { invitationSchema, inviteReceiptSchema } from '@/domain/invitation';
+import { meetupDetailSchema, meetupSchema, type MeetupNote, type MeetupRequest } from '@/domain/meetup';
+import type { NotificationDevice } from '@/domain/notifications';
 import { accessToken, sessionRevision } from './session';
 
 const messages: Record<string, string> = {
@@ -13,14 +15,17 @@ const messages: Record<string, string> = {
   not_found: 'Không tìm thấy hộp hoặc người nhận.',
   invalid_request: 'Kiểm tra dữ liệu đã nhập.',
   too_early: 'Chưa đến giờ mở hộp.',
-  outside_radius: 'Hãy tiến gần hộp thêm một chút.',
-  invalid_location: 'GPS chưa đủ chính xác. Hãy lấy lại vị trí ngoài trời.',
+  outside_radius: 'Bạn đang ngoài vùng mở. Dùng radar để tiến gần điểm chôn rồi thử lại.',
+  invalid_location: 'GPS chưa đủ chính xác. Hãy bật vị trí chính xác, ra nơi thoáng rồi thử lại.',
   locked: 'Bạn cần mở hộp trước khi xem nội dung.',
   invalid_media: 'Tệp tải lên không hợp lệ hoặc chưa hoàn tất.',
   conflict: 'Dữ liệu đã thay đổi. Hãy kiểm tra rồi thử lại.',
   invite_expired: 'Lời mời đã hết hạn. Hãy xin người gửi một mã mới.',
   invite_revoked: 'Người gửi đã thu hồi lời mời.',
   invite_recipient_required: 'Lời mời cần người nhận hợp lệ. Hãy cập nhật và xác nhận tài khoản trước khi chôn.',
+  meetup_expired: 'Cuộc hẹn đã kết thúc.',
+  meetup_not_ready: 'Hãy chờ cả hai chấp nhận và niêm phong lời nhắn.',
+  meetup_same_point: 'Hai vùng hẹn quá gần nhau. Hãy chọn điểm xa hơn hoặc giảm bán kính.',
 };
 
 export class APIError extends Error {
@@ -34,13 +39,16 @@ export function createAPI(discovery: DiscoveryDocument) {
   function assertSession() {
     if (sessionRevision() !== revision) throw new APIError('unauthorized');
   }
-  async function request<T>(path: string, schema: z.ZodType<T>, body?: object): Promise<T> {
+  async function request<T>(path: string, schema: z.ZodType<T>, body?: object, signal?: AbortSignal): Promise<T> {
     const send = async (force: boolean) => {
       assertSession();
+      if (signal?.aborted) throw new Error('Yêu cầu đã bị hủy.');
       const token = await accessToken(discovery, force);
       assertSession();
+      if (signal?.aborted) throw new Error('Yêu cầu đã bị hủy.');
       if (!token) throw new APIError('unauthorized');
       return fetch(env.EXPO_PUBLIC_API_BASE_URL.replace(/\/$/, '') + '/v1' + path, {
+        signal,
         method: body ? 'POST' : 'GET',
         headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
         body: body ? JSON.stringify(body) : undefined,
@@ -91,8 +99,18 @@ export function createAPI(discovery: DiscoveryDocument) {
     radar: (id: string, point: Point) => request('/capsules/' + id + '/radar', radarSchema, point),
     unlock: (id: string, sample: Point & { accuracy_m: number; observed_at: string }) =>
       request('/capsules/' + id + '/unlock', unlockSchema, sample),
+    opening: (id: string) => request('/capsules/' + id + '/opening', inboxItemSchema),
     content: (id: string) => request('/capsules/' + id + '/content', contentSchema),
     inbox: () => request('/inbox', z.array(inboxItemSchema)),
+    meetups: () => request('/meetups', z.array(meetupSchema)),
+    meetup: (id: string) => request('/meetups/' + id, meetupDetailSchema),
+    createMeetup: (body: MeetupRequest) => request('/meetups', idSchema, body),
+    acceptMeetup: (id: string) => request('/meetups/' + id + '/accept', idSchema, {}),
+    sealMeetup: (id: string, note: MeetupNote) => request('/meetups/' + id + '/seal', idSchema, note),
+    visitMeetup: (id: string, sample: Point & { accuracy_m: number; observed_at: string }) =>
+      request('/meetups/' + id + '/visit', idSchema, sample),
+    notificationDevice: (device: NotificationDevice, signal?: AbortSignal) =>
+      request('/notification-device', z.object({ status: z.literal('ok') }), device, signal),
     passport: (cursor?: z.infer<typeof unlockSchema>) => {
       const query = cursor ? '?' + new URLSearchParams({ before: cursor.unlocked_at, capsule_id: cursor.capsule_id }) : '';
       return request('/passport' + query, z.array(entrySchema));

@@ -10,7 +10,15 @@ const cameraPermission =
   'Allow $(PRODUCT_NAME) to take photos and record videos for your time capsules.';
 
 const googleMapsApiKey = process.env.GOOGLE_MAPS_API_KEY?.trim();
+const googleServicesFile = process.env.GOOGLE_SERVICES_JSON?.trim();
 const easProjectID = process.env.EAS_PROJECT_ID?.trim() || '021f02b4-7611-4d76-ab91-15ef8b3ecbae';
+const betaOrigin = process.env.APP_VARIANT === 'beta' ? process.env.GEO_BETA_ORIGIN?.trim() : undefined;
+if (process.env.APP_VARIANT === 'beta') {
+  const origin = betaOrigin && new URL(betaOrigin);
+  if (!origin || origin.protocol !== 'https:' || origin.href !== origin.origin + '/') {
+    throw new Error('GEO_BETA_ORIGIN must be an HTTPS origin.');
+  }
+}
 
 const config: ExpoConfig = {
   name: 'geo-time-capsule',
@@ -34,6 +42,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'com.geotimecapsule.app',
+    googleServicesFile,
     adaptiveIcon: {
       backgroundColor: '#E6F4FE',
       foregroundImage: './assets/images/android-icon-foreground.png',
@@ -62,6 +71,11 @@ const config: ExpoConfig = {
     'expo-maps',
     'expo-notifications',
     'expo-secure-store',
+    'expo-sharing',
+    ['expo-media-library', {
+      granularPermissions: [],
+      savePhotosPermission: 'Cho phép $(PRODUCT_NAME) lưu thẻ Polaroid vào thư viện ảnh.',
+    }],
     ['expo-build-properties', { android: { usesCleartextTraffic: process.env.APP_VARIANT === 'local' } }],
     ['expo-image-picker', { cameraPermission, microphonePermission }],
     [
@@ -93,6 +107,7 @@ const config: ExpoConfig = {
   ],
   extra: {
     androidMapsEnabled: Boolean(googleMapsApiKey),
+    betaOrigin,
     eas: { projectId: easProjectID },
   },
   experiments: {

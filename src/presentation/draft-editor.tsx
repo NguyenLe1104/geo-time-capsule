@@ -5,12 +5,13 @@ import * as Crypto from 'expo-crypto';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
 import { selectDraftPhoto, useDraftRecorder } from '@/data/draft-media';
 import { copyDraftMedia, mediaURI, removeDraftMedia, removeLocalDraft, saveDraft, sendDraft, withDraftOperation } from '@/data/drafts';
 import { currentLocation } from '@/data/location';
 import type { Draft } from '@/domain/capsule';
+import { draftTemplates, draftTemplateValues, type DraftTemplate } from '@/domain/draft-templates';
 import { draftDetails, selectUnlockDate, type DraftMedia, type LocalDraft, type Submission } from '@/domain/local-draft';
 import { useCapsuleSession } from './auth';
 import { Action, Copy, Field, Group, Loading, Page, Problem, Title } from './ui';
@@ -22,7 +23,7 @@ export function capsuleReviewText(draft: Pick<Draft, 'unlock_at' | 'center' | 'r
   return `Giờ mở ${time}\nVị trí ${latitude.toFixed(5)}, ${longitude.toFixed(5)}\nBán kính ${draft.radius_m} m · ${mode}`;
 }
 
-export function DraftEditor({ owner, initial }: { owner: string; initial: LocalDraft }) {
+export function DraftEditor({ owner, username, initial, replyTo }: { owner: string; username: string; initial: LocalDraft; replyTo?: string }) {
   const { api } = useCapsuleSession();
   const query = useQueryClient();
   const [draft, setDraft] = useState(initial);
@@ -30,6 +31,7 @@ export function DraftEditor({ owner, initial }: { owner: string; initial: LocalD
   const focused = useRef(false);
   const [localError, setLocalError] = useState<unknown>(null);
   const [review, setReview] = useState<Submission>();
+  const [templatesVisible, setTemplatesVisible] = useState(false);
   const [coordinates, setCoordinates] = useState(false);
   const [picker, setPicker] = useState<'date' | 'time'>();
 
@@ -39,8 +41,7 @@ export function DraftEditor({ owner, initial }: { owner: string; initial: LocalD
   }, []));
 
   function update(patch: Partial<LocalDraft>) {
-    const current = { ...latest.current, ...patch, updatedAt: Date.now() };
-    saveDraft(owner, current);
+    const current = saveDraft(owner, { ...latest.current, ...patch });
     latest.current = current;
     setDraft(current);
     setLocalError(null);
@@ -52,6 +53,23 @@ export function DraftEditor({ owner, initial }: { owner: string; initial: LocalD
       update(patch);
     } catch {
       setLocalError(new Error('Không lưu được bản nháp trên thiết bị.'));
+    }
+  }
+
+  function applyTemplate(template: DraftTemplate, now: number) {
+    function apply() {
+      edit(draftTemplateValues(template, now, username));
+      setTemplatesVisible(false);
+    }
+    const current = latest.current;
+    if (current.title.trim() || current.message.trim() || (template === 'next-year' && current.audience !== 'public')) {
+      const recipientChange = template === 'next-year' ? ' Người nhận sẽ là tài khoản của bạn.' : '';
+      Alert.alert('Dùng nội dung từ mẫu?', 'Mẫu thay tiêu đề, lời nhắn và ngày giờ mở.' + recipientChange, [
+        { text: 'Giữ nội dung', style: 'cancel' },
+        { text: 'Dùng mẫu', onPress: apply },
+      ]);
+    } else {
+      apply();
     }
   }
 
@@ -165,6 +183,13 @@ export function DraftEditor({ owner, initial }: { owner: string; initial: LocalD
 
   return <Page>
     <Title>Chôn một kỷ niệm</Title>
+    {replyTo && draft.audience === 'recipient' && draft.username === replyTo && <Copy>Hộp đáp lại @{replyTo}</Copy>}
+    <Action label={templatesVisible ? 'Ẩn mẫu theo dịp' : 'Chọn mẫu theo dịp'} subtle
+      disabled={busy} onPress={() => setTemplatesVisible(!templatesVisible)} />
+    {templatesVisible && <Group>
+      {draftTemplates.map(({ id, label }) => <Action key={id} label={label} subtle
+        disabled={busy} onPress={() => applyTemplate(id, Date.now())} />)}
+    </Group>}
     <Field accessibilityLabel="Tiêu đề" placeholder="Tiêu đề" value={draft.title} maxLength={100} editable={editable} onChangeText={(title) => edit({ title })} />
     <Field accessibilityLabel="Lời nhắn" placeholder="Lời nhắn" value={draft.message} multiline maxLength={4000}
       editable={editable} onChangeText={(message) => edit({ message })} />

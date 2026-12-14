@@ -22,9 +22,13 @@ export const inboxItemSchema = z.object({
   unlock_at: z.iso.datetime({ offset: true }),
   status: z.enum(['opened', 'due', 'not_due']),
 });
+export type InboxItem = z.infer<typeof inboxItemSchema>;
 export const contentSchema = z.object({
   title: z.string(), message: z.string(), photo_url: z.url().optional(), audio_url: z.url().optional(),
+  sender_username: userSchema.shape.username.optional(),
+  unlocked_at: unlockSchema.shape.unlocked_at.optional(),
 });
+export type CapsuleContent = z.infer<typeof contentSchema>;
 export const uploadSchema = z.object({ url: z.url(), fields: z.record(z.string(), z.string()) });
 
 export const draftSchema = cardSchema.pick({ id: true, title: true, visibility: true, discovery_mode: true, unlock_at: true }).extend({

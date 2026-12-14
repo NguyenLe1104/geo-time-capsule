@@ -47,6 +47,9 @@ type Store interface {
 	MarkDue(ctx context.Context, id string) ([]float64, error)
 	ProjectPassport(ctx context.Context, event capsule.Event) error
 	GeoEntries(ctx context.Context, id string) ([]capsule.GeoEntry, error)
+	QueueNotifications(ctx context.Context, event capsule.Event) error
+	DeliverNotification(ctx context.Context, deliver func(capsule.NotificationDelivery) (capsule.NotificationResult, error)) (bool, error)
+	CleanNotificationDeliveries(ctx context.Context) error
 }
 
 type GeoCache interface {
@@ -82,6 +85,7 @@ type Worker struct {
 	Geo       GeoCache
 	RedisJobs asynq.RedisConnOpt
 	Brokers   []string
+	Push      *ExpoPush
 }
 
 func (w Worker) Run(ctx context.Context) error {
@@ -178,6 +182,29 @@ func (w Worker) Run(ctx context.Context) error {
 		})
 	})
 	run(func() { w.consume(ctx, "capsule-passport", w.handlePassportEvent) })
+	run(func() { w.consume(ctx, "capsule-notifications", w.Store.QueueNotifications) })
+	run(func() { ticker(ctx, time.Hour, w.Store.CleanNotificationDeliveries) })
+	if w.Push != nil {
+		run(func() {
+			ticker(ctx, 2*time.Second, func(ctx context.Context) error {
+				for range 20 {
+					attempt, cancel := context.WithTimeout(ctx, 7*time.Second)
+					found, err := w.Store.DeliverNotification(attempt, func(delivery capsule.NotificationDelivery) (capsule.NotificationResult, error) {
+						result, err := w.Push.Deliver(attempt, delivery)
+						if err != nil {
+							slog.Warn("notification delivery will retry", "type", fmt.Sprintf("%T", err))
+						}
+						return result, err
+					})
+					cancel()
+					if err != nil || !found {
+						return err
+					}
+				}
+				return nil
+			})
+		})
+	}
 
 	group.Wait()
 	return nil

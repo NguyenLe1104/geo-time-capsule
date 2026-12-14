@@ -76,3 +76,54 @@ CREATE TABLE IF NOT EXISTS outbox (
     published_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS outbox_pending_idx ON outbox (occurred_at, id) WHERE published_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS notification_devices (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token text NOT NULL UNIQUE,
+    new_capsules boolean NOT NULL,
+    due_capsules boolean NOT NULL,
+    registered_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS notification_devices_user_idx ON notification_devices (user_id);
+
+CREATE TABLE IF NOT EXISTS notification_deliveries (
+    event_id uuid NOT NULL,
+    device_id uuid NOT NULL REFERENCES notification_devices(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL,
+    capsule_id uuid NOT NULL REFERENCES capsules(id) ON DELETE CASCADE,
+    kind text NOT NULL,
+    ticket text,
+    available_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    expires_at timestamptz NOT NULL,
+    attempts integer NOT NULL DEFAULT 0,
+    finished_at timestamptz,
+    PRIMARY KEY(event_id, device_id)
+);
+CREATE INDEX IF NOT EXISTS notification_deliveries_pending_idx ON notification_deliveries (available_at)
+    WHERE finished_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS meetups (
+    id uuid PRIMARY KEY,
+    creator_id uuid NOT NULL REFERENCES users(id),
+    invitee_id uuid NOT NULL REFERENCES users(id),
+    starts_at timestamptz NOT NULL,
+    ends_at timestamptz NOT NULL,
+    accepted_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    CHECK (creator_id <> invitee_id),
+    CHECK (starts_at < ends_at),
+    CHECK (accepted_at < ends_at)
+);
+CREATE INDEX IF NOT EXISTS meetups_creator_idx ON meetups (creator_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS meetups_invitee_idx ON meetups (invitee_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS meetup_notes (
+    meetup_id uuid NOT NULL REFERENCES meetups(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL REFERENCES users(id),
+    center geography(Point, 4326) NOT NULL,
+    radius_m integer NOT NULL CHECK (radius_m BETWEEN 20 AND 500),
+    message text NOT NULL CHECK (char_length(message) BETWEEN 1 AND 4000),
+    visited_at timestamptz,
+    PRIMARY KEY (meetup_id, user_id)
+);

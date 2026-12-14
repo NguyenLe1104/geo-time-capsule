@@ -18,6 +18,16 @@
         "APP_VARIANT": "local"
       }
     },
+    "beta-https": {
+      "distribution": "internal",
+      "environment": "preview",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "APP_VARIANT": "beta"
+      }
+    },
     "production": {
       "environment": "production",
       "env": {

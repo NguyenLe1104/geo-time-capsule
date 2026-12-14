@@ -187,6 +187,18 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Unlock' }
         default: { $ref: '#/components/responses/Error' }
+  /v1/capsules/{id}/opening:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    get:
+      operationId: capsuleOpening
+      responses:
+        '200':
+          description: Opening time and status evaluated by the server for a published public capsule or its private recipient.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InboxItem' }
+        default: { $ref: '#/components/responses/Error' }
   /v1/capsules/{id}/content:
     parameters:
       - $ref: '#/components/parameters/ID'
@@ -194,7 +206,7 @@ paths:
       operationId: content
       responses:
         '200':
-          description: Message and signed media URLs
+          description: Opened message, sender handle, the recipient's unlock time and signed media URLs.
           content:
             application/json:
               schema:
@@ -205,6 +217,8 @@ paths:
                   message: { type: string }
                   photo_url: { type: string, format: uri }
                   audio_url: { type: string, format: uri }
+                  sender_username: { type: string }
+                  unlocked_at: { type: string, format: date-time }
         default: { $ref: '#/components/responses/Error' }
   /v1/inbox:
     get:
@@ -218,6 +232,35 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/InboxItem'
+        default: { $ref: '#/components/responses/Error' }
+  /v1/notification-device:
+    post:
+      operationId: setNotificationDevice
+      description: Set independent notification preferences for this Expo installation and account. Disabling both unregisters the device.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, new_capsules, due_capsules]
+              properties:
+                token:
+                  type: string
+                  pattern: '^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]{1,150}\]$'
+                new_capsules: { type: boolean }
+                due_capsules: { type: boolean }
+      responses:
+        '200':
+          description: Device settings saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { const: ok }
         default: { $ref: '#/components/responses/Error' }
   /v1/sent:
     get:
@@ -329,6 +372,129 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /v1/meetups:
+    get:
+      operationId: listMeetups
+      responses:
+        '200':
+          description: Only the caller's meetups, newest first. Summaries omit coordinates and messages.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Meetup' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createMeetup
+      description: Use a stable lowercase RFC UUID for retries. The invitee must be a different account. The end must be in the future. Both times must be representable in years 0001 to 9999 UTC at microsecond precision.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [id, partner_id, starts_at, ends_at]
+              properties:
+                id: { type: string, format: uuid, pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' }
+                partner_id: { type: string, format: uuid }
+                starts_at: { type: string, format: date-time }
+                ends_at: { type: string, format: date-time }
+      responses:
+        '201': { $ref: '#/components/responses/MeetupID' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/meetups/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    get:
+      operationId: getMeetup
+      responses:
+        '200':
+          description: Only the caller's sealed point and radius. The peer's message is present only after both visits.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Meetup'
+                  - type: object
+                    properties:
+                      center: { $ref: '#/components/schemas/Point' }
+                      radius_m: { type: integer, minimum: 20, maximum: 500 }
+                      message: { type: string, minLength: 1, maxLength: 4000 }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/meetups/{id}/accept:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: acceptMeetup
+      description: Only the invited participant can accept.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200': { $ref: '#/components/responses/MeetupID' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/meetups/{id}/seal:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: sealMeetup
+      description: After acceptance, each participant seals one immutable message and a point. The distance between centers must exceed the sum of radii. Overlapping areas return meetup_same_point. Identical retries succeed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [center, radius_m, message]
+              properties:
+                center: { $ref: '#/components/schemas/Point' }
+                radius_m: { type: integer, minimum: 20, maximum: 500 }
+                message: { type: string, minLength: 1, maxLength: 4000 }
+      responses:
+        '200': { $ref: '#/components/responses/MeetupID' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/meetups/{id}/visit:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: visitMeetup
+      description: The server checks the caller's point and both timestamps in the half-open window [starts_at, ends_at). The second participant's valid visit opens the exchange. Existing visits are idempotent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Point'
+                - type: object
+                  required: [accuracy_m, observed_at]
+                  properties:
+                    accuracy_m: { type: number, exclusiveMinimum: 0 }
+                    observed_at: { type: string, format: date-time }
+      responses:
+        '200': { $ref: '#/components/responses/MeetupID' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /v1/passport:
     get:
       operationId: passport
@@ -381,6 +547,15 @@ components:
       required: true
       schema: { type: string, format: uuid }
   responses:
+    MeetupID:
+      description: ID of the existing or new meetup
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [id]
+            properties:
+              id: { type: string, format: uuid }
     ID:
       description: Capsule ID
       content:
@@ -391,7 +566,7 @@ components:
             properties:
               id: { type: string, format: uuid }
     Error:
-      description: unauthorized, not_found, invalid_request, conflict, too_early, outside_radius, invalid_location, locked, invalid_media, invite_expired, invite_revoked, invite_recipient_required, or internal_error
+      description: unauthorized, not_found, invalid_request, conflict, too_early, outside_radius, invalid_location, locked, invalid_media, invite_expired, invite_revoked, invite_recipient_required, meetup_expired, meetup_not_ready, meetup_same_point, or internal_error
       content:
         application/json:
           schema:
@@ -400,6 +575,20 @@ components:
             properties:
               error: { type: string }
   schemas:
+    Meetup:
+      type: object
+      required: [id, partner_username, is_creator, starts_at, ends_at, state, sealed, partner_sealed, visited, partner_visited]
+      properties:
+        id: { type: string, format: uuid }
+        partner_username: { type: string }
+        is_creator: { type: boolean }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        state: { enum: [pending, sealing, scheduled, ready, waiting, opened, expired] }
+        sealed: { type: boolean }
+        partner_sealed: { type: boolean }
+        visited: { type: boolean }
+        partner_visited: { type: boolean }
     InvitationCode:
       type: string
       format: uuid

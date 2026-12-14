@@ -1,0 +1,52 @@
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${BETA_POSTGRES_PASSWORD:?set a beta database password}
+      KEYCLOAK_DB_PASSWORD: ${BETA_KEYCLOAK_DB_PASSWORD:?set a beta Keycloak database password}
+  keycloak:
+    command: ["start", "--http-enabled=true", "--http-relative-path=/auth", "--proxy-headers=xforwarded", "--import-realm"]
+    environment:
+      KC_HOSTNAME: ${BETA_ORIGIN:?set an HTTPS beta origin}/auth
+      KC_DB_PASSWORD: ${BETA_KEYCLOAK_DB_PASSWORD:?}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${BETA_KEYCLOAK_ADMIN_PASSWORD:?set a bootstrap password}
+    ports: !reset []
+    volumes: !override
+      - ./infra/keycloak/beta-realm.json:/opt/keycloak/data/import/realm.json:ro
+    healthcheck:
+      test: ["CMD", "/bin/bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /auth/realms/capsules/.well-known/openid-configuration HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3; read -r status <&3; [[ $$status == *' 200 '* ]]"]
+  minio:
+    environment:
+      MINIO_ROOT_USER: ${BETA_S3_ACCESS_KEY:?set a beta S3 access key}
+      MINIO_ROOT_PASSWORD: ${BETA_S3_SECRET_KEY:?set a beta S3 secret key}
+    ports: !reset []
+  api:
+    environment: &beta-environment
+      DATABASE_URL: postgres://capsule:${BETA_POSTGRES_PASSWORD:?}@postgres:5432/capsule?sslmode=disable
+      OIDC_ISSUER: ${BETA_ORIGIN:?}/auth/realms/capsules
+      OIDC_JWKS_URL: http://keycloak:8080/auth/realms/capsules/protocol/openid-connect/certs
+      S3_PUBLIC_ENDPOINT: ${BETA_ORIGIN:?}
+      AWS_ACCESS_KEY_ID: ${BETA_S3_ACCESS_KEY:?}
+      AWS_SECRET_ACCESS_KEY: ${BETA_S3_SECRET_KEY:?}
+    ports: !reset []
+  migrate:
+    environment: *beta-environment
+  storage-init:
+    environment: *beta-environment
+  worker:
+    environment: *beta-environment
+  grafana:
+    ports: !reset []
+  gateway:
+    image: nginx:1.28-alpine
+    volumes:
+      - ./infra/beta/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:18480:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 4s
+      timeout: 3s
+      retries: 20

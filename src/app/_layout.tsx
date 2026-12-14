@@ -7,6 +7,7 @@ import '@/global.css';
 import '@/data/nearby-alerts';
 import { pendingInvite } from '@/data/invitations';
 import { AuthGate } from '@/presentation/auth';
+import { NotificationRoutes } from '@/presentation/notification-routes';
 
 export const unstable_settings = { anchor: 'index' };
 
@@ -40,13 +41,18 @@ function Routes() {
       <Stack.Screen name="create" options={{ title: 'Chôn hộp' }} />
       <Stack.Screen name="drafts" options={{ title: 'Bản nháp' }} />
       <Stack.Screen name="inbox" options={{ title: 'Hộp đến' }} />
+      <Stack.Screen name="meetups/index" options={{ title: 'Hẹn mở ở hai nơi' }} />
+      <Stack.Screen name="meetups/new" options={{ title: 'Tạo cuộc hẹn' }} />
+      <Stack.Screen name="meetups/[id]" options={{ title: 'Cuộc hẹn' }} />
       <Stack.Screen name="invite" options={{ title: 'Nhận lời mời' }} />
       <Stack.Screen name="sent-invitations" options={{ title: 'Hộp đã gửi' }} />
       <Stack.Screen name="profile" options={{ title: 'Hồ sơ và cài đặt' }} />
       <Stack.Screen name="passport" options={{ title: 'Hộ chiếu Ký ức' }} />
       <Stack.Screen name="capsule/[id]" options={{ title: 'Hộp thời gian' }} />
+      <Stack.Screen name="polaroid/[id]" options={{ title: 'Thẻ Polaroid' }} />
     </Stack>
     <OpenPendingInvite />
+    <NotificationRoutes />
   </QueryClientProvider>;
 }
 

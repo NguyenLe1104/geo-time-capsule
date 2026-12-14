@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 
 import { useCapsuleSession } from '@/presentation/auth';
 import { useDiscovery } from '@/presentation/discovery-state';
+import { NotificationSettings } from '@/presentation/notification-settings';
 import { Action, Copy, Group, Loading, Page, Problem, Title } from '@/presentation/ui';
 
 export default function Profile() {
@@ -21,6 +22,7 @@ export default function Profile() {
       <Copy>@{profile.data.username}</Copy>
     </Group>}
     {profile.isError && <Action label="Tải lại hồ sơ" subtle onPress={() => void profile.refetch()} />}
+    {profile.data && <NotificationSettings key={profile.data.id} owner={profile.data.id} />}
     <Action label="Đăng xuất" onPress={() => logout.mutate()} disabled={logout.isPending} />
     <Problem error={profile.error ?? logout.error} />
   </Page>;
