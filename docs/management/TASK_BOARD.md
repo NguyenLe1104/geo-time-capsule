@@ -4,7 +4,7 @@ Bảng theo dõi tập trung cho quy trình phát triển đa-agent (hoặc 1 ag
 
 ## Tài liệu nguồn chuẩn (không nhân bản)
 
-- **Quy tắc bắt buộc & phân quyền:** [AGENTS.md](../../AGENTS.md) · [SKILL.md](../../.agents/skills/geo-capsule-engineering/SKILL.md)
+- **Quy tắc bắt buộc & phân quyền:** [AGENTS.md](../../AGENTS.md) · [geo-capsule-engineering](../../.agents/skills/geo-capsule-engineering/SKILL.md) · [github-pr-autopilot](../../.agents/skills/github-pr-autopilot/SKILL.md)
 - **Prompt điều phối (AI Tech Lead):** [ORCHESTRATOR.md](ORCHESTRATOR.md)
 - **PRD, kiến trúc & roadmap tổng:** [PROJECT_PLAN.md](../../PROJECT_PLAN.md) · [architecture.md](../../.agents/skills/geo-capsule-engineering/references/architecture.md)
 - **Lịch buổi chi tiết (01–45 + backlog):** [IMPLEMENTATION_PLAN.md](../../IMPLEMENTATION_PLAN.md)
@@ -22,7 +22,7 @@ Bảng theo dõi tập trung cho quy trình phát triển đa-agent (hoặc 1 ag
 | `IN PROGRESS` | Đang triển khai bởi đúng 1 `Primary Owner`, không trùng file với task khác | Primary Owner |
 | `REVIEW` | Đã hoàn tất code, qua `verify.ps1`, đã điền `Completion Report`, chờ review chéo | Primary Owner |
 | `BLOCKED` | Tạm dừng do thiếu dependency, thiết bị thật hoặc dịch vụ ngoài | Primary Owner / Tech Lead |
-| `DONE` | Đã qua review, đạt Acceptance Criteria, Human (PO) xác nhận và merge | **Chỉ Human (PO)** |
+| `DONE` | Đã qua review độc lập (`ai-reviewed`), CI `Checks` xanh, đã squash-merge vào `master` (tự động qua PR Autopilot hoặc Human PO xác nhận) | PR Autopilot (sau khi merged) / Human (PO) |
 
 > **Chế độ dự phòng 1 agent:** Nếu không có Codex, `Antigravity` có thể đảm nhận mọi vai trò (`Tech Lead`, `Backend`, `Mobile`). Khi đó bước `REVIEW` bắt buộc chạy trong **một phiên chat mới (fresh session)** chỉ đọc `TASK-xxx.md` và `git diff`.
 

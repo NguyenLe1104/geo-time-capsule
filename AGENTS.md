@@ -16,8 +16,8 @@ Manage features, DB/API contract changes, and multi-agent work through `docs/man
   1. Each task has exactly one `Primary Owner`. Do not pick up a task that is not `READY` and assigned to you unless explicitly instructed by the Human (Product Owner).
   2. Before implementing a task, check `git status`, read its `TASK-xxx.md`, confirm dependencies and allowed files, and share a brief plan.
   3. Only edit files listed in `4. Files / Modules` of `TASK-xxx.md`. Do not change `schema.sql` or `openapi.yaml` outside approved scope. Never let two active tasks edit the same file concurrently.
-  4. Never self-mark `DONE`. Run `.agents/skills/geo-capsule-engineering/scripts/verify.ps1` (add `-Smoke` for API/DB changes), complete `9. Completion Report` in `TASK-xxx.md`, and move the task to `REVIEW`.
-  5. Any task failing Acceptance Criteria returns to `IN PROGRESS`. Only the Human (Product Owner) marks a task `DONE` and merges.
+  4. Never self-approve without an independent review. Run `.agents/skills/geo-capsule-engineering/scripts/verify.ps1` (add `-Smoke` for API/DB changes), complete `9. Completion Report` in `TASK-xxx.md`, and move the task to `REVIEW`.
+  5. **Automated PR & Merge Autopilot:** Follow [.agents/skills/github-pr-autopilot/SKILL.md](.agents/skills/github-pr-autopilot/SKILL.md) to push branches, open/reuse PRs, run the independent review -> fix -> re-push loop (max 3 rounds), and squash-merge into `master` once CI `Checks` (`mobile` + `backend`) passes, `ai-reviewed` + `automerge` are applied, and 0 review threads remain unresolved. Add label `do-not-merge` (or open as Draft / `wip/*`) whenever the Human (Product Owner) wants to pause for manual review before merge. Any task failing Acceptance Criteria returns to `IN PROGRESS`.
 
 ## Engineering rules (always apply)
 

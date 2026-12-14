@@ -1,0 +1,134 @@
+name: Auto PR
+
+on:
+  push:
+    branches-ignore:
+      - master
+      - main
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: auto-pr-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  create-pr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ensure pull request exists for branch
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const branch = context.ref.replace(/^refs\/heads\//, '');
+            const defaultBranch = context.payload.repository?.default_branch || 'master';
+
+            if (!branch || branch === defaultBranch) {
+              core.info(`Skipping default branch '${branch}'.`);
+              return;
+            }
+
+            const { data: existing } = await github.rest.pulls.list({
+              owner,
+              repo,
+              state: 'open',
+              head: `${owner}:${branch}`,
+              base: defaultBranch,
+              per_page: 10,
+            });
+
+            if (existing.length > 0) {
+              core.info(`Open PR #${existing[0].number} already exists for '${branch}': ${existing[0].html_url}`);
+              return;
+            }
+
+            const { data: compare } = await github.rest.repos.compareCommitsWithBasehead({
+              owner,
+              repo,
+              basehead: `${defaultBranch}...${branch}`,
+            });
+
+            if (compare.ahead_by === 0) {
+              core.info(`Branch '${branch}' has no commits ahead of '${defaultBranch}'; skipping PR creation.`);
+              return;
+            }
+
+            const commits = compare.commits || [];
+            const latestSubject = (commits[commits.length - 1]?.commit?.message || '')
+              .split('\n')[0]
+              .trim();
+            const title = latestSubject || branch.replace(/[-_/]+/g, ' ');
+            const isDraft = /^(wip|draft)\//i.test(branch) || /\[(wip|draft)\]/i.test(title);
+
+            const taskFiles = (compare.files || [])
+              .map((f) => f.filename)
+              .filter((name) => /^docs\/management\/tasks\/TASK-\d+.*\.md$/i.test(name));
+
+            const commitLines = commits
+              .slice(-20)
+              .map((c) => `- \`${c.sha.slice(0, 7)}\` ${c.commit.message.split('\n')[0].trim()}`);
+
+            const bodySections = [
+              '## Summary',
+              `Automated Pull Request opened from \`${branch}\` -> \`${defaultBranch}\`.`,
+              '',
+              '## Commits',
+              ...(commitLines.length > 0 ? commitLines : ['- (no commit summary available)']),
+            ];
+
+            if (taskFiles.length > 0) {
+              bodySections.push('', '## Related Tasks', ...taskFiles.map((f) => `- \`${f}\``));
+            }
+
+            bodySections.push(
+              '',
+              '## Automation Gates',
+              '- [ ] CI `Checks` (`mobile` + `backend`) passed',
+              '- [ ] Independent review passed (`ai-reviewed` label applied, 0 unresolved threads)',
+              '- Label `automerge`: squash-merge into `' + defaultBranch + '` automatically once all gates pass',
+              '- Add label `do-not-merge` at any time to pause auto-merge'
+            );
+
+            let pr;
+            try {
+              const res = await github.rest.pulls.create({
+                owner,
+                repo,
+                head: branch,
+                base: defaultBranch,
+                title,
+                body: bodySections.join('\n'),
+                draft: isDraft,
+              });
+              pr = res.data;
+            } catch (err) {
+              if (err.status === 403) {
+                core.setFailed(
+                  'GitHub Actions is not allowed to create pull requests yet. ' +
+                  'Run scripts/setup-github-autopilot.ps1 or enable Settings -> Actions -> General -> ' +
+                  '"Allow GitHub Actions to create and approve pull requests".'
+                );
+                return;
+              }
+              throw err;
+            }
+
+            core.info(`Created PR #${pr.number}: ${pr.html_url}`);
+
+            if (!isDraft) {
+              try {
+                await github.rest.issues.addLabels({
+                  owner,
+                  repo,
+                  issue_number: pr.number,
+                  labels: ['automerge'],
+                });
+              } catch (err) {
+                core.warning(`Could not attach 'automerge' label to PR #${pr.number}: ${err.message}`);
+              }
+            }

@@ -26,7 +26,7 @@ Bạn chịu trách nhiệm giữ tính nhất quán kiến trúc, kiểm soát 
 | Hợp đồng (`backend/openapi.yaml`, `src/domain/*.ts`, `src/data/api.ts`, `scripts/smoke.mjs`) | Contract / Integration | Primary: **Codex** · Review: **Antigravity** | Primary: **Antigravity** · Review: **Fresh session** |
 | `src/app/`, `src/presentation/` (màn hình, điều hướng, UX, trạng thái loading/empty/error) | Mobile UI/UX | Primary: **Antigravity** · Review: **Codex** | Primary: **Antigravity** · Review: **Fresh session** |
 | Tích hợp thiết bị (`src/data/location.ts`, `push*.ts`, `polaroid*.ts`, `nearby-alerts*`) | Mobile Device | Primary: **Antigravity** · Review: **Codex** | Primary: **Antigravity** · Review: **Fresh session** |
-| Chia task, kiểm tra tích hợp & `verify.ps1 -Smoke` | Orchestrator / QA | **Codex** (PO duyệt & merge) | **Antigravity** (PO duyệt & merge) |
+| Chia task, kiểm tra tích hợp & `verify.ps1 -Smoke` | Orchestrator / QA | **Codex** (PR Autopilot / PO) | **Antigravity** (PR Autopilot / PO) |
 
 > **Quy tắc tách task tránh đụng file:** Khi một tính năng cần đổi cả API lẫn Mobile UI, tách thành 2 task nối tiếp:
 > - `TASK-xxx` (Backend + `openapi.yaml` + `src/domain` + `src/data/api.ts` + smoke test).
@@ -57,16 +57,18 @@ Trước khi chuyển task sang `REVIEW`, Primary Owner bắt buộc:
    ```
 3. Điền đầy đủ mục `9. Completion Report` trong `TASK-xxx.md` (gồm cả phần chưa kiểm chứng được trên máy thật như GPS/media/push nền và tác động tương thích).
 4. Cập nhật [DECISIONS.md](DECISIONS.md) nếu có quyết định kiến trúc mới.
-5. **Không tự đánh dấu `DONE`.** Chuyển trạng thái task trong `TASK-xxx.md` và `TASK_BOARD.md` sang `REVIEW`.
+5. **Không tự duyệt bỏ qua bước review độc lập.** Chuyển trạng thái task trong `TASK-xxx.md` và `TASK_BOARD.md` sang `REVIEW`, đẩy nhánh và mở PR bằng [github-pr-autopilot](../../.agents/skills/github-pr-autopilot/SKILL.md) (`scripts/pr-autopilot.ps1 -Action ensure-pr`).
 
-### 6. Giao việc cho Agent khác & Quy trình `REVIEW`
+### 6. Giao việc cho Agent khác, Vòng `REVIEW -> FIX` & Tự động Merge (`PR Autopilot`)
 - **Khi giao task cho agent khác (hoặc cho một phiên chat mới):** cung cấp rõ:
   1. `Task ID` và đường dẫn tới `docs/management/tasks/TASK-xxx.md`.
   2. Context liên quan (dependency vừa hoàn thành, ADR liên quan).
   3. Phạm vi file được phép sửa và các file cấm sửa.
   4. Acceptance Criteria và lệnh verify cần chạy.
-- **Khi đóng vai Reviewer** (agent còn lại, hoặc một **phiên chat mới tách biệt** nếu chỉ dùng 1 agent):
-  1. Đọc `AGENTS.md`, `TASK-xxx.md` và `git diff`.
+- **Khi đóng vai Reviewer** (agent còn lại, hoặc một **phiên/subagent review độc lập chỉ đọc** nếu dùng 1 agent):
+  1. Đọc `AGENTS.md`, `TASK-xxx.md`, `git diff origin/master...HEAD` và toàn bộ feedback/CI trên GitHub (`scripts/pr-autopilot.ps1 -Action feedback -Json`).
   2. Đối chiếu từng dòng Acceptance Criteria, bất biến bảo mật/dữ liệu, phạm vi file và kết quả test.
-  3. Ghi nhận xét vào mục `Reviewer feedback` trong `TASK-xxx.md`.
-  4. Nếu còn lỗi hoặc thiếu test → trả task về `IN PROGRESS`. Nếu đạt hết → báo **Product Owner (Human)** nghiệm thu, merge, cập nhật [CHANGELOG.md](CHANGELOG.md) / [PROJECT_STATUS.md](../../PROJECT_STATUS.md) (nếu xong mốc) và chuyển sang `DONE`.
+  3. Ghi nhận xét vào mục `Reviewer feedback` trong `TASK-xxx.md` và lên PR.
+  4. **Nếu còn lỗi P0/P1, CI đỏ hoặc thread chưa xử lý** → gọi `scripts/pr-autopilot.ps1 -Action request-changes`, trả task về `IN PROGRESS` để Primary Owner sửa, chạy lại `verify.ps1`, push và review lại (tối đa **3 vòng**; quá 3 vòng thì gắn nhãn `do-not-merge` và báo Product Owner).
+  5. **Nếu đạt hết (0 blocker, 0 thread tồn đọng)** → gọi `scripts/pr-autopilot.ps1 -Action mark-reviewed` (gắn `ai-reviewed` + `automerge`). Khi GitHub Actions `Checks` (`mobile` + `backend`) xanh và PR không có nhãn `do-not-merge`, `.github/workflows/auto-merge.yaml` (hoặc `scripts/pr-autopilot.ps1 -Action merge -Watch -SyncMaster`) sẽ tự động **squash-merge vào `master`**, xóa nhánh phụ, sau đó cập nhật [CHANGELOG.md](CHANGELOG.md) / `TASK_BOARD.md` sang `DONE`.
+- **Phanh thủ công khi cần:** Gắn nhãn `do-not-merge` (hoặc dùng nhánh `wip/*` / Draft PR) bất cứ lúc nào Product Owner muốn tự kiểm tra trước khi merge.
