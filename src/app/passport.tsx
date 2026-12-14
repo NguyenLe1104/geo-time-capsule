@@ -10,6 +10,7 @@ export default function Passport() {
   const passport = useInfiniteQuery({
     queryKey: ['passport'],
     queryFn: ({ pageParam }) => api.passport(pageParam),
+    refetchOnMount: 'always',
     initialPageParam: undefined as z.infer<typeof entrySchema> | undefined,
     getNextPageParam: (last) => last.length === 40 ? last.at(-1) : undefined,
   });

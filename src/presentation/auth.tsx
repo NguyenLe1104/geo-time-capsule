@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { env } from '@/core/config/env';
 import { createAPI, type CapsuleAPI } from '@/data/api';
 import { setAlerts } from '@/data/nearby-alerts';
+import { releaseNotificationDevice } from '@/data/push';
 import { acceptSession, accessToken, clearSession, currentIDToken } from '@/data/session';
 import { Action, Copy, Loading, Page, Problem, Title } from './ui';
 
@@ -80,6 +81,7 @@ function NativeAuthGate({ children }: PropsWithChildren) {
   async function signOut() {
     const id = currentIDToken();
     try {
+      if (api) await releaseNotificationDevice(api).catch(() => undefined);
       if (discovery?.endSessionEndpoint) {
         const params = new URLSearchParams({ client_id: env.EXPO_PUBLIC_OIDC_CLIENT_ID, post_logout_redirect_uri: redirectUri });
         if (id) params.set('id_token_hint', id);

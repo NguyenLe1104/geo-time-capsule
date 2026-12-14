@@ -140,6 +140,11 @@ services:
   worker:
     <<: *app
     command: ["worker"]
+    environment:
+      <<: *app-env
+      EXPO_PUSH_ENABLED: ${EXPO_PUSH_ENABLED:-false}
+      EXPO_PUSH_ENDPOINT: ${EXPO_PUSH_ENDPOINT:-}
+      EXPO_PUSH_ACCESS_TOKEN: ${EXPO_PUSH_ACCESS_TOKEN:-}
     depends_on:
       migrate:
         condition: service_completed_successfully

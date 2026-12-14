@@ -84,10 +84,12 @@ type Upload struct {
 }
 
 type Content struct {
-	Title   string `json:"title"`
-	Message string `json:"message"`
-	Photo   string `json:"photo_url,omitempty"`
-	Audio   string `json:"audio_url,omitempty"`
+	Title          string     `json:"title"`
+	Message        string     `json:"message"`
+	Photo          string     `json:"photo_url,omitempty"`
+	Audio          string     `json:"audio_url,omitempty"`
+	SenderUsername string     `json:"sender_username,omitempty"`
+	UnlockedAt     *time.Time `json:"unlocked_at,omitempty"`
 }
 
 type Entry struct {

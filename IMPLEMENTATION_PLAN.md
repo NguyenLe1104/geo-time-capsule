@@ -52,32 +52,52 @@ Dự kiến 5 buổi mỗi tuần, 90–120 phút mỗi buổi. Dùng màn hình
 
 ## Tuần 4 · Đưa beta tới tay người dùng
 
-- [ ] **16 · Mở và xem lại hộp.** Hướng dẫn khi chưa đến giờ, ngoài vùng, GPS yếu hoặc thiếu quyền. Khi mở thành công, kiểm tra cập nhật Hộp đến và Hộ chiếu. Thử xem lại ảnh và audio sau đăng nhập lại và khi link media hết hạn.
+- [x] **16 · Mở và xem lại hộp.** Hướng dẫn khi chưa đến giờ, ngoài vùng, GPS yếu hoặc thiếu quyền. Khi mở thành công, kiểm tra cập nhật Hộp đến và Hộ chiếu. Thử xem lại ảnh và audio sau đăng nhập lại và khi link media hết hạn.
+  - 13/12/2026 · LDPlayer đã qua ca trước giờ, từ chối vị trí, ngoài vùng, mở bằng GPS mô phỏng và xem lại từ Hộ chiếu sau đăng nhập. Smoke kiểm tra GPS yếu. Hai link của ảnh và audio tải từ APK hết hạn, cấp lại đọc đúng tệp. GPS ngoài thực địa chờ Android thật.
 - [ ] **17 · Thông báo hộp mới và đến giờ.** Bấm thông báo vào đúng hộp. Cho bật hoặc tắt từng loại và thử trường hợp từ chối quyền.
+  - 13/12/2026 · Worker qua kiểm thử hai tùy chọn với gateway giả lập. APK hiện hướng dẫn khi bị tắt quyền trong Android Settings. Nhận và bấm push trên Android cần cấu hình Firebase/FCM V1.
 - [ ] **18 · Môi trường thử nghiệm HTTPS.** Dựng API, Keycloak và media. Từ điện thoại ngoài LAN, xác nhận đăng nhập, tải lên và đọc media.
+  - 13/12/2026 · Đã dựng stack beta riêng. APK trên LDPlayer đăng nhập, tải lên và đọc JPEG/M4A qua địa chỉ HTTPS công khai. Ca điện thoại ngoài LAN còn chờ thiết bị.
 - [ ] **19 · APK beta.** Build và thử toàn bộ luồng trên hai máy, hai mạng khác nhau. Thử cả mất mạng giữa lúc gửi và đổi tài khoản.
+  - 13/12/2026 · Đã ký và cài APK `beta-https`. LDPlayer qua gửi lại cùng ID sau mất mạng và đổi Alice sang Bob. Còn hai điện thoại và hai mạng. [Nghiệm thu APK tuần 4](PROJECT_STATUS.md#nghiệm-thu-apk-tuần-4).
 - [ ] **20 · Beta với người dùng thật.** Đưa APK cho một cặp tự nhận và mở hộp. Ghi điểm cần trợ giúp và chọn một lỗi chặn có bước tái hiện.
+  - 13/12/2026 · Đã thêm [phiếu nghiệm thu cho hai người](README.md#phiếu-nghiệm-thu-cho-hai-người). Buổi thử cần hai người dùng với thiết bị thật.
 
 ## Tuần 5 · Tạo lý do để quay lại và rủ bạn bè
 
 - [ ] **21 · Sửa lỗi chặn từ beta.** Cho người đã gặp lỗi thử lại đúng ca đó.
-- [ ] **22 · Mẫu theo dịp.** Thêm Sinh nhật, Hẹn ở quán cũ và Gửi mình một năm sau vào form tạo hộp. Cho chỉnh nội dung và ngày giờ đã gợi ý.
-- [ ] **23 · Gửi hộp đáp lại.** Từ hộp đã mở, tạo hộp mới với người gửi ban đầu được điền sẵn làm người nhận.
-- [ ] **24 · Thẻ Polaroid.** Xuất một ảnh sau khi mở hộp. Cho xem trước và chọn ảnh, ngày mở và thông tin địa điểm trước khi lưu hoặc chia sẻ.
+  - 14/12/2026 · Kiểm tra lại lỗi upload JPEG qua HTTPS bằng smoke test từ chối mọi chuyển hướng. Máy chủ lưu và trả đúng dữ liệu. Chờ buổi thử với người dùng thật để ghi lỗi họ gặp và nghiệm thu lại.
+- [x] **22 · Mẫu theo dịp.** Thêm Sinh nhật, Hẹn ở quán cũ và Gửi mình một năm sau vào form tạo hộp. Cho chỉnh nội dung và ngày giờ đã gợi ý.
+  - 14/12/2026 · Thử cả ba mẫu trên APK LDPlayer. Đổi tiêu đề, lời nhắn, ngày và giờ mở, kiểm tra xác nhận thay nội dung và hộp riêng gửi cho chính mình.
+- [x] **23 · Gửi hộp đáp lại.** Từ hộp đã mở, tạo hộp mới với người gửi ban đầu được điền sẵn làm người nhận.
+  - 14/12/2026 · Gửi từ APK beta qua HTTPS. Người gửi ban đầu có đúng một hộp đáp lại trong Hộp đến. Tài khoản khác nhận `404`.
+- [x] **24 · Thẻ Polaroid.** Xuất một ảnh sau khi mở hộp. Cho xem trước và chọn ảnh, ngày mở và thông tin địa điểm trước khi lưu hoặc chia sẻ.
+  - 14/12/2026 · LDPlayer qua chọn ảnh khác, ẩn ảnh và ngày, nhập tên địa điểm, từ chối rồi cấp quyền lưu JPEG và mở bảng chia sẻ Android. Còn nghiệm thu media trên Android thật. [Kết quả APK](PROJECT_STATUS.md#nghiệm-thu-apk-tuần-5).
 - [ ] **25 · Thử với nhóm mới.** Ghi số người mở lời mời, nhận đúng hộp, mở thành công và tự gửi một hộp tiếp theo.
+  - 14/12/2026 · Một người nhận mô phỏng trên beta HTTPS qua đủ bốn bước. Chờ nhóm người dùng mới tự thao tác để điền [phiếu ghi kết quả](README.md#phiếu-ghi-kết-quả-nhóm-thử-mới).
 
 ## Tuần 6–7 · Hẹn mở ở hai nơi
 
-- [ ] **26 · Vẽ trạng thái cuộc hẹn.** Xác định các bước tạo, chấp nhận, niêm phong, đã ghé, đã mở và hết hẹn cho hai người, hai điểm và một khung thời gian.
-- [ ] **27 · Tạo và chấp nhận hẹn.** Kiểm tra chỉ người tham gia được xử lý lời hẹn của mình.
-- [ ] **28 · Niêm phong lời nhắn.** Mỗi người lưu một lời nhắn. Nội dung được cấp sau khi cuộc hẹn đủ điều kiện mở.
-- [ ] **29 · Xác nhận đã ghé.** Máy chủ kiểm tra đúng người, đúng điểm và đúng thời gian. Người kia chỉ thấy trạng thái lượt ghé.
-- [ ] **30 · Mở cho cả hai.** Lượt ghé hợp lệ thứ hai mở hai lời nhắn cho hai người tham gia. Thử gửi lại yêu cầu để kiểm tra kết quả nhất quán.
-- [ ] **31 · Kiểm thử thời gian và đồng thời.** Thử đến lệch giờ, hết hẹn và hai lượt xác nhận đến gần như đồng thời.
-- [ ] **32 · Màn chấp nhận hẹn.** Nối luồng nhận hẹn, chọn điểm và niêm phong lời nhắn bằng UI tối giản.
-- [ ] **33 · Màn tiến độ và mở.** Hiển thị trạng thái lượt ghé và cho đọc lời nhắn sau khi máy chủ xác nhận mở.
+- [x] **26 · Vẽ trạng thái cuộc hẹn.** Xác định các bước tạo, chấp nhận, niêm phong, đã ghé, đã mở và hết hẹn cho hai người, hai điểm và một khung thời gian.
+  - 14/12/2026 · [Sơ đồ và điều kiện chuyển trạng thái](PROJECT_PLAN.md#hẹn-mở-ở-hai-nơi). Kiểm thử cả bảy trạng thái.
+- [x] **27 · Tạo và chấp nhận hẹn.** Kiểm tra chỉ người tham gia được xử lý lời hẹn của mình.
+  - 14/12/2026 · Chỉ người được mời chấp nhận được. Thử mời chính mình, gửi lại, thay người nhận, dùng tài khoản thứ ba và xử lý sau hạn.
+- [x] **28 · Niêm phong lời nhắn.** Mỗi người lưu một lời nhắn. Nội dung được cấp sau khi cuộc hẹn đủ điều kiện mở.
+  - 14/12/2026 · Hai nội dung khác nhau gửi đồng thời từ cùng một người chỉ ghi được một lần. Đổi điểm sau khi niêm phong và chọn trùng điểm đều bị từ chối.
+- [x] **29 · Xác nhận đã ghé.** Máy chủ kiểm tra đúng người, đúng điểm và đúng thời gian. Người kia chỉ thấy trạng thái lượt ghé.
+  - 14/12/2026 · PostGIS và giờ PostgreSQL kiểm tra vị trí, sai số và hai mốc thời gian. Thử sai điểm, mẫu cũ, đồng hồ nhanh, đến sớm và đến muộn. GPS ngoài thực địa theo dõi ở buổi 34.
+- [x] **30 · Mở cho cả hai.** Lượt ghé hợp lệ thứ hai mở hai lời nhắn cho hai người tham gia. Thử gửi lại yêu cầu để kiểm tra kết quả nhất quán.
+  - 14/12/2026 · Bốn yêu cầu từ cùng một người vẫn chỉ ghi một lượt. Sau lượt hợp lệ của người kia, mỗi bên đọc được đúng lời nhắn của đối phương kể cả sau hạn.
+- [x] **31 · Kiểm thử thời gian và đồng thời.** Thử đến lệch giờ, hết hẹn và hai lượt xác nhận đến gần như đồng thời.
+  - 14/12/2026 · Lab ghi đúng 40 lượt ghé trong 20 cuộc hẹn với 240 yêu cầu. Khi yêu cầu phải chờ khóa đến quá hạn, máy chủ trả `410`. [Báo cáo kiểm thử](PROJECT_STATUS.md#tuần-67--hẹn-mở-ở-hai-nơi).
+- [x] **32 · Màn chấp nhận hẹn.** Nối luồng nhận hẹn, chọn điểm và niêm phong lời nhắn bằng UI tối giản.
+  - 14/12/2026 · Đã thử tạo và nhận trên APK với hai tài khoản. GPS mô phỏng ở cùng một nơi lệch vài cm làm lộ lỗi trùng vùng. Đã sửa, thử lại, đổi điểm thủ công và niêm phong thành công.
+- [x] **33 · Màn tiến độ và mở.** Hiển thị trạng thái lượt ghé và cho đọc lời nhắn sau khi máy chủ xác nhận mở.
+  - 14/12/2026 · Hai tài khoản lần lượt xác nhận từ APK trên cùng LDPlayer. Đã kiểm tra chờ lượt thứ hai, mở, đăng nhập lại và đọc đúng lời nhắn. Sửa lỗi danh sách còn trạng thái cũ khi quay về sau hạn. [Kết quả Android](PROJECT_STATUS.md#nghiệm-thu-apk-tuần-67).
 - [ ] **34 · Thử ở hai địa điểm thật.** Dùng hai thiết bị, ghi ca lỗi và chạy lại sau bản sửa.
+  - 14/12/2026 · Chờ hai máy thật ở hai địa điểm. [Phiếu nghiệm thu 34A–34D](README.md#thử-cuộc-hẹn-ở-hai-địa-điểm).
 - [ ] **35 · Thử với một cặp mới.** Quan sát họ tự nhận hẹn, ghé đúng điểm và mở hai lời nhắn. Ghi chỗ họ cần trợ giúp.
+  - 14/12/2026 · Đã có [phiếu quan sát](README.md#thử-cuộc-hẹn-ở-hai-địa-điểm). Chưa có cặp người dùng mới tham gia.
 
 ## Buổi 36–45 · Chuẩn bị phát hành công khai
 

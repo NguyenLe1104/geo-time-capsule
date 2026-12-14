@@ -1,6 +1,6 @@
 # Geo-fenced Time Capsule — bàn giao để làm tiếp
 
-Cập nhật ngày **12/12/2026**. Tuần 3 đã triển khai Hộp đã gửi, bản nháp và gửi lại. Buổi 11–13 và 15 đã kiểm tra trên APK. Buổi 14 qua trên LDPlayer và còn nghiệm thu media trên Android thật. Buổi 02 còn kiểm tra ngoài thực địa, buổi 10 còn gửi lời mời qua ứng dụng nhắn tin trên hai điện thoại.
+Cập nhật ngày **14/12/2026**. Tuần 6–7 đã có **Hẹn mở ở hai nơi**. Lab và beta HTTPS đã qua smoke test từ lời mời đến khi cả hai đọc được lời nhắn. Push Android còn cần cấu hình Firebase. Nghiệm thu ngoài thực địa, qua hai mạng và với người dùng thật vẫn đang chờ thiết bị và người thử.
 
 [PROJECT_PLAN.md](PROJECT_PLAN.md) lưu mục tiêu, kiến trúc, lộ trình đầy đủ và câu nhắc để bắt đầu phiên AI mới trên máy khác.
 
@@ -113,6 +113,102 @@ Máy lab hiện kết nối LDPlayer. GPS thực địa và chất lượng thu,
 
 Migration và hợp đồng API được bổ sung để hỗ trợ APK tuần 3. API tuần 1–2 vẫn hoạt động với schema mới. Bỏ nháp chặn truy cập dữ liệu đã gửi trên server và dọn tệp trên máy. Các blob media đã tải lên server còn cần chính sách dọn theo thời hạn lưu trữ.
 
+## Tuần 4 · Đưa beta tới tay người dùng
+
+Ngày **13/12/2026**, thêm màn mở hộp đọc trạng thái từ PostgreSQL, cập nhật Hộp đến và tải lại tệp đã mở bằng link ký mới. Màn Hồ sơ và cài đặt có tùy chọn riêng cho hộp mới và đến giờ. Worker lấy sự kiện từ Kafka, lưu việc gửi và biên nhận, thử lại khi gateway lỗi, và dọn token khi nhà cung cấp báo thiết bị đã hủy đăng ký.
+
+| Ca kiểm tra | Kết quả hiện có |
+|---|---|
+| Trạng thái mở và quyền | Compose và beta HTTPS qua kiểm tra trước giờ, ngoài vùng, sai số GPS vượt bán kính, mở đồng thời, Hộp đến chuyển trạng thái, đồng bộ Hộ chiếu và chặn tài khoản khác. Các mẫu GPS của smoke test là dữ liệu kiểm thử. |
+| Cấp lại link media | Smoke qua HTTPS đăng nhập bằng Keycloak PKCE, upload và đọc ảnh đã ký. Với JPEG và M4A tạo từ APK, cả hai link cũ trả `403` sau 60 giây. Đăng nhập lại, API cấp link mới trả đúng từng byte của tệp đã gửi. |
+| Worker thông báo | Gateway giả lập xác nhận tách hai tùy chọn, chỉ gửi cho đúng người nhận, thử lại sau HTTP `503`, không gửi hộp công khai và đổi liên kết tài khoản trên cùng thiết bị. Unit test kiểm tra kênh, biên nhận và token bị hủy đăng ký. |
+| Môi trường beta | Compose project `geo-time-capsule-beta` dùng PostgreSQL, Keycloak và MinIO riêng. HTTPS qua tunnel ngrok tới gateway nội bộ. Trang quản trị, realm quản trị, metrics và cổng quản lý storage không có route công khai. Đã sửa gateway giữ đường dẫn và query ký khi upload, đồng thời phân giải lại API sau khi container được tạo lại. |
+| Kiểm tra mã và khôi phục | `verify.ps1 -Smoke -Export` qua toàn bộ kiểm tra Go, TypeScript, lint, Expo Android export và Compose smoke. `node scripts/recovery.mjs` qua ca khởi động lại worker, Kafka và dùng PostGIS khi Redis GEO dừng. |
+
+### Nghiệm thu APK tuần 4
+
+APK `beta-https` 1.0.0 (`versionCode 1`) cài đè thành công lên LDPlayer Android 9 bằng `adb install --no-streaming -r`. APK đăng nhập qua origin HTTPS công khai và không cần `adb reverse`. SHA-256 là `837e16003b13150e3f88bd32662f1eca80c1d943780c98f23a4c55aaea40e210`. [Tải APK từ EAS](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/aafb7517-8715-4efd-a4ad-dd93fb575881)
+
+| Buổi | Kết quả trên APK |
+|---|---|
+| 16 · Mở và xem lại | Mở link tới đúng hộp trước giờ. Sau giờ, từ chối quyền vị trí thì app hiện hướng dẫn và nút cài đặt. Dùng vị trí mô phỏng ở ngoài bán kính thì bị chặn. Đưa vị trí mô phỏng vào vùng thì Bob mở được. Hộp đến chuyển sang “Đã mở”, Hộ chiếu có đúng hộp. Đăng xuất và đăng nhập lại Bob, mở từ Hộ chiếu, bấm tải lại tệp, xem ảnh và phát audio. |
+| 17 · Quyền thông báo | Tắt hiển thị thông báo của app trong Android Settings và thử bật báo hộp mới. App hướng dẫn cấp lại quyền và hiện nút cài đặt. Đã thấy hai kênh riêng trong Android. Ca nhận push thật và bấm thông báo vào hộp còn chờ Firebase/FCM V1. |
+| 18–19 · HTTPS và mất mạng | Alice đăng nhập, chọn JPEG mẫu và ghi M4A trong APK. Tắt Wi-Fi và dữ liệu di động trong lần gửi. PostgreSQL có một nháp chưa chôn và chưa có media. LDPlayer cần khởi động lại để khôi phục ADB. App mở lại với bản nháp đang gửi, thử lại cùng ID qua HTTPS thành công. PostgreSQL có đúng một hộp, hai loại media và một sự kiện chôn. Đã đổi sang Bob trên APK và thấy đúng hộp. API từ chối Charlie. |
+| 20 · Hai người tự thử | Có phiếu nghiệm thu theo thiết bị và mạng. Buổi thử với người dùng thật chờ hai người và thiết bị. |
+
+Backend beta chạy trên máy phát triển. APK dùng hostname của tunnel đang chạy. Các ca còn chờ thiết bị gồm GPS ngoài thực địa, hai điện thoại qua hai mạng và thử nghiệm với một cặp người dùng. Để nhận push Android cần cấu hình Firebase cho APK và FCM V1 cho Expo. [Cấu hình và phiếu nghiệm thu beta](README.md#beta-https)
+
+Migration chỉ bổ sung bảng hàng đợi thông báo và thiết bị. API cũ của APK tuần 1–3 vẫn dùng được ở lab. APK beta dùng issuer và dữ liệu riêng, nên tài khoản lab cần tài khoản tương ứng trong realm beta.
+
+## Tuần 5 · Tạo lý do để quay lại và rủ bạn bè
+
+| Ca kiểm tra ngày 14/12/2026 | Kết quả |
+|---|---|
+| Hồi quy upload qua HTTPS | Smoke từ chối chuyển hướng trong yêu cầu POST đã ký. Lưu đúng nội dung, đọc đúng phiên bản đã chôn, URL hết hạn trả `403`, URL mới tải được sau đăng nhập lại. Chờ người dùng thật thử lại ca họ gặp trong beta. |
+| Mẫu hộp | `node --test scripts/draft-templates.test.mjs` qua ba ca, gồm giờ địa phương, thứ Bảy tuần sau và ngày 29/02. Mẫu gửi mình dùng tài khoản đang đăng nhập. |
+| Quyền và gửi đáp lại | Compose và HTTPS smoke xác nhận chỉ nhận tên người gửi và ngày mở từ nội dung đã mở. Hộp đáp lại đi tới Hộp đến của người gửi, tài khoản thứ ba bị từ chối. |
+| Nhóm thử mô phỏng | Hai tài khoản QA mới, một người nhận. 1 mở lời mời, 1 nhận đúng hộp, 1 mở với mẫu GPS hợp lệ qua API, 1 gửi hộp đáp lại. Buổi quan sát nhóm người dùng mới đang chờ lịch. |
+| Kiểm tra mã | `verify.ps1 -Smoke -Export` qua Go, TypeScript, Expo lint, Android export và Compose smoke. |
+
+`GET /v1/capsules/{id}/content` bổ sung hai trường tùy chọn `sender_username` và `unlocked_at`. APK cũ vẫn dùng được API và tính năng hiện có. Ba tính năng tuần 5 cần APK mới. Thẻ chỉ đưa tên địa điểm vào ảnh khi người dùng nhập và bật hiển thị. [Cách dùng](README.md#mẫu-hộp-gửi-đáp-lại-và-thẻ-polaroid) · [Phiếu ghi kết quả nhóm thử mới](README.md#phiếu-ghi-kết-quả-nhóm-thử-mới)
+
+### Nghiệm thu APK tuần 5
+
+APK `beta-https` 1.0.0 (`versionCode 1`) cài đè thành công bằng `adb install --no-streaming -r` trên LDPlayer Android 9. SHA-256 là `6f9094cce77321bd0361199b5f0d697da7aa9f9925dab665a92c619fb49928d7`. [Tải APK từ EAS](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/aab1e32b-cc1f-458d-bd06-f6a6b497f3c4)
+
+- **Mẫu hộp.** Áp dụng cả ba mẫu, thử giữ nội dung trong hộp thoại xác nhận, chỉnh tiêu đề, lời nhắn, ngày và giờ. Màn xem lại hiện đúng tiêu đề và giờ mở đã chỉnh. Mẫu gửi mình điền đúng tài khoản đang đăng nhập.
+- **Gửi đáp lại.** Từ hộp đã mở, app điền sẵn tài khoản người gửi. Chôn qua APK, kiểm tra Hộp đã gửi và API Hộp đến của người gửi ban đầu. Tài khoản thứ ba nhận `404`.
+- **Polaroid.** Ảnh hộp và ngày mở hiện trên bản xem trước. Đổi sang ảnh thư viện, ẩn ảnh, ẩn ngày và thêm tên địa điểm. Thử từ chối rồi cấp quyền thư viện. Tệp lấy từ MediaStore là JPEG 840 × 955, có ảnh và tên địa điểm đã chọn. Bấm chia sẻ mở bảng chọn Android.
+- **Lời mời và GPS.** Tài khoản QA nhận lời mời bằng link vào app và thấy đúng hộp. Lượt mở trên LDPlayer bị từ chối khi đồng hồ máy ảo nhanh hơn server khoảng 7 giây. Dùng mẫu GPS mô phỏng có thời gian hợp lệ qua API để mở hộp thử trước khi nghiệm thu gửi đáp lại và Polaroid trên APK.
+
+Các ca còn chờ gồm GPS và media trên Android thật, thử iOS, người dùng beta thử lại lỗi gặp trong buổi thử và quan sát một nhóm mới tự sử dụng app.
+
+### Tệp thay đổi trong tuần 5
+
+- **Tạo hộp và đáp lại.** `src/app/create.tsx`, `src/domain/draft-templates.ts`, `src/domain/local-draft.ts`, `src/data/drafts.ts`, `src/presentation/draft-editor.tsx`, `src/presentation/capsule-detail.tsx`.
+- **Polaroid.** `src/app/_layout.tsx`, `src/app/polaroid/[id].tsx`, `src/presentation/polaroid.tsx`, `src/data/polaroid.native.ts`, `src/data/polaroid.ts`, `app.config.ts`, `package.json`, `package-lock.json`.
+- **Hợp đồng nội dung đã mở.** `backend/internal/capsule/entity.go`, `backend/internal/store/postgres.go`, `backend/openapi.yaml`, `src/domain/capsule.ts`.
+- **Kiểm thử và theo dõi.** `scripts/draft-templates.test.mjs`, `scripts/smoke.mjs`, `IMPLEMENTATION_PLAN.md`, `PROJECT_STATUS.md`, `README.md`.
+
+## Tuần 6–7 · Hẹn mở ở hai nơi
+
+Ngày 14/12/2026. [Sơ đồ trạng thái](PROJECT_PLAN.md#hẹn-mở-ở-hai-nơi) · [Cách dùng](README.md#hẹn-mở-ở-hai-nơi) · [Phiếu thực địa](README.md#thử-cuộc-hẹn-ở-hai-địa-điểm)
+
+Mỗi người niêm phong một lần gồm một điểm, bán kính và lời nhắn chữ. Khoảng cách giữa hai tâm phải lớn hơn tổng hai bán kính. Chỉ người được mời chấp nhận được. Chi tiết trả điểm của chính mình. Danh sách bỏ qua cả tọa độ lẫn lời nhắn. Người kia chỉ thấy tiến độ niêm phong và ghé, không thấy điểm và giờ ghé cụ thể. Lượt ghé hợp lệ thứ hai cho mỗi bên đọc lời nhắn của đối phương.
+
+Thao tác chấp nhận, niêm phong và xác nhận ghé khóa cùng hàng cuộc hẹn. PostgreSQL đọc giờ sau khi lấy khóa. Không có tác vụ nền để mở hẹn. Hai bản ghi đã ghé là điều kiện đọc trực tiếp. Khóa chính `(meetup_id, user_id)` giới hạn mỗi người một lời nhắn và một mốc ghé.
+
+### Kiểm thử máy chủ và app
+
+| Phạm vi | Kết quả |
+|---|---|
+| `docker compose build api`, migration, `up --no-build -d --wait` | Lab và beta HTTPS chạy trên volume cũ. Chạy lại migration thành công. Thêm bảng `meetups` và `meetup_notes` cùng hai chỉ mục. API mới bổ sung 6 thao tác trên 5 đường dẫn. Cài APK mới để thấy màn hẹn. APK cũ dùng các API hộp hiện có như trước. |
+| `verify.ps1 -Smoke -Export` | 9/9 bước qua với Go 1.26 trong Docker. Gồm gofmt, kiểm tra phụ thuộc, vet, golangci-lint, Go race, TypeScript, Expo lint, export Android và smoke Compose. Đã đọc lại OpenAPI bằng js-yaml và kiểm tra tham chiếu. |
+| `TestMeetupState`, `TestMeetupVisitWindow`, `TestSealMeetupValidation`, `TestCreateMeetup` | Đủ bảy trạng thái, sát biên thời gian và bán kính, mẫu GPS cũ, nhanh hoặc sai số lớn, lời nhắn trống và quá dài. Hai ca hồi quy về UUID sai biến thể và năm vượt giới hạn khi đổi sang UTC đã thất bại trước sửa và qua sau sửa. |
+| `node scripts/smoke.mjs` trên lab và beta HTTPS | Alice, Bob và Charlie đăng nhập Keycloak. Kiểm tra 401/404, tự mời, chỉ người nhận chấp nhận, nhận lại, gửi trùng ID, hai nội dung cùng tranh một lượt niêm phong, trùng điểm, sai người, sai vị trí, sai giờ, hết hạn khi chưa nhận hoặc chưa niêm phong. |
+| Quyền đọc và thử lại | Kiểm tra đúng tập trường JSON trên danh sách và chi tiết cho từng người. Bốn lần cùng người ghé vẫn chờ người còn lại. Sau khi mở, gửi lại kể cả sau hạn vẫn được đúng ID và đọc lại đúng lời nhắn. Hẹn chỉ có một lượt ghé hết hạn vẫn kín. |
+| Đồng thời | Smoke chạy 12 yêu cầu đồng thời cho một hẹn. Kiểm tra bổ sung trong lab bằng Node và psql chạy 20 hẹn × 12 yêu cầu. Cơ sở dữ liệu có đúng 40 lời nhắn và 40 lượt ghé. Zod đọc được danh sách, chi tiết của cả hai và từ chối dữ liệu có lời nhắn trước lúc mở hoặc thiếu lời nhắn khi đã mở. |
+| Chờ khóa qua hạn | Giữ khóa hàng bằng `FOR UPDATE` trong 6 giây trên hẹn thử. Gửi lượt thứ hai trước hạn hơn 4 giây. Khi lấy được khóa, API trả `410`, hẹn hết hạn và chưa ghi lượt thứ hai. |
+
+### Nghiệm thu APK tuần 6–7
+
+[APK beta HTTPS đã kiểm tra trên LDPlayer Android 9](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/6b02779f-2a0f-4eea-8659-d74259281bbe). Build `beta-https` trên EAS. SHA-256 `2e52185b8ca1a6535f66799d44cd58d2c63a271badffc3a74d509f7f4a82f28b`. Cài đè bằng `adb install --no-streaming -r` thành công và giữ được phiên. Các bản beta đều hiện 1.0.0 (versionCode 1), dùng mã build hoặc SHA-256 để nhận biết bản này.
+
+- **Hai tài khoản trên một LDPlayer**. Kiểm tra danh sách trống, từ chối tự mời, chọn giờ, gửi, đăng xuất, đăng nhập bằng tài khoản kia, nhận và chấp nhận hẹn. Thử lời nhắn rỗng, chọn điểm bằng GPS mô phỏng và nhập tay. Sai điểm bị từ chối. Đã gửi cả hai lượt ghé từ APK bằng cách lần lượt đổi tài khoản và đổi vị trí. Kiểm tra mỗi tài khoản đọc được đúng nội dung sau lượt thứ hai, kể cả sau khi đăng nhập lại.
+- **Lỗi hai điểm cùng chỗ**. Hai lần lấy vị trí cùng nơi lệch khoảng 5 cm khiến phép kiểm tra trùng tâm bỏ sót. Tái hiện trên lab với smoke test trả `200` thay vì `409`. Sau sửa, PostGIS kiểm tra tổng hai bán kính. Các ca lệch vài cm, ngay trong và ngay ngoài ranh giới đã qua. Đã dọn đúng hai hẹn QA lỗi chưa ghi lượt ghé. Trên APK mới, chọn hai vùng chồng nhau hiện hướng dẫn đổi điểm hoặc giảm bán kính và giữ lại lời nhắn để sửa.
+- **Lỗi danh sách cũ**. Trên bản đầu, chi tiết đã hết hẹn nhưng khi quay lại, danh sách vẫn báo đến lượt ghé. Bản mới chỉ truy vấn danh sách khi màn hình có tiêu điểm, lấy lại ngay khi quay về và mỗi 15 giây. Thử lại trên APK mới với một hẹn thiếu lượt thứ hai đến hết giờ. Chi tiết và danh sách đều tự hiển thị hết hạn, không lộ lời nhắn.
+- **Kiểm tra lại trên bản cuối**. Để danh sách tự nhận hẹn mới từ tài khoản QA qua HTTPS. Nhận và niêm phong trên APK, sửa điểm trùng, xác nhận lượt thứ nhất từ APK. Khi tài khoản kia xác nhận qua API, danh sách tự đổi sang **Đã mở**. Đọc đúng lời nhắn của người kia, đối chiếu API cả hai bên và mở lại sau khi đóng hẳn app. [Ba ca kiểm thử hồi quy](README.md#kiểm-thử-hồi-quy-màn-hẹn).
+- **Giới hạn máy ảo**. Giờ tự động LDPlayer nhanh hơn máy chủ khoảng 7 giây, vượt ngưỡng GPS 5 giây. Khi thử ghé đã tạm đồng bộ giờ máy ảo và bật thêm nguồn vị trí mạng, giữ nguyên quy tắc máy chủ. Đã trả cài đặt về giờ tự động và GPS như cũ. Một lần lệnh khởi động ADB hết thời gian chờ khi vừa đổi lại đồng hồ. Thử đóng và mở lại sau đó thành công. Nếu GPS báo lỗi khi thử lại trên LDPlayer, kiểm tra chênh lệch đồng hồ trước.
+
+**Buổi 34–35 còn mở.** Chờ hai thiết bị thật ở hai nơi, GPS ngoài trời và một cặp người dùng mới. Các tài khoản thử và mẫu GPS giả lập chỉ dùng cho kiểm thử kỹ thuật. Chưa thử iOS. APK beta phụ thuộc tunnel HTTPS đang chạy.
+
+### Tệp thay đổi trong tuần 6–7
+
+- **Nghiệp vụ và dữ liệu** gồm `backend/internal/capsule/{meetup.go,meetup_test.go,errors.go,ports.go}` và `backend/internal/store/{meetups.go,schema.sql}`.
+- **API và kiểm thử** gồm `backend/internal/transport/{http.go,dto.go,meetups.go}`, `backend/openapi.yaml`, `scripts/smoke.mjs`, `src/domain/{local-draft.ts,meetup.ts}` và `src/data/api.ts`.
+- **Màn hình** gồm `src/app/{index.tsx,_layout.tsx}`, `src/app/meetups/{index.tsx,new.tsx,[id].tsx}` và `src/presentation/{meetup.tsx,new-meetup.tsx}`.
+- **Tài liệu** gồm `PROJECT_PLAN.md`, `IMPLEMENTATION_PLAN.md`, `PROJECT_STATUS.md` và `README.md`.
+
 ## Lưu vào Git trước khi đổi máy
 
 Tại thời điểm bàn giao, mã MVP đang nằm trong cây làm việc của nhánh `master` và repository chưa có remote. Trong diff, `app.json` bị xóa vì cấu hình đã chuyển sang `app.config.ts`. Kiểm tra danh sách file trước khi stage. `.env`, `.env.local` và bundle trong `.expo` thuộc máy phát triển và đã được Git bỏ qua.
@@ -171,4 +267,4 @@ Nếu app đăng nhập được nhưng upload lỗi, kiểm tra cổng `19000` 
 
 ## Sau nghiệm thu
 
-Chốt kết quả Android và dùng buổi demo để luyện phỏng vấn. Trình bày vì sao PostgreSQL giữ quyền mở và giờ hẹn, Redis GEO giúp discovery, rồi giải thích cách outbox và khóa duy nhất xử lý việc phát lại sự kiện. Các mốc sản phẩm sau đó gồm Polaroid, chuỗi nhiệm vụ và thử iOS thật. Khi chuẩn bị staging, ưu tiên HTTPS, S3 được bảo trì, khôi phục backup và luồng quản lý nội dung.
+Chốt kết quả Android và dùng buổi demo để luyện phỏng vấn. Trình bày vì sao PostgreSQL giữ quyền mở và giờ hẹn, Redis GEO giúp discovery, rồi giải thích cách outbox và khóa duy nhất xử lý việc phát lại sự kiện. Các mốc sản phẩm sau đó gồm thử hẹn ở hai điểm thật với một cặp mới và thử iOS thật. Khi chuẩn bị staging, ưu tiên HTTPS, S3 được bảo trì, khôi phục backup và luồng quản lý nội dung.

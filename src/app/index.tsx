@@ -52,6 +52,7 @@ export default function Home() {
     {profile.data && <Text className="text-base font-semibold text-emerald-900">@{profile.data.username}</Text>}
     <Action label="Chôn hộp mới" onPress={() => router.push('/create')} disabled={!profile.data} />
     <Action label="Hộp đến" onPress={() => router.push('/inbox')} subtle />
+    <Action label="Hẹn mở ở hai nơi" onPress={() => router.push('/meetups')} subtle />
     <Action label="Nhận lời mời" onPress={() => router.push('/invite')} subtle />
     <Action label="Hộp đã gửi" onPress={() => router.push('/sent-invitations')} subtle />
     <Action label="Bản nháp" onPress={() => router.push('/drafts')} subtle />

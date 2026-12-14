@@ -88,7 +88,27 @@ Sau mỗi chặng, lưu một quyết định kỹ thuật, một lỗi đã tá
 
 Hai người ở xa nhau có thể hẹn trao đổi kỷ niệm. Mỗi người chọn một địa điểm có ý nghĩa và niêm phong một lời nhắn. Họ có thể ghé vào các thời điểm khác nhau trong cùng một khung giờ hẹn. Khi máy chủ xác nhận cả hai đã ghé đúng nơi trong khung giờ đó, mỗi người nhận được lời nhắn của người kia. App chỉ hiển thị trạng thái đã ghé của đối phương.
 
-Thử tính năng này sau khi hai người đã tự gửi và nhận được hộp riêng trong beta. Bản đầu gồm hai người, hai địa điểm, một khung giờ và một lời nhắn cho mỗi người. Nghiệm thu trường hợp đến lệch giờ, hết hẹn và xác nhận gần như đồng thời trên hai thiết bị. Bổ sung ghi âm và lưu cặp kỷ niệm vào Hộ chiếu ở vòng tiếp theo.
+```mermaid
+stateDiagram-v2
+    [*] --> ChoNhan: Tạo hẹn với một tài khoản khác
+    ChoNhan --> NiemPhong: Người được mời chấp nhận
+    NiemPhong --> NiemPhong: Một người chọn điểm và niêm phong
+    NiemPhong --> ChoGio: Đủ hai lời nhắn trước giờ
+    NiemPhong --> SanSang: Đủ hai lời nhắn trong giờ
+    ChoGio --> SanSang: Bắt đầu khung giờ
+    SanSang --> DaGhe: Có một lượt ghé hợp lệ
+    DaGhe --> DaMo: Người còn lại ghé hợp lệ
+    ChoNhan --> HetHen: Đến giờ kết thúc
+    NiemPhong --> HetHen: Đến giờ kết thúc
+    DaGhe --> HetHen: Đến giờ kết thúc
+    SanSang --> HetHen: Đến giờ kết thúc
+    DaMo --> [*]
+    HetHen --> [*]
+```
+
+Mỗi tài khoản niêm phong một lần, gồm lời nhắn và điểm riêng có bán kính 20–500 m. Khoảng cách giữa hai tâm phải lớn hơn tổng hai bán kính để không thể xác nhận cả hai lượt ở cùng một chỗ. Cả giờ PostgreSQL và thời điểm lấy mẫu GPS phải nằm trong khoảng từ lúc bắt đầu đến trước lúc kết thúc. Áp dụng cùng quy tắc sai số và độ mới như mở hộp. Mỗi người có tối đa một lượt ghé. Gửi lại yêu cầu đã thành công trả cùng ID. Hai lượt hợp lệ cho phép đọc lại sau giờ kết thúc. API chỉ trả tọa độ điểm của chính tài khoản đang xem và chỉ cấp lời nhắn của đối phương sau khi mở.
+
+Đã kiểm tra đến lệch giờ, hết hẹn và xác nhận đồng thời trên lab và beta HTTPS. Cần [nghiệm thu ở hai nơi](README.md#thử-cuộc-hẹn-ở-hai-địa-điểm) trên hai thiết bị và với một cặp mới. Ghi âm và lưu cặp kỷ niệm vào Hộ chiếu thuộc vòng tiếp theo.
 
 ## 7. Bắt đầu phiên AI mới
 

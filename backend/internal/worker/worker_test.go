@@ -9,6 +9,7 @@ import (
 )
 
 type fakeStore struct {
+	Store
 	timetableFn       func(ctx context.Context, id string) (time.Time, error)
 	markDueFn         func(ctx context.Context, id string) ([]float64, error)
 	projectPassportFn func(ctx context.Context, event capsule.Event) error

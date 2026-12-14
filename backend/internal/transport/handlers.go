@@ -91,6 +91,11 @@ func (a API) handleContent(w http.ResponseWriter, r *http.Request, user, id stri
 	send(w, http.StatusOK, body, err)
 }
 
+func (a API) handleOpening(w http.ResponseWriter, r *http.Request, user, id string) {
+	item, err := a.UseCases.Opening(r.Context(), user, id)
+	send(w, http.StatusOK, item, err)
+}
+
 func (a API) handleInbox(w http.ResponseWriter, r *http.Request, user capsule.User) {
 	items, err := a.UseCases.Inbox(r.Context(), user.ID)
 	send(w, http.StatusOK, items, err)

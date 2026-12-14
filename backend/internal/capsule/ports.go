@@ -24,7 +24,15 @@ type Repository interface {
 	Radar(ctx context.Context, user, id string, point Point) (Radar, error)
 	Unlock(ctx context.Context, user, id string, sample Sample, check func(time.Time, time.Time, float64, int, Sample) error) (Unlock, error)
 	Content(ctx context.Context, user, id string) (Content, []Attachment, error)
+	Opening(ctx context.Context, user, id string) (InboxItem, error)
 	Inbox(ctx context.Context, user string) ([]InboxItem, error)
+	CreateMeetup(ctx context.Context, user string, request MeetupRequest) error
+	Meetups(ctx context.Context, user string) ([]Meetup, error)
+	Meetup(ctx context.Context, user, id string) (MeetupDetail, error)
+	AcceptMeetup(ctx context.Context, user, id string) error
+	SealMeetup(ctx context.Context, user, id string, note MeetupNote) error
+	VisitMeetup(ctx context.Context, user, id string, sample Sample) error
+	SetNotificationDevice(ctx context.Context, owner string, device NotificationDevice) error
 	Passport(ctx context.Context, user string, cursor *Unlock) ([]Entry, error)
 }
 

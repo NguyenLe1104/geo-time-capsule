@@ -1,0 +1,366 @@
+name: Auto Merge
+
+on:
+  workflow_run:
+    workflows: ["Checks"]
+    types: [completed]
+  pull_request:
+    branches: [master]
+    types: [synchronize, labeled, ready_for_review]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  contents: read
+
+jobs:
+  invalidate-stale-review:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action == 'synchronize' &&
+      github.event.pull_request.head.repo.full_name == github.event.pull_request.base.repo.full_name
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: invalidate-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Strip stale review labels on new commits
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const eventSha = context.payload.pull_request.head.sha;
+
+            const { data: latestPr } = await github.rest.pulls.get({
+              owner,
+              repo,
+              pull_number: issue_number,
+            });
+            if (latestPr.head.sha !== eventSha) {
+              core.info(`PR #${issue_number} moved past ${eventSha.slice(0, 7)}; skipping stale label cleanup.`);
+              return;
+            }
+
+            for (const label of ['ai-reviewed', 'changes-requested']) {
+              try {
+                await github.rest.issues.removeLabel({ owner, repo, issue_number, name: label });
+                core.info(`Removed stale label '${label}' from PR #${issue_number}.`);
+              } catch (err) {
+                if (err.status !== 404) throw err;
+              }
+            }
+
+  auto-merge:
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'pull_request' && (github.event.action == 'labeled' || github.event.action == 'ready_for_review')) ||
+      github.event_name == 'pull_request_review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: auto-merge-${{ github.event.pull_request.head.ref || github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+      issues: write
+      actions: write
+    steps:
+      - name: Evaluate gates and squash-merge when ready
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const defaultBranch = context.payload.repository?.default_branch || 'master';
+            const requiredChecks = ['mobile', 'backend'];
+
+            const checkLabelsPass = (prObj) => {
+              const labels = new Set((prObj.labels || []).map((l) => l.name));
+              if (!labels.has('automerge')) return { ok: false, reason: "missing 'automerge' label" };
+              if (labels.has('do-not-merge')) return { ok: false, reason: "has 'do-not-merge' label" };
+              if (labels.has('changes-requested')) return { ok: false, reason: "has 'changes-requested' label" };
+              if (!labels.has('ai-reviewed')) return { ok: false, reason: "missing 'ai-reviewed' label" };
+              return { ok: true, reason: '' };
+            };
+
+            const countUnresolvedThreads = async (prNumber) => {
+              let unresolved = 0;
+              let cursor = null;
+              let hasNextPage = true;
+              while (hasNextPage) {
+                const data = await github.graphql(
+                  `query($owner: String!, $repo: String!, $number: Int!, $cursor: String) {
+                    repository(owner: $owner, name: $repo) {
+                      pullRequest(number: $number) {
+                        reviewThreads(first: 100, after: $cursor) {
+                          pageInfo {
+                            hasNextPage
+                            endCursor
+                          }
+                          nodes {
+                            isResolved
+                          }
+                        }
+                      }
+                    }
+                  }`,
+                  { owner, repo, number: prNumber, cursor }
+                );
+                const connection = data?.repository?.pullRequest?.reviewThreads;
+                if (!connection) break;
+                const nodes = connection.nodes || [];
+                for (const t of nodes) {
+                  if (t && !t.isResolved) unresolved++;
+                }
+                hasNextPage = Boolean(connection.pageInfo?.hasNextPage);
+                cursor = connection.pageInfo?.endCursor || null;
+                if (hasNextPage && !cursor) break;
+              }
+              return unresolved;
+            };
+
+            const candidatePrs = [];
+
+            if (context.payload.pull_request) {
+              const { data: pr } = await github.rest.pulls.get({
+                owner,
+                repo,
+                pull_number: context.payload.pull_request.number,
+              });
+              candidatePrs.push(pr);
+            } else if (context.payload.workflow_run) {
+              const wr = context.payload.workflow_run;
+              if (wr.head_repository?.full_name !== `${owner}/${repo}`) {
+                core.info(`Ignoring Checks run from external repo '${wr.head_repository?.full_name}'.`);
+                return;
+              }
+              if (!wr.head_branch || wr.head_branch === defaultBranch) {
+                core.info(`Ignoring Checks run on default branch '${wr.head_branch}'.`);
+                return;
+              }
+              const { data: openPrs } = await github.rest.pulls.list({
+                owner,
+                repo,
+                state: 'open',
+                head: `${owner}:${wr.head_branch}`,
+                base: defaultBranch,
+                per_page: 10,
+              });
+              for (const item of openPrs) {
+                if (item.head.sha === wr.head_sha) {
+                  const { data: fullPr } = await github.rest.pulls.get({
+                    owner,
+                    repo,
+                    pull_number: item.number,
+                  });
+                  candidatePrs.push(fullPr);
+                }
+              }
+            }
+
+            if (candidatePrs.length === 0) {
+              core.info('No matching open PR found for this event.');
+              return;
+            }
+
+            for (const pr of candidatePrs) {
+              const verifiedSha = pr.head.sha;
+              core.info(`Evaluating PR #${pr.number} (${pr.head.ref} @ ${verifiedSha.slice(0, 7)})`);
+
+              if (pr.state !== 'open') {
+                core.info(`PR #${pr.number} is not open (${pr.state}); skipping.`);
+                continue;
+              }
+              if (pr.draft) {
+                core.info(`PR #${pr.number} is still a draft; skipping.`);
+                continue;
+              }
+              if (!pr.head.repo || pr.head.repo.full_name !== pr.base.repo.full_name) {
+                core.info(`PR #${pr.number} is from a fork; refusing auto-merge.`);
+                continue;
+              }
+              if (pr.base.ref !== defaultBranch) {
+                core.info(`PR #${pr.number} targets '${pr.base.ref}', not '${defaultBranch}'; skipping.`);
+                continue;
+              }
+
+              const labelCheck = checkLabelsPass(pr);
+              if (!labelCheck.ok) {
+                core.info(`PR #${pr.number} ${labelCheck.reason}; skipping.`);
+                continue;
+              }
+
+              // 1. Verify no reviewer currently requests changes
+              const reviews = await github.paginate(github.rest.pulls.listReviews, {
+                owner,
+                repo,
+                pull_number: pr.number,
+                per_page: 100,
+              });
+              const latestByUser = new Map();
+              for (const review of reviews) {
+                if (review.state === 'APPROVED' || review.state === 'CHANGES_REQUESTED' || review.state === 'DISMISSED') {
+                  latestByUser.set(review.user?.login || 'unknown', review.state);
+                }
+              }
+              const blockingReviewers = [...latestByUser.entries()]
+                .filter(([, state]) => state === 'CHANGES_REQUESTED')
+                .map(([login]) => login);
+              if (blockingReviewers.length > 0) {
+                core.info(`PR #${pr.number} has CHANGES_REQUESTED from: ${blockingReviewers.join(', ')}`);
+                continue;
+              }
+
+              // 2. Verify zero unresolved review threads (including outdated threads, paginated)
+              const unresolvedCount = await countUnresolvedThreads(pr.number);
+              if (unresolvedCount > 0) {
+                core.info(`PR #${pr.number} still has ${unresolvedCount} unresolved review thread(s); skipping.`);
+                continue;
+              }
+
+              // 3. Verify all required CI checks passed on the exact verified SHA
+              const checkRuns = await github.paginate(github.rest.checks.listForRef, {
+                owner,
+                repo,
+                ref: verifiedSha,
+                per_page: 100,
+              });
+              const runs = [...checkRuns].sort((a, b) => b.id - a.id);
+              const latestByName = new Map();
+              for (const run of runs) {
+                if (!latestByName.has(run.name)) {
+                  latestByName.set(run.name, run);
+                }
+              }
+
+              let checksReady = true;
+              for (const checkName of requiredChecks) {
+                const run = latestByName.get(checkName);
+                if (!run) {
+                  core.info(`PR #${pr.number} missing check run '${checkName}' on ${verifiedSha.slice(0, 7)}.`);
+                  checksReady = false;
+                } else if (run.status !== 'completed' || run.conclusion !== 'success') {
+                  core.info(
+                    `PR #${pr.number} check '${checkName}' is ${run.status}/${run.conclusion}; waiting.`
+                  );
+                  checksReady = false;
+                }
+              }
+              if (!checksReady) {
+                continue;
+              }
+
+              // 4. Refresh mergeable status if GitHub is still computing it lazily,
+              //    and re-verify no TOCTOU state/SHA/label drift occurred during polling.
+              let currentPr = pr;
+              for (let attempt = 0; attempt < 3 && currentPr.mergeable === null; attempt++) {
+                await new Promise((resolve) => setTimeout(resolve, 2000));
+                const refreshed = await github.rest.pulls.get({
+                  owner,
+                  repo,
+                  pull_number: pr.number,
+                });
+                currentPr = refreshed.data;
+              }
+
+              if (currentPr.head.sha !== verifiedSha) {
+                core.info(`PR #${pr.number} head SHA changed during evaluation; aborting merge.`);
+                continue;
+              }
+              if (currentPr.state !== 'open' || currentPr.draft) {
+                core.info(`PR #${pr.number} is no longer open/ready; aborting merge.`);
+                continue;
+              }
+              const postRefreshLabels = checkLabelsPass(currentPr);
+              if (!postRefreshLabels.ok) {
+                core.info(`PR #${pr.number} label gate changed (${postRefreshLabels.reason}); aborting merge.`);
+                continue;
+              }
+
+              if (currentPr.mergeable_state === 'behind') {
+                core.info(`PR #${currentPr.number} is behind '${defaultBranch}'; updating branch and dispatching Checks.`);
+                try {
+                  await github.rest.pulls.updateBranch({
+                    owner,
+                    repo,
+                    pull_number: currentPr.number,
+                    expected_head_sha: verifiedSha,
+                  });
+                } catch (err) {
+                  if (err.status === 422 || err.status === 409) {
+                    core.warning(`Could not auto-update PR #${currentPr.number} (${err.status}): ${err.message}`);
+                    continue;
+                  }
+                  throw err;
+                }
+                // Wait briefly for the async branch update to advance head SHA, then dispatch Checks
+                // because updates made with GITHUB_TOKEN do not trigger on:pull_request.
+                for (let wait = 0; wait < 5; wait++) {
+                  await new Promise((resolve) => setTimeout(resolve, 2000));
+                  const afterUpdate = await github.rest.pulls.get({
+                    owner,
+                    repo,
+                    pull_number: currentPr.number,
+                  });
+                  if (afterUpdate.data.head.sha !== verifiedSha) {
+                    break;
+                  }
+                }
+                try {
+                  await github.rest.actions.createWorkflowDispatch({
+                    owner,
+                    repo,
+                    workflow_id: 'checks.yaml',
+                    ref: currentPr.head.ref,
+                  });
+                  core.info(`Dispatched Checks workflow on updated branch '${currentPr.head.ref}'.`);
+                } catch (err) {
+                  core.warning(`Could not dispatch Checks after branch update: ${err.message}`);
+                }
+                continue;
+              }
+
+              if (currentPr.mergeable === false || currentPr.mergeable_state === 'dirty') {
+                core.warning(`PR #${currentPr.number} has merge conflicts; cannot auto-merge.`);
+                continue;
+              }
+
+              // 5. Squash-merge pinned strictly to verifiedSha (atomic guard against races)
+              try {
+                await github.rest.pulls.merge({
+                  owner,
+                  repo,
+                  pull_number: currentPr.number,
+                  sha: verifiedSha,
+                  merge_method: 'squash',
+                  commit_title: `${currentPr.title} (#${currentPr.number})`,
+                });
+                core.info(`Merged PR #${currentPr.number} into '${defaultBranch}'.`);
+              } catch (err) {
+                if (err.status === 405 || err.status === 409) {
+                  core.warning(`PR #${currentPr.number} could not be merged right now (${err.status}): ${err.message}`);
+                  continue;
+                }
+                throw err;
+              }
+
+              // 6. Clean up merged head branch if GitHub did not auto-delete it
+              try {
+                await github.rest.git.deleteRef({
+                  owner,
+                  repo,
+                  ref: `heads/${currentPr.head.ref}`,
+                });
+                core.info(`Deleted merged branch '${currentPr.head.ref}'.`);
+              } catch (err) {
+                if (err.status !== 422 && err.status !== 404) {
+                  core.warning(`Could not delete branch '${currentPr.head.ref}': ${err.message}`);
+                }
+              }
+            }

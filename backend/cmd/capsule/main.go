@@ -126,11 +126,20 @@ func run(ctx context.Context, mode string) error {
 		if err != nil {
 			return err
 		}
+		var push *worker.ExpoPush
+		if value("EXPO_PUSH_ENABLED", "false") == "true" {
+			push = &worker.ExpoPush{
+				Endpoint: value("EXPO_PUSH_ENDPOINT", "https://exp.host/--/api/v2/push"),
+				Token:    os.Getenv("EXPO_PUSH_ACCESS_TOKEN"),
+				Client:   &http.Client{Timeout: 5 * time.Second},
+			}
+		}
 		return (worker.Worker{
 			Store:     db,
 			Geo:       geo,
 			RedisJobs: jobs,
 			Brokers:   strings.Split(value("KAFKA_BROKERS", "localhost:9092"), ","),
+			Push:      push,
 		}).Run(ctx)
 	default:
 		return fmt.Errorf("unknown mode %q", mode)

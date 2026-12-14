@@ -327,14 +327,17 @@ func (p Postgres) Unlock(ctx context.Context, user, id string, sample capsule.Sa
 }
 
 func (p Postgres) Content(ctx context.Context, user, id string) (body capsule.Content, items []capsule.Attachment, err error) {
-	var opened bool
 	err = p.DB.QueryRow(ctx, `
-		SELECT title,message,EXISTS(SELECT 1 FROM unlocks WHERE capsule_id=c.id AND user_id=$2::uuid)
-		FROM capsules c WHERE id=$1::uuid AND sealed_at IS NOT NULL AND (visibility='public' OR recipient_id=$2::uuid)`, id, user).Scan(&body.Title, &body.Message, &opened)
+		SELECT c.title,c.message,sender.username,u.unlocked_at
+		FROM capsules c
+		JOIN users sender ON sender.id=c.owner_id
+		LEFT JOIN unlocks u ON u.capsule_id=c.id AND u.user_id=$2::uuid
+		WHERE c.id=$1::uuid AND c.sealed_at IS NOT NULL AND (c.visibility='public' OR c.recipient_id=$2::uuid)`,
+		id, user).Scan(&body.Title, &body.Message, &body.SenderUsername, &body.UnlockedAt)
 	if err != nil {
 		return capsule.Content{}, nil, translate(err)
 	}
-	if !opened {
+	if body.UnlockedAt == nil {
 		return capsule.Content{}, nil, capsule.ErrLocked
 	}
 	items, err = attachments(ctx, p.DB, id)
@@ -367,6 +370,18 @@ func (p Postgres) Inbox(ctx context.Context, user string) ([]capsule.InboxItem, 
 		items = append(items, item)
 	}
 	return items, rows.Err()
+}
+
+func (p Postgres) Opening(ctx context.Context, user, id string) (item capsule.InboxItem, err error) {
+	err = p.DB.QueryRow(ctx, `
+		SELECT c.id::text,c.title,c.unlock_at,
+			CASE WHEN u.capsule_id IS NOT NULL THEN 'opened'
+				WHEN clock_timestamp() >= c.unlock_at THEN 'due'
+				ELSE 'not_due' END
+		FROM capsules c LEFT JOIN unlocks u ON u.capsule_id=c.id AND u.user_id=$2::uuid
+		WHERE c.id=$1::uuid AND c.sealed_at IS NOT NULL AND (c.visibility='public' OR c.recipient_id=$2::uuid)`,
+		id, user).Scan(&item.CapsuleID, &item.Title, &item.UnlockAt, &item.Status)
+	return item, translate(err)
 }
 
 func (p Postgres) Passport(ctx context.Context, user string, cursor *capsule.Unlock) ([]capsule.Entry, error) {

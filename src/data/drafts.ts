@@ -35,7 +35,9 @@ export function listDrafts(owner: string): LocalDraft[] {
 }
 
 export function saveDraft(owner: string, draft: LocalDraft) {
-  storage.set(keyOf(owner, draft.id), JSON.stringify(draft));
+  const saved = { ...draft, updatedAt: Date.now() };
+  storage.set(keyOf(owner, saved.id), JSON.stringify(saved));
+  return saved;
 }
 
 function mediaFile(owner: string, id: string, name: string) {

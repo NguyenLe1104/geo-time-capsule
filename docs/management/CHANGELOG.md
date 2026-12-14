@@ -1,0 +1,35 @@
+# Changelog — Geo Time Capsule
+
+Ghi lại các thay đổi quan trọng theo mốc hoàn thành hoặc `TASK-xxx` đã được duyệt (`DONE`). Chi tiết bằng chứng nghiệm thu APK và thiết bị xem thêm tại [PROJECT_STATUS.md](../../PROJECT_STATUS.md).
+
+---
+
+## [Unreleased] — Nhánh `feature/sent-drafts` (chưa merge)
+
+### Added
+- **Quy trình quản lý task (`docs/management/`)**: bổ sung `TASK_BOARD.md`, `DECISIONS.md`, `CHANGELOG.md`, `ORCHESTRATOR.md`, `tasks/_TEMPLATE.md` và cập nhật quy tắc phối hợp đa-agent / dự phòng 1-agent trong [AGENTS.md](../../AGENTS.md).
+- **Tuần 4 · Thông báo & Beta HTTPS**: worker gửi thông báo theo 2 tùy chọn (hộp mới / đến giờ), tách cấu hình beta HTTPS (`compose.beta.yaml`, `infra/beta/`, `infra/keycloak/beta-realm.json`), cấp lại link media ngắn hạn sau khi mở hộp.
+- **Tuần 5 · Mẫu hộp, gửi đáp lại & thẻ Polaroid**: 3 mẫu hộp theo dịp (`src/domain/draft-templates.ts`), luồng gửi hộp đáp lại từ hộp đã mở (`sender_username`, `unlocked_at` tùy chọn trong `GET /v1/capsules/{id}/content`), xuất/chia sẻ thẻ ảnh Polaroid (`src/app/polaroid/`, `src/presentation/polaroid.tsx`).
+- **Tuần 6–7 · Hẹn mở ở hai nơi (đang chốt nghiệm thu)**: domain, store, HTTP handler, OpenAPI và màn hình mobile cho cuộc hẹn 2 người / 2 địa điểm (`backend/internal/capsule/meetup.go`, `src/app/meetups/`, `src/presentation/meetup.tsx`).
+
+---
+
+## [2026-12-12] — Tuần 2 & 3 · Lời mời beta, Hộp đã gửi và Bản nháp phục hồi
+- **Commit:** `1f2e9b0` (`feat: add beta invitations, sent capsules, and recoverable drafts`)
+- Thêm luồng tạo, nhận, thu hồi và đổi mã lời mời (gắn SHA-256 trên PostgreSQL, xác nhận người nhận trước khi chôn).
+- Thêm màn **Hộp đã gửi**, **Xem lại trước khi chôn**, lưu nháp theo tài khoản trên thiết bị (chữ + ảnh + audio) và kiểm tra `GET /v1/capsules/{id}/send-state` để gửi lại cùng ID khi mất phản hồi.
+- Tương thích ngược: migration chỉ bổ sung bảng/chỉ mục, API cũ vẫn hoạt động.
+
+## [2026-12-11] — Tuần 1 · Hộp đến v1 & Nghiệm thu APK `preview-lan`
+- **Commit:** `61331a8` / `02982ec` (`feat: add capsule inbox and verify Android preview`)
+- Thêm `GET /v1/inbox` trả danh sách hộp riêng đã chôn của người nhận và màn hình Hộp đến với đầy đủ trạng thái tải/rỗng/lỗi/thử lại.
+- Nghiệm thu phiên đăng nhập Keycloak PKCE, khôi phục phiên và đổi tài khoản trên APK `preview-lan` (LDPlayer Android 9).
+
+## [2026-12-11] — Chuẩn hóa kiến trúc & bộ kiểm tra tự động
+- **Commits:** `d5aa488`, `027e9aa`, `d206038`
+- Tách chặt ranh giới Hexagonal ở Go backend (`capsule`, `transport`, `store`, `worker`) kèm unit test.
+- Thêm [AGENTS.md](../../AGENTS.md), skill `geo-capsule-engineering`, script [verify.ps1](../../.agents/skills/geo-capsule-engineering/scripts/verify.ps1), `golangci-lint` v2 (`depguard`) và rule ESLint phân tầng mobile.
+
+## [2026-12-01] — MVP nền tảng Geo-fenced Time Capsule
+- **Commit:** `2f38702` (`Implement Geo Time Capsule MVP and add project handoff`)
+- Dựng đầy đủ stack Docker Compose (Go API & worker, PostgreSQL/PostGIS, Keycloak, Redis GEO, Asynq, Kafka, MinIO, Prometheus, Grafana) và ứng dụng Expo React Native (chôn hộp, discovery bản đồ/radar, khóa kép thời gian + vị trí, media presigned URL, Hộ chiếu Ký ức).
