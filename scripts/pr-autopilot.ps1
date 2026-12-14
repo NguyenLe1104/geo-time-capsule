@@ -102,7 +102,9 @@ function Resolve-PrNumber([string]$GhExe, [int]$ExplicitNumber, [string]$Branch,
     throw "Failed to query $State PRs for branch '$Branch': $($res.CombinedOutput)"
   }
   if (-not $res.Output.Trim()) { return 0 }
-  $items = @($res.Output | ConvertFrom-Json)
+  $parsed = $res.Output | ConvertFrom-Json
+  $items = @()
+  if ($null -ne $parsed) { $items = @($parsed) }
   if ($items.Count -gt 0 -and $null -ne $items[0]) {
     return [int]$items[0].number
   }
@@ -130,14 +132,16 @@ function Get-BlockingReviewers([string]$GhExe, [string]$Owner, [string]$RepoName
   }
   $latestByUser = @{}
   if ($res.Output.Trim()) {
-    $pages = @($res.Output | ConvertFrom-Json)
-    foreach ($page in $pages) {
-      if ($null -eq $page) { continue }
-      foreach ($review in @($page)) {
-        if ($null -eq $review) { continue }
-        if ($review.state -in @('APPROVED', 'CHANGES_REQUESTED', 'DISMISSED')) {
-          $login = if ($review.user -and $review.user.login) { [string]$review.user.login } else { 'unknown' }
-          $latestByUser[$login] = [string]$review.state
+    $parsed = $res.Output | ConvertFrom-Json
+    if ($null -ne $parsed) {
+      foreach ($page in $parsed) {
+        if ($null -eq $page) { continue }
+        foreach ($review in $page) {
+          if ($null -eq $review) { continue }
+          if ($review.state -in @('APPROVED', 'CHANGES_REQUESTED', 'DISMISSED')) {
+            $login = if ($review.user -and $review.user.login) { [string]$review.user.login } else { 'unknown' }
+            $latestByUser[$login] = [string]$review.state
+          }
         }
       }
     }
@@ -247,7 +251,7 @@ function Set-PrLabelsStrict([string]$GhExe, [int]$Number, [string[]]$AddLabels, 
     if (-not $lbl) { continue }
     $res = Invoke-Native -Exe $GhExe -Arguments @('pr', 'edit', "$Number", '--remove-label', $lbl)
     if ($res.ExitCode -ne 0) {
-      if ($res.CombinedOutput -match 'not found|404|does not have label|could not remove') {
+      if ($res.CombinedOutput -match 'not found|404|does not have label') {
         continue
       }
       throw "Failed to remove label '$lbl' from PR #$Number`: $($res.CombinedOutput)"
