@@ -799,7 +799,7 @@ test('meetup audio is optional, requires a text message, and cannot be sealed af
 const anniversary = load('domain/anniversary.ts', {});
 function reminders() {
   const entries = new Map();
-  const state = { granted: true, wait: Promise.resolve() };
+  const state = { granted: true, wait: Promise.resolve(), failures: 0 };
   const api = load('data/anniversaries.native.ts', {
     'react-native': { Platform: { OS: 'android' } },
     'expo-crypto': { CryptoDigestAlgorithm: { SHA256: 'sha256' }, digestStringAsync: async (_, value) => value },
@@ -814,12 +814,41 @@ function reminders() {
         return item.identifier;
       },
       getAllScheduledNotificationsAsync: async () => Array.from(entries.values()),
-      cancelScheduledNotificationAsync: async key => entries.delete(key),
+      cancelScheduledNotificationAsync: async key => {
+        if (state.failures > 0) { state.failures--; throw new Error('native cancel failed'); }
+        return entries.delete(key);
+      },
     },
     '@/domain/anniversary': anniversary,
   });
   return { state, entries, api };
 }
+
+test('reminder cancellation recovers after a temporary native failure', async () => {
+  const { state, entries, api } = reminders();
+  await api.setAnniversary(alice, 'meetup', journeyID, new Date().toISOString(), true);
+  state.failures = 1;
+  await api.clearAnniversaries();
+  assert.equal(entries.size, 0);
+});
+
+test('a full venue can be revoked before a guest deletes their account', () => {
+  const view = screen('journey-card', 'JourneyCard', {
+    'react-native': { useWindowDimensions: () => ({ width: 400 }) },
+    'react-native-qrcode-svg': {}, '@/data/venue-codes': {}, './journal': {},
+  });
+  const item = { kind: 'venue', id: journeyID, claimed: 50, found: 0, opened: 0, unlock_at: new Date().toISOString() };
+  const actions = revoked => propsOf(view.render({ item: { ...item, revoked }, owner: alice, updatedAt: Date.now() }))
+    .map(props => props.label).filter(Boolean);
+  assert.deepEqual(actions(false), ['Thu hồi mã QR']);
+  assert.deepEqual(actions(true), []);
+});
+
+test('the public journey ID cannot be reused as a claim code', async () => {
+  await assert.rejects(journeyEditor('venue', journeyID).prepare(), /mã riêng/);
+  const valid = await journeyEditor('venue').prepare();
+  assert.equal(journey.journeyRequestSchema.safeParse({ ...valid.request, code: journeyID }).success, false);
+});
 
 test('annual opt-in handles leap day, invalid dates and denied access', async () => {
   const { state, entries, api } = reminders();

@@ -4,8 +4,8 @@
 
 | Bản ngày 15/12/2026 | Cách dùng |
 | --- | --- |
-| [APK review-lab](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/00502ba3-977b-4482-b173-49d898b045b7) | LDPlayer hoặc Android nối ADB vào máy có Compose |
-| [iOS review-ios-simulator](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/e97182b7-b382-4100-a54e-15edcbde65ad) | Giải nén rồi cài thư mục .app vào Simulator trên Mac chạy lab |
+| [APK review-lab](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/733bf46e-1f07-4d0a-883d-354c0c4fa54d) | LDPlayer hoặc Android nối ADB vào máy có Compose |
+| [iOS review-ios-simulator](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/b9d88209-fcda-4ced-9343-275d034f21d5) | Giải nén rồi cài thư mục .app vào Simulator trên Mac chạy lab |
 
 Hai bản dùng localhost. Sau khi dựng [lab](../README.md), cấu hình ADB cho từng Android. Cần dùng APK beta HTTPS khi thử ngoài quán trên mạng di động.
 
@@ -54,7 +54,7 @@ Mỗi lượt thử dùng một mã riêng. Chọn chỗ an toàn, có sự đ�
 
 ## Nghiệm thu trên iPhone
 
-Trên Mac có Simulator, chạy `npx eas-cli@latest build:run --platform ios --id e97182b7-b382-4100-a54e-15edcbde65ad` với lab hoạt động. Nếu cần tạo lại, dùng `npx eas-cli@latest build --platform ios --profile review-ios-simulator`.
+Trên Mac có Simulator, chạy `npx eas-cli@latest build:run --platform ios --id b9d88209-fcda-4ced-9343-275d034f21d5` với lab hoạt động. Nếu cần tạo lại, dùng `npx eas-cli@latest build --platform ios --profile review-ios-simulator`.
 
 Để nghiệm thu trên iPhone cần bản ký cho thiết bị, máy đã đăng ký và dịch vụ beta HTTPS. Ghi model, phiên bản iOS, ID bản build, mạng, bước tái hiện và kết quả. Không đưa mã mời, địa chỉ media hoặc lời nhắn vào biên bản.
 

@@ -21,17 +21,27 @@ function saveRefresh(value?: string, changeAccount = false) {
   return writes;
 }
 
+// A native scheduling failure must never prevent revoking a local session.
+// clearAnniversaries retries, and the next login sweeps stale reminders again.
+async function retireReminders() {
+  try {
+    await clearAnniversaries();
+  } catch {
+    console.warn('Chưa hủy được nhắc kỷ niệm. Sẽ thử lại khi đăng nhập.');
+  }
+}
+
 export async function acceptSession(token: AuthSession.TokenResponse) {
   revision++;
   session = token;
-  await Promise.all([saveRefresh(token.refreshToken, true), clearAnniversaries().catch(() => undefined)]);
+  await Promise.all([saveRefresh(token.refreshToken, true), retireReminders()]);
 }
 
 export async function clearSession() {
   revision++;
   session = null;
   refresh = null;
-  await Promise.all([saveRefresh(undefined, true), clearAnniversaries().catch(() => undefined)]);
+  await Promise.all([saveRefresh(undefined, true), retireReminders()]);
 }
 
 // A receipt stays bound across token refresh and process restart, never across logins.

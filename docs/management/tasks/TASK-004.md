@@ -26,6 +26,6 @@ Kiểm tra ca thành công, biên, lỗi và retry. Chạy verify.ps1 -Smoke -Ex
 `REVIEW`
 
 ## 9. Completion Report
-Schema và API bổ sung, kiểm tra quyền, mã, cấp bản riêng, mở chặng, outbox, phiên bản media và Hộ chiếu. Migration hai lần, smoke, journey-lab, go test -race và verify 9/9 đều qua. Giữ API cũ. Triển khai backend mới trước mobile.
+Schema và API bổ sung, kiểm tra quyền, mã, cấp bản riêng, mở chặng, outbox, phiên bản media và Hộ chiếu. Migration hai lần, smoke, journey-lab, go test -race và verify 9/9 đều qua. Sau review đã khóa cuộc hẹn và kiểm tra lại lượt ghé trước khi dọn tệp. Lab xác nhận giữ hai tệp của cặp hoàn thành và xóa tệp của cặp hết hạn một lượt ghé. Giữ API cũ. Triển khai backend mới trước mobile.
 
 [Kết quả và lệnh đã chạy](../../../PROJECT_STATUS.md) · [Checklist nghiệm thu](../../MEMORY_TRAILS.md)

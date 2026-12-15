@@ -32,6 +32,6 @@ Kiểm tra ca thành công, biên, lỗi và retry. Chạy verify.ps1 -Smoke -Ex
 `REVIEW`
 
 ## 9. Completion Report
-Đã áp dụng Sổ hành trình, màn nhóm, chuỗi, QR, ghi âm, nhắc hằng năm và hẹn lại. Qua 43/43 test Node toàn dự án, lint, typecheck, export hai nền tảng và các ca trên LDPlayer. Cần cài bản native mới để hiện QR. Nghiệm thu thực địa theo TASK-006.
+Đã áp dụng Sổ hành trình, màn nhóm, chuỗi, QR, ghi âm, nhắc hằng năm và hẹn lại. Qua 46/46 test Node toàn dự án, lint, typecheck, export hai nền tảng và các ca trên LDPlayer. Cần cài bản native mới để hiện QR. Nghiệm thu thực địa theo TASK-006.
 
 [Kết quả và lệnh đã chạy](../../../PROJECT_STATUS.md) · [Checklist nghiệm thu](../../MEMORY_TRAILS.md)

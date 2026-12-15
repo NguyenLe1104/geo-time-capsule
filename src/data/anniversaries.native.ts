@@ -18,11 +18,24 @@ export async function anniversaryEnabled(owner: string, kind: MemoryKind, id: st
   return (await Notifications.getAllScheduledNotificationsAsync()).some((request) => request.identifier === key);
 }
 
+// Retry transient native failures during a session change. Never carry a
+// delayed sweep into another login or cancel unrelated notifications.
 export async function clearAnniversaries() {
-  generation++;
-  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-  await Promise.all(scheduled.filter((request) => request.identifier.startsWith(prefix))
-    .map((request) => Notifications.cancelScheduledNotificationAsync(request.identifier)));
+  const retiring = ++generation;
+  for (const delay of [0, 150, 500]) {
+    if (delay) await new Promise<void>(resolve => setTimeout(resolve, delay));
+    if (retiring !== generation) return;
+    try {
+      const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+      if (retiring !== generation) return;
+      const results = await Promise.allSettled(scheduled.filter(request => request.identifier.startsWith(prefix))
+        .map(request => Notifications.cancelScheduledNotificationAsync(request.identifier)));
+      if (results.every(result => result.status === 'fulfilled')) return;
+    } catch {
+      // A temporary platform failure may also affect reading the schedule.
+    }
+  }
+  throw new Error('Thiết bị chưa hủy được lịch nhắc kỷ niệm.');
 }
 
 export async function setAnniversary(owner: string, kind: MemoryKind, id: string, openedAt: string, enabled: boolean) {

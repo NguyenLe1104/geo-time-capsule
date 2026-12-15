@@ -113,6 +113,35 @@ try {
     'if test -f "/data/capsules/$1/xl.meta"; then echo yes; else echo no; fi','qa',key) === 'yes';
   assert.ok(keys.every(present));
 
+  // Expire a one-visit pair and the completed pair together. Only the
+  // latter should still have playable versions after the worker runs.
+  const incomplete = randomUUID();
+  const meeting = '/v1/meetups/' + incomplete;
+  await request(owner.token, '/v1/meetups', {
+    id: incomplete, partner_id: guest.id, starts_at: new Date(Date.now()-60000).toISOString(),
+    ends_at: new Date(Date.now()+3600000).toISOString(),
+  }, 201);
+  await request(guest.token, meeting + '/accept', {});
+  const ticket = await request(owner.token, meeting + '/uploads', { kind: 'audio' });
+  const form = new FormData();
+  Object.entries(ticket.fields).forEach(([k,v]) => form.append(k,v));
+  form.append('file',new Blob([Buffer.from('0000ftypM4A A')],{type:'audio/mp4'}),'fixture.m4a');
+  assert.ok((await fetch(ticket.url,{method:'POST',body:form})).ok);
+  const note = moderated.stops[0];
+  await request(owner.token, meeting + '/seal', { ...note, audio: true });
+  await request(guest.token, meeting + '/seal', { ...note, center:{ latitude: 11, longitude: 100 } });
+  await request(owner.token, meeting + '/visit', { ...note.center, observed_at:new Date().toISOString(), accuracy_m:5 });
+  assert.ok(present(ticket.fields.key));
+  sql("UPDATE meetups SET ends_at=clock_timestamp() WHERE id IN ('" + memory.id + "','" + incomplete + "')");
+  for (let attempt=0; attempt<15 && present(ticket.fields.key); attempt++) await pause(1000);
+  assert.ok(!present(ticket.fields.key));
+  assert.equal((await request(owner.token, meeting)).state,'expired');
+  assert.ok(keys.every(present));
+  const after = await request(guest.token,'/v1/meetups/'+memory.id);
+  assert.equal(after.state,'opened');
+  for (const url of [after.audio_url,after.my_audio_url]) assert.equal((await fetch(url)).status,200);
+  console.log('Expired incomplete audio erased while completed paired recordings remained readable.');
+
   const qr = journey();
   await create(qr);
   await claim(guest,qr);

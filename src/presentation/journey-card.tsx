@@ -44,12 +44,12 @@ export function JourneyCard({ item, owner, updatedAt }: { item: JourneySummary; 
         <Action label={qr ? 'Ẩn mã QR' : 'Hiện mã QR'} disabled={action.isPending}
           onPress={() => qr ? setQR(undefined) : action.mutate('display')} />
         <Action label="Chia sẻ mã nhận" subtle disabled={action.isPending} onPress={() => action.mutate('share')} />
-        <Action label="Thu hồi mã QR" subtle disabled={action.isPending}
+      </>}
+      {!item.revoked && !expired && <Action label="Thu hồi mã QR" subtle disabled={action.isPending}
           onPress={() => Alert.alert('Thu hồi mã QR?', 'Người mới sẽ không thể nhận hộp bằng mã này.', [
             { text: 'Hủy', style: 'cancel' },
             { text: 'Thu hồi', style: 'destructive', onPress: () => action.mutate('revoke') },
-          ])} />
-      </>}
+          ])} />}
       <Problem error={action.error} />
     </>}
   </Group>;
