@@ -34,4 +34,4 @@ Kiểm tra ca thành công, lỗi và biên. Chạy verify.ps1 -Smoke -Export to
 - **Còn chờ** — Cần SMTP, support email và phân quyền IAM thật. Cấu hình operator phải cấp riêng.
 - **Tương thích** — Migration cộng thêm, backend mới chạy trước app. API cũ không có các endpoint an toàn.
 - **Tiếp theo** — TASK-002 và TASK-003
-- **Review độc lập** — Vòng 1 yêu cầu sửa xác minh xóa Keycloak và chặn cuộc hẹn hai chiều. Đã kiểm tra endpoint admin riêng, thử lỗi gateway và tra cứu xác nhận giao dịch. Chờ review lại.
+- **Review độc lập** — Vòng 1 yêu cầu sửa xác minh xóa Keycloak và chặn cuộc hẹn hai chiều. Đã kiểm tra endpoint admin riêng, thử lỗi gateway và tra cứu xác nhận giao dịch. Vòng 2 đã xác nhận hai điểm này được xử lý.

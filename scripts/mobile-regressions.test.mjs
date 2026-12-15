@@ -373,7 +373,7 @@ function deletionDevice() {
   const pending = '00000000-0000-4000-8000-000000000005';
   const index = new Map();
   const secure = new Map();
-  const state = { confirmed: false, offline: false, failFiles: false, lost: false, posts: 0, cleaned: [] };
+  const state = { confirmed: false, offline: false, failFiles: false, lost: false, posts: 0, checks: 0, cleaned: [] };
   const secureStore = {
     getItemAsync: async (key) => secure.get(key),
     setItemAsync: async (key, value) => secure.set(key, value),
@@ -393,6 +393,7 @@ function deletionDevice() {
       }) },
       './api': { deletionConfirmed: async (value) => {
         assert.equal(value, receipt);
+        state.checks++;
         if (state.offline) throw new Error('offline');
         return state.confirmed;
       } },
@@ -413,7 +414,7 @@ function deletionDevice() {
   }
   const api = {
     invitations: async () => {
-      if (state.posts) throw new Error('account_deleted');
+      if (state.posts && state.confirmed) throw new Error('account_deleted');
       return [{ capsule_id: sent }];
     },
     requestDeletion: async (confirmation, value) => {
@@ -438,7 +439,7 @@ test('cleanup needs a confirmed deletion and retries failed local cleanup', asyn
     state.confirmed = outcome !== 'denied';
     state.failFiles = outcome === 'cleanup-error';
     if (outcome === 'denied') {
-      await assert.rejects(requestAccountDeletion(api, alice), /lost/);
+      await assert.rejects(requestAccountDeletion(api, alice), /chưa xác nhận/);
       assert.deepEqual(state.cleaned, []);
       continue;
     }
@@ -466,7 +467,7 @@ test('both responses lost, restart and refresh recover without replaying deletio
     await resumed.session.accessToken({}, true);
     assert.equal(await resumed.resumeAccountDeletions(api), undefined);
     state.offline = false;
-    assert.equal(await resumed.resumeAccountDeletions(api), undefined);
+    assert.deepEqual(await resumed.resumeAccountDeletions(api), switched ? undefined : { unconfirmed: true });
     assert.deepEqual(state.cleaned, []);
     state.confirmed = true;
     const result = await resumed.resumeAccountDeletions(api);
@@ -487,6 +488,43 @@ test('manual retry checks the saved receipt before a now forbidden invitations r
   state.offline = false;
   state.confirmed = true;
   assert.deepEqual(await restart().requestAccountDeletion(api, alice), { cleared: true });
+  assert.equal(state.posts, 1);
+});
+
+test('uncommitted deletion warns only its owner, bounds receipt checks and requires a manual retry', async () => {
+  const { api, state, restart, index } = deletionDevice();
+  const first = restart();
+  await first.session.acceptSession({ refreshToken: 'alice' });
+  state.lost = state.offline = true;
+  await assert.rejects(first.requestAccountDeletion(api, alice), /Chưa rõ máy chủ đã nhận/);
+  state.offline = false;
+  const app = restart();
+  assert.deepEqual(await app.resumeAccountDeletions(api, true), { unconfirmed: true });
+  for (let i = 0; i < 10; i++) assert.equal(await app.resumeAccountDeletions(api), undefined);
+  assert.equal(state.checks, 4); // initial response check plus three bounded checks
+  assert.equal(state.posts, 1);
+  assert.deepEqual(state.cleaned, []);
+  assert.equal(index.size, 1);
+  state.lost = false;
+  assert.deepEqual(await app.requestAccountDeletion(api, alice), { cleared: true });
+  assert.equal(state.posts, 2);
+  assert.equal(index.size, 0);
+});
+
+test('checking resumes on foreground even after all three polling attempts were offline', async () => {
+  const { api, state, restart } = deletionDevice();
+  const app = restart();
+  state.lost = state.offline = true;
+  await assert.rejects(app.requestAccountDeletion(api, alice), /kết nối/);
+  await app.resumeAccountDeletions(api);
+  await app.resumeAccountDeletions(api);
+  assert.deepEqual(await app.resumeAccountDeletions(api), { unconfirmed: true });
+  await app.resumeAccountDeletions(api);
+  assert.equal(state.checks, 4);
+  assert.deepEqual(state.cleaned, []);
+  state.offline = false;
+  state.confirmed = true;
+  assert.deepEqual(await app.resumeAccountDeletions(api, true), { cleared: true });
   assert.equal(state.posts, 1);
 });
 

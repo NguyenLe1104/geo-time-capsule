@@ -104,12 +104,17 @@ function NativeAuthGate({ children }: PropsWithChildren) {
     if (!ready) return;
     let active = true;
     let checking = false;
-    const recover = async () => {
+    const recover = async (foreground = false) => {
       if (checking || AppState.currentState === 'background') return;
       checking = true;
       try {
-        const deleted = await resumeAccountDeletions(api ?? undefined);
+        const deleted = await resumeAccountDeletions(api ?? undefined, foreground);
         if (!active || !deleted) return;
+        if ('unconfirmed' in deleted) {
+          Alert.alert('Chưa xác nhận được yêu cầu xóa',
+            'Bản nháp trên máy vẫn được giữ. Ứng dụng không tự gửi lại yêu cầu. Khi có mạng, vào Hồ sơ và cài đặt, chọn Xóa tài khoản và dữ liệu rồi xác nhận nếu bạn vẫn muốn xóa.');
+          return;
+        }
         useDiscovery.getState().setPoint(null);
         await signOut().catch(() => undefined);
         Alert.alert('Đã nhận yêu cầu xóa', deleted.cleared
@@ -119,8 +124,8 @@ function NativeAuthGate({ children }: PropsWithChildren) {
         checking = false;
       }
     };
-    void recover();
-    const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') void recover(); });
+    void recover(true);
+    const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') void recover(true); });
     // No network calls unless there is a persisted receipt to check.
     const timer = setInterval(() => void recover(), 30_000);
     return () => { active = false; clearInterval(timer); subscription.remove(); };

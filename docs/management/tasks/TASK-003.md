@@ -34,4 +34,4 @@ Kiểm tra ca thành công, lỗi và biên. Chạy verify.ps1 -Smoke -Export to
 - **Còn chờ** — Thiếu máy thật, tài khoản Play Reporting và hạ tầng thật, chưa có người thử beta. Xem hồ sơ store.
 - **Tương thích** — Dùng lab-access.mjs với realm lab cũ. Production yêu cầu cấu hình URL HTTPS và dịch vụ ngoài.
 - **Tiếp theo** — Xác nhận thực địa, đánh giá lại UI theo bằng chứng.
-- **Review độc lập** — Chờ phản hồi trên diff.
+- **Review độc lập** — Vòng 2 đã xác nhận công cụ admin phân biệt lỗi gateway và không tìm thấy tài khoản. Hồ sơ nghiệm thu còn chờ thiết bị thật.
