@@ -1,7 +1,7 @@
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
@@ -23,7 +23,8 @@ export function NewMeetup() {
   const { api } = useCapsuleSession();
   const query = useQueryClient();
   const [id] = useState(() => Crypto.randomUUID());
-  const [username, setUsername] = useState('');
+  const { partner } = useLocalSearchParams();
+  const [username, setUsername] = useState(() => inviteUsernameSchema.safeParse(partner).data ?? '');
   const [times, setTimes] = useState(initialWindow);
   const [picker, setPicker] = useState<Picker>();
   const focused = useRef(false);

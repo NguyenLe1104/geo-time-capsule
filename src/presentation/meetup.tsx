@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Linking } from 'react-native';
 
@@ -7,7 +7,10 @@ import { APIError } from '@/data/api';
 import { currentLocation, LocationPermissionError } from '@/data/location';
 import { coordinate } from '@/domain/local-draft';
 import type { Meetup, MeetupDetail } from '@/domain/meetup';
+import { Anniversary } from './anniversary';
+import { AudioLink } from './audio-link';
 import { useCapsuleSession } from './auth';
+import { MeetupRecording } from './meetup-recording';
 import { Action, Copy, Field, Group, Loading, Page, Problem, Title } from './ui';
 
 export function meetupStatus(meetup: Meetup) {
@@ -49,6 +52,8 @@ function SealNote({ id, refresh }: { id: string; refresh: () => Promise<void> })
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
   const [radius, setRadius] = useState('100');
+  const [recording, setRecording] = useState(false);
+  const [audio, setAudio] = useState<string>();
   const locate = useMutation({
     onMutate: (): void => { seal.reset(); },
     mutationFn: currentLocation,
@@ -66,11 +71,14 @@ function SealNote({ id, refresh }: { id: string; refresh: () => Promise<void> })
       const meters = Number(radius);
       if (!/^\d+$/.test(radius.trim()) || meters < 20 || meters > 500) throw new Error('Chọn bán kính từ 20 đến 500 mét.');
       if (!message.trim()) throw new Error('Hãy viết lời nhắn trước khi niêm phong.');
-      return api.sealMeetup(id, { center: { latitude: lat, longitude: lng }, radius_m: meters, message: message.trim() });
+      if (audio) await api.uploadMeetupAudio(id, audio);
+      return api.sealMeetup(id, {
+        center: { latitude: lat, longitude: lng }, radius_m: meters, message: message.trim(), audio: audio ? true : undefined,
+      });
     },
     onSettled: refresh,
   });
-  const busy = locate.isPending || seal.isPending;
+  const busy = locate.isPending || seal.isPending || recording;
   return <Group>
     <Copy>Điểm hẹn của bạn</Copy>
     <Copy>Chọn nơi đủ xa để hai vùng không chạm nhau. Nếu mỗi người chọn bán kính 100 m, hai điểm cần cách nhau hơn 200 m.</Copy>
@@ -83,6 +91,7 @@ function SealNote({ id, refresh }: { id: string; refresh: () => Promise<void> })
     <Field accessibilityLabel="Bán kính" keyboardType="number-pad" value={radius} onChangeText={setRadius} editable={!busy} />
     <Field accessibilityLabel="Lời nhắn" placeholder="Viết lời nhắn cho người kia" multiline maxLength={4000}
       value={message} onChangeText={setMessage} editable={!busy} />
+    <MeetupRecording uri={audio} change={setAudio} busy={setRecording} disabled={locate.isPending || seal.isPending} />
     <Action label="Niêm phong lời nhắn" disabled={busy} onPress={() => {
       Alert.alert('Niêm phong lời nhắn?', 'Điểm hẹn, bán kính và lời nhắn sẽ được cố định. Người kia chỉ thấy tiến độ của bạn đến khi cả hai đã ghé.', [
         { text: 'Sửa tiếp', style: 'cancel' },
@@ -109,10 +118,28 @@ function MeetupProgress({ meetup, refresh }: { meetup: MeetupDetail; refresh: ()
   });
 
   if (meetup.state === 'expired') return <Copy>Cuộc hẹn kết thúc trước khi cả hai ghé đủ. Lời nhắn vẫn được giữ kín.</Copy>;
-  if (meetup.state === 'opened') return <Group>
-    <Copy>Lời nhắn từ @{meetup.partner_username}</Copy>
-    <Copy>{meetup.message}</Copy>
-  </Group>;
+  if (meetup.state === 'opened') return <>
+    <Group>
+      <Copy>Lời nhắn từ @{meetup.partner_username}</Copy>
+      <Copy>{meetup.message}</Copy>
+      {meetup.audio_url && <AudioLink refresh={async () => {
+        const url = (await api.meetup(meetup.id)).audio_url;
+        if (!url) throw new Error('Không tìm thấy bản ghi âm.');
+        return url;
+      }} />}
+    </Group>
+    {meetup.my_message && <Group>
+      <Copy>Lời nhắn của bạn</Copy>
+      <Copy>{meetup.my_message}</Copy>
+      {meetup.my_audio_url && <AudioLink refresh={async () => {
+        const url = (await api.meetup(meetup.id)).my_audio_url;
+        if (!url) throw new Error('Không tìm thấy bản ghi âm.');
+        return url;
+      }} />}
+    </Group>}
+    {meetup.opened_at && <Anniversary kind="meetup" id={meetup.id} openedAt={meetup.opened_at} />}
+    <Action label="Hẹn lại" onPress={() => router.push({ pathname: '/meetups/new', params: { partner: meetup.partner_username } })} />
+  </>;
   if (meetup.state === 'pending') return meetup.is_creator
     ? <Copy>Chờ @{meetup.partner_username} chấp nhận trước khi chọn điểm và viết lời nhắn.</Copy>
     : <Group>
@@ -158,9 +185,12 @@ export function MeetupScreen({ id }: { id: string }) {
       return 10_000;
     },
   });
-  const refresh = () => query.invalidateQueries({ queryKey: ['meetups'] });
+  const refresh = async () => {
+    await query.invalidateQueries({ queryKey: ['meetups'] });
+    await query.invalidateQueries({ queryKey: ['passport', 'meetups'] });
+  };
   const item = detail.data;
-  const denied = detail.error instanceof APIError && ['not_found', 'unauthorized'].includes(detail.error.code);
+  const denied = detail.error instanceof APIError && ['not_found', 'unauthorized', 'account_deleted'].includes(detail.error.code);
   return <Page>
     {item && !denied && <>
       <Title>{meetupStatus(item)}</Title>

@@ -1,7 +1,7 @@
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
-import { Alert, AppState, Platform } from 'react-native';
+import { Alert, AppState, Platform, Text } from 'react-native';
 
 import { env } from '@/core/config/env';
 import { resumeAccountDeletions } from '@/data/account-deletion';
@@ -10,8 +10,9 @@ import { setAlerts } from '@/data/nearby-alerts';
 import { releaseNotificationDevice } from '@/data/push';
 import { acceptSession, accessToken, clearSession, currentIDToken } from '@/data/session';
 import { useDiscovery } from './discovery-state';
+import { Cover } from './journal';
 import { SupportLinks } from './support-links';
-import { Action, Copy, Loading, Page, Problem, Title } from './ui';
+import { Action, Caption, Copy, Heading, Loading, Page, Problem, Title } from './ui';
 
 const context = createContext<{ api: CapsuleAPI; signOut: () => Promise<void> } | null>(null);
 const redirectUri = 'com.geotimecapsule.app://oauthredirect';
@@ -132,14 +133,16 @@ function NativeAuthGate({ children }: PropsWithChildren) {
   }, [api, ready, signOut]);
 
   if (api && authorized) return <context.Provider value={{ api, signOut }}>{children}</context.Provider>;
-  return <Page>
-    <Title>Hộp thời gian</Title>
-    <Copy>Để lại một kỷ niệm ở một nơi có ý nghĩa. Hẹn gặp nhau đúng chỗ, đúng giờ.</Copy>
-    {ready ? <Action label={discovery ? 'Đăng nhập' : 'Kết nối lại'} disabled={busy}
-      onPress={() => discovery ? void signIn() : setAttempt(attempt + 1)} /> : <Loading />}
+  return <Page cover>
+    <Cover label="Sổ hành trình" title="Hộp thời gian">
+      <Text style={{ color: '#FAF7EF', fontSize: 17, lineHeight: 25 }}>Để lại một lời nhắn ở nơi có ý nghĩa. Hẹn người thương đến mở đúng ngày.</Text>
+      {ready ? <Action label={discovery ? 'Đăng nhập' : 'Kết nối lại'} warm disabled={busy}
+        onPress={() => discovery ? void signIn() : setAttempt(attempt + 1)} /> : <Loading />}
+    </Cover>
     <Problem error={error} />
+    <Heading>Lần đầu ghé thăm?</Heading>
     <Copy>Trên trang đăng nhập, chọn Đăng ký để tạo tài khoản hoặc Quên mật khẩu để nhận email khôi phục.</Copy>
-    <Copy>Sau khi mở link trong email, quay lại ứng dụng và đăng nhập nếu cần. Lời mời đang chờ sẽ hiện lại để bạn xác nhận.</Copy>
+    <Caption>Sau khi mở link trong email, quay lại ứng dụng và đăng nhập nếu cần. Lời mời đang chờ sẽ hiện lại để bạn xác nhận.</Caption>
     <SupportLinks />
   </Page>;
 }

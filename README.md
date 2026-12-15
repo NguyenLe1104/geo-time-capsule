@@ -6,6 +6,8 @@
 
 Nếu tiếp tục dự án từ một bản clone mới, đọc [kế hoạch tổng thể](PROJECT_PLAN.md) để nắm mục tiêu và kiến trúc, rồi xem [trạng thái bàn giao](PROJECT_STATUS.md) để chọn bước tiếp theo.
 
+[Thử Sổ hành trình](docs/MEMORY_TRAILS.md) để tạo hộp nhóm, chuỗi 2–3 điểm và mã QR, nghe lại lời hẹn trong Hộ chiếu, bật nhắc kỷ niệm và xem cách nghiệm thu trên Android hoặc iOS.
+
 ## Chạy backend trên máy phát triển
 
 Yêu cầu Docker Compose và Node.js 24. Go 1.26 dùng khi chạy test ngoài container.

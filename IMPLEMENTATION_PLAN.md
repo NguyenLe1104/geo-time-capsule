@@ -119,13 +119,21 @@ Ngày 15/12/2026 · [Bằng chứng kiểm thử lab](PROJECT_STATUS.md) · [Cá
 
 ## Backlog sau buổi 45
 
-- [ ] Thêm ghi âm và lưu cặp kỷ niệm của **Hẹn mở ở hai nơi** vào Hộ chiếu.
-- [ ] Nhắc ngày kỷ niệm và tạo lại cuộc hẹn từ một hộp đã mở.
-- [ ] Thử hộp nhóm cho chuyến đi hoặc họp lớp.
-- [ ] Thử chuỗi 2–3 địa điểm, mỗi chặng mở sau khi hoàn thành chặng trước.
-- [ ] Thử QR tại một quán hoặc CLB. Đo số người tự nhận, tìm và mở được hộp.
-- [ ] Kiểm chứng luồng cốt lõi trên iPhone.
-- [ ] Chọn template và refactor các màn hình đã ổn định về nghiệp vụ.
+Đối chiếu [bằng chứng kiểm thử](PROJECT_STATUS.md) và [phiếu thực địa](docs/MEMORY_TRAILS.md). Dấu tích ở phần triển khai ghi nhận code và kiểm thử lab.
+
+- [x] Ghi âm tùy chọn và lưu cặp kỷ niệm **Hẹn mở ở hai nơi** vào Hộ chiếu sau hai lượt ghé.
+- [x] Nhắc hằng năm theo từng kỷ niệm và hẹn lại từ hộp đã mở hoặc cặp đôi.
+- [x] Thử hộp nhóm 2–12 người, kiểm tra từng bản riêng và trường hợp gửi lại.
+- [x] Thử chuỗi 2 và 3 điểm, gồm mở đồng thời và xác nhận mỗi chặng chỉ tạo một lần.
+- [x] Tạo, quét, nhập và thu hồi QR. Hiển thị số tài khoản nhận, tìm thấy và hoàn tất.
+- [x] Chọn mẫu Sổ hành trình và áp dụng cho màn đăng nhập, trang chính, danh sách, chi tiết và Hộ chiếu.
+- [x] Xuất bundle iOS và build bản Simulator bằng EAS.
+
+### Nghiệm thu thực địa còn mở
+
+- [ ] Dùng mic, camera, GPS và lịch thông báo trên Android thật. Thử hai máy ở hai điểm.
+- [ ] Thử QR tại quán hoặc CLB. Ghi riêng số người tự làm được và số người cần hỗ trợ.
+- [ ] Chạy bản iOS trên Mac rồi kiểm chứng luồng cốt lõi với iPhone thật và beta HTTPS.
 
 ## Điều kiện nghiệm thu
 

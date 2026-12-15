@@ -15,7 +15,8 @@ const services = ['api', 'worker', 'keycloak', 'minio'];
 for (const service of services) assert.ok(compose('ps', '-q', service));
 if (!process.argv.includes('--offline-lab')) throw Error('Pass --offline-lab for a brief interruption of the local lab.');
 const databases = [
-  ['capsule', ['users', 'capsules', 'unlocks', 'media', 'meetups', 'deleted_accounts', 'capsule_reports']],
+  ['capsule', ['users', 'capsules', 'unlocks', 'media', 'meetups', 'meetup_notes', 'meetup_recordings',
+    'journeys', 'journey_stops', 'journey_entries', 'deleted_accounts', 'capsule_reports']],
   ['keycloak', ['user_entity', 'credential', 'realm', 'client']],
 ];
 function fingerprint(database, tables) {

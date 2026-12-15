@@ -264,7 +264,9 @@ async function smokeMeetups(alice, bob, charlie, profiles) {
       assert.equal(detail.radius_m, own.radius_m);
     }
     if (state === 'opened') {
-      keys.push('message');
+      keys.push('message', 'my_message', 'opened_at');
+      assert.ok(Number.isFinite(Date.parse(detail.opened_at)));
+      assert.ok(detail.my_message === own.message.trim());
       assert.ok(detail.message === peer.message, 'Only the other participant’s note should be returned');
     }
     assert.deepEqual(Object.keys(detail).sort(), keys.sort());
@@ -331,7 +333,7 @@ async function smokeMeetups(alice, bob, charlie, profiles) {
   assert.ok(!waiting.visited && waiting.partner_visited);
   checkDetail(await read(alice, id), 'waiting', first);
   await step(bob, id, 'visit', sample(second));
-  checkDetail(await read(alice, id), 'opened', first, second);
+  checkDetail(await read(alice, id), 'opened', sealed, second);
   checkDetail(await read(bob, id), 'opened', second, sealed);
   await read(charlie, id, 404);
   const list = (await request(alice, path)).filter((item) => item.id === id);
@@ -493,6 +495,8 @@ export async function smoke() {
   await smokeInvitations(alice, bob, charlie, profiles, bobDraft);
   await smokeSentDrafts(alice, bob, bobDraft);
   await smokeMeetups(alice, bob, charlie, profiles);
+  const { smokeJourneys } = await import('./smoke-journeys.mjs');
+  await smokeJourneys(request, alice, bob, charlie, profiles);
   console.log('Smoke passed for Keycloak PKCE, capsule opening, media, reply to sender, Kafka passport, notifications input, invitations, drafts and publish-response loss.');
 }
 

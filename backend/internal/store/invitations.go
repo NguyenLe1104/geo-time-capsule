@@ -35,6 +35,9 @@ func (p Postgres) CreateInvitation(ctx context.Context, owner string, draft caps
 			return err
 		}
 	}
+	if err = reserveCode(ctx, tx, hash[:], false); err != nil {
+		return err
+	}
 	var id string
 	err = tx.QueryRow(ctx, `
 		INSERT INTO capsule_invitations(capsule_id,code_hash,expected_username,expires_at)
@@ -100,6 +103,9 @@ func (p Postgres) ClaimInvitation(ctx context.Context, user capsule.User, hash [
 		SELECT c.id::text,c.owner_id::text,c.sealed_at IS NOT NULL
 		FROM capsules c JOIN capsule_invitations i ON i.capsule_id=c.id
 		WHERE i.code_hash=$1 FOR UPDATE OF c`, hash[:]).Scan(&id, &owner, &sealed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return claimVenue(ctx, tx, user.ID, hash)
+	}
 	if err != nil {
 		return capsule.InviteReceipt{}, translate(err)
 	}
@@ -198,6 +204,9 @@ func (p Postgres) RenewInvitation(ctx context.Context, owner, id string, hash [3
 		return capsule.ErrConflict
 	}
 	if err = chargeInvite(ctx, tx, owner, expected); err != nil {
+		return err
+	}
+	if err = reserveCode(ctx, tx, hash[:], false); err != nil {
 		return err
 	}
 	_, err = tx.Exec(ctx, `

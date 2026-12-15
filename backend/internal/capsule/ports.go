@@ -32,6 +32,11 @@ type Repository interface {
 	Content(ctx context.Context, user, id string) (Content, []Attachment, error)
 	Opening(ctx context.Context, user, id string) (InboxItem, error)
 	Inbox(ctx context.Context, user string) ([]InboxItem, error)
+	CreateJourney(ctx context.Context, user string, req JourneyRequest, hash [32]byte, codeHash []byte) error
+	Journeys(ctx context.Context, user string) ([]JourneySummary, error)
+	RevokeJourney(ctx context.Context, user, id string) error
+	MeetupRecording(ctx context.Context, user, id string, create bool) (Attachment, error)
+	MeetupMemories(ctx context.Context, user string) ([]MeetupMemory, error)
 	CreateMeetup(ctx context.Context, user string, request MeetupRequest) error
 	Meetups(ctx context.Context, user string) ([]Meetup, error)
 	Meetup(ctx context.Context, user, id string) (MeetupDetail, error)

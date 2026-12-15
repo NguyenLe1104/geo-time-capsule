@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
@@ -10,6 +9,8 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { APIError } from '@/data/api';
 import { currentLocation, LocationPermissionError } from '@/data/location';
 import type { InboxItem, Point } from '@/domain/capsule';
+import { Anniversary } from '@/presentation/anniversary';
+import { AudioLink } from '@/presentation/audio-link';
 import { useCapsuleSession } from '@/presentation/auth';
 import { CapsuleSafety } from '@/presentation/capsule-safety';
 import { Action, Copy, Group, Loading, Page, Problem, Title } from '@/presentation/ui';
@@ -37,27 +38,6 @@ function Radar({ bearing, distance }: { bearing: number; distance: number }) {
   </Group>;
 }
 
-function AudioLink({ refresh }: { refresh: () => Promise<string> }) {
-  const player = useAudioPlayer(null);
-  const status = useAudioPlayerStatus(player);
-  const [loadedAt, setLoadedAt] = useState<number>();
-  const play = useMutation({
-    mutationFn: async () => {
-      if (status.playing) { player.pause(); return; }
-      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
-      if (!loadedAt || status.didJustFinish || Date.now() - loadedAt >= 45_000) {
-        player.replace(await refresh());
-        setLoadedAt(Date.now());
-      }
-      player.play();
-    },
-    onError: () => setLoadedAt(undefined),
-  });
-  return <>
-    <Action label={status.playing ? 'Tạm dừng' : 'Nghe lời nhắn'} onPress={() => play.mutate()} disabled={play.isPending} />
-    <Problem error={play.error} />
-  </>;
-}
 
 export function CapsuleDetail({ id }: { id: string }) {
   const { api } = useCapsuleSession();
@@ -174,6 +154,12 @@ export function CapsuleDetail({ id }: { id: string }) {
         if (sender) router.push({ pathname: '/create', params: { replyTo: sender } });
       }} />}
       <Action label="Tạo thẻ Polaroid" subtle onPress={() => router.push({ pathname: '/polaroid/[id]', params: { id } })} />
+      {content.data.sender_username && <Action label="Hẹn mở ở hai nơi" subtle onPress={() => {
+        const partner = content.data?.sender_username;
+        if (partner) router.push({ pathname: '/meetups/new', params: { partner } });
+      }} />}
+      {content.data.unlocked_at && <Anniversary kind="capsule" id={id} openedAt={content.data.unlocked_at} />}
+      <Action label="Vào Hộp đến" subtle onPress={() => router.replace('/inbox')} />
       <Problem error={content.error} />
     </> : opened ? <>
       <Title>{opening.data.title}</Title>

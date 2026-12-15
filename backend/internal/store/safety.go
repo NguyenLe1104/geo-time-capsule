@@ -62,6 +62,9 @@ func (p Postgres) ResolveReport(ctx context.Context, user, id, decision string) 
 		return capsule.ErrConflict
 	}
 	if decision == "remove" {
+		if err = removeJourney(ctx, tx, box); err != nil {
+			return err
+		}
 		if _, err = tx.Exec(ctx, `UPDATE capsules SET removed_at=coalesce(removed_at,clock_timestamp()) WHERE id=$1::uuid`, box); err != nil {
 			return err
 		}
@@ -162,6 +165,14 @@ func (p Postgres) RequestDeletion(ctx context.Context, user string, receiptHash 
 // EraseOne repeats cleanup after upload tickets expire to catch late uploads.
 // Delay a failed key so it cannot indefinitely starve the rest of the queue.
 func (p Postgres) EraseOne(ctx context.Context, remove func(context.Context, string) error) (bool, error) {
+	// Expired exchanges cannot open. Never remove a completed pair.
+	if _, err := p.DB.Exec(ctx, `DELETE FROM meetup_recordings WHERE (meetup_id,user_id) IN (
+        SELECT a.meetup_id,a.user_id FROM meetup_recordings a JOIN meetups m ON m.id=a.meetup_id
+        WHERE m.ends_at<=statement_timestamp() AND
+          (SELECT count(*) FROM meetup_notes n WHERE n.meetup_id=m.id AND n.visited_at IS NOT NULL)<2
+        LIMIT 20 FOR UPDATE OF m SKIP LOCKED)`); err != nil {
+		return false, err
+	}
 	var key string
 	var final bool
 	err := p.DB.QueryRow(ctx, `UPDATE media_erasure SET retry_at=clock_timestamp()+interval '1 minute'

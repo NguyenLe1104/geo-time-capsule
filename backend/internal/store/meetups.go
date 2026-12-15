@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"errors"
+	"github.com/google/uuid"
 	"time"
 
 	"geotimecapsule/internal/capsule"
@@ -57,12 +59,18 @@ const meetupSQL = `
         CASE WHEN $2::uuid IS NOT NULL THEN ST_Y(mine.center::geometry) END,
         CASE WHEN $2::uuid IS NOT NULL THEN ST_X(mine.center::geometry) END,
         CASE WHEN $2::uuid IS NOT NULL THEN COALESCE(mine.radius_m, 0) ELSE 0 END,
-        CASE WHEN $2::uuid IS NOT NULL AND mine.visited_at IS NOT NULL AND peer.visited_at IS NOT NULL
-            THEN peer.message ELSE '' END
+        coalesce(opened.message,''),coalesce(opened.mine,''),opened.opened_at,
+        coalesce(a.object_key,''),coalesce(a.version_id,''),coalesce(b.object_key,''),coalesce(b.version_id,'')
     FROM meetups m
     JOIN users partner ON partner.id=CASE WHEN m.creator_id=$1::uuid THEN m.invitee_id ELSE m.creator_id END
     LEFT JOIN meetup_notes mine ON mine.meetup_id=m.id AND mine.user_id=$1::uuid
     LEFT JOIN meetup_notes peer ON peer.meetup_id=m.id AND peer.user_id=partner.id
+    LEFT JOIN LATERAL (
+        SELECT peer.message, mine.message AS mine, greatest(mine.visited_at,peer.visited_at) AS opened_at
+        WHERE $2::uuid IS NOT NULL AND mine.visited_at IS NOT NULL AND peer.visited_at IS NOT NULL
+    ) opened ON true
+    LEFT JOIN meetup_recordings a ON opened.opened_at IS NOT NULL AND a.meetup_id=m.id AND a.user_id=partner.id
+    LEFT JOIN meetup_recordings b ON opened.opened_at IS NOT NULL AND b.meetup_id=m.id AND b.user_id=$1::uuid
     WHERE (m.creator_id=$1::uuid OR m.invitee_id=$1::uuid)
         AND can_contact(m.creator_id,m.invitee_id) AND can_contact(m.invitee_id,m.creator_id)
         AND ($2::uuid IS NULL OR m.id=$2::uuid)
@@ -75,7 +83,9 @@ func scanMeetup(row pgx.Row) (capsule.MeetupDetail, error) {
 	var latitude, longitude *float64
 	err := row.Scan(&detail.ID, &detail.PartnerUsername, &detail.IsCreator, &detail.StartsAt, &detail.EndsAt,
 		&accepted, &now, &detail.Sealed, &detail.PartnerSealed, &detail.Visited, &detail.PartnerVisited,
-		&latitude, &longitude, &detail.RadiusM, &detail.Message)
+		&latitude, &longitude, &detail.RadiusM, &detail.Message, &detail.MyMessage, &detail.OpenedAt,
+		&detail.Audio.Key, &detail.Audio.Version, &detail.MyAudio.Key, &detail.MyAudio.Version)
+	detail.Audio.Kind, detail.MyAudio.Kind = capsule.MediaAudio, capsule.MediaAudio
 	if err != nil {
 		return capsule.MeetupDetail{}, translate(err)
 	}
@@ -160,11 +170,12 @@ func (p Postgres) SealMeetup(ctx context.Context, user, id string, note capsule.
 		err := tx.QueryRow(ctx, `
             SELECT count(*) FILTER (WHERE user_id=$2::uuid)>0,
                 count(*) FILTER (WHERE user_id=$2::uuid AND message=$3 AND radius_m=$4
+                    AND $7::boolean=EXISTS(SELECT FROM meetup_recordings WHERE meetup_id=$1 AND user_id=$2 AND version_id IS NOT NULL)
                     AND ST_Equals(center::geometry, ST_SetSRID(ST_MakePoint($5,$6),4326)))>0,
                 count(*) FILTER (WHERE user_id<>$2::uuid AND
                     ST_DWithin(center, ST_SetSRID(ST_MakePoint($5,$6),4326)::geography, radius_m + $4))>0
             FROM meetup_notes WHERE meetup_id=$1::uuid`,
-			id, user, note.Message, note.RadiusM, note.Center.Longitude, note.Center.Latitude).
+			id, user, note.Message, note.RadiusM, note.Center.Longitude, note.Center.Latitude, note.Audio).
 			Scan(&sealed, &identical, &overlaps)
 		if err != nil || identical {
 			return err
@@ -181,12 +192,80 @@ func (p Postgres) SealMeetup(ctx context.Context, user, id string, note capsule.
 		if overlaps {
 			return capsule.ErrMeetupSamePoint
 		}
+		if note.Audio {
+			result, err := tx.Exec(ctx, `UPDATE meetup_recordings SET version_id=$3 WHERE meetup_id=$1::uuid AND user_id=$2::uuid AND version_id IS NULL`, id, user, note.AudioVersion)
+			if err != nil {
+				return err
+			}
+			if result.RowsAffected() != 1 || note.AudioVersion == "" {
+				return capsule.ErrMedia
+			}
+		} else if _, err = tx.Exec(ctx, `DELETE FROM meetup_recordings WHERE meetup_id=$1::uuid AND user_id=$2::uuid`, id, user); err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `
             INSERT INTO meetup_notes(meetup_id,user_id,message,radius_m,center)
             VALUES($1::uuid,$2::uuid,$3,$4,ST_SetSRID(ST_MakePoint($5,$6),4326)::geography)`,
 			id, user, note.Message, note.RadiusM, note.Center.Longitude, note.Center.Latitude)
 		return err
 	})
+}
+
+func (p Postgres) MeetupRecording(ctx context.Context, user, id string, create bool) (capsule.Attachment, error) {
+	a := capsule.Attachment{Kind: capsule.MediaAudio}
+	err := p.changeMeetup(ctx, user, id, func(tx pgx.Tx, m lockedMeetup) error {
+		if !m.accepted {
+			return capsule.ErrMeetupNotReady
+		}
+		var sealed bool
+		if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM meetup_notes WHERE meetup_id=$1::uuid AND user_id=$2::uuid)", id, user).Scan(&sealed); err != nil {
+			return err
+		}
+		if create && sealed {
+			return capsule.ErrConflict
+		}
+		if !sealed && !m.now.Before(m.EndsAt) {
+			return capsule.ErrMeetupExpired
+		}
+		if create {
+			if _, err := tx.Exec(ctx, `INSERT INTO meetup_recordings(meetup_id,user_id,object_key) VALUES($1::uuid,$2::uuid,$3)
+        ON CONFLICT DO NOTHING`, id, user, "capsules/meetups/"+id+"/"+uuid.NewString()); err != nil {
+				return err
+			}
+		}
+		err := tx.QueryRow(ctx, `SELECT object_key,coalesce(version_id,'') FROM meetup_recordings WHERE meetup_id=$1::uuid AND user_id=$2::uuid`, id, user).Scan(&a.Key, &a.Version)
+		if errors.Is(err, pgx.ErrNoRows) {
+			if sealed {
+				return capsule.ErrConflict
+			}
+			return capsule.ErrMedia
+		}
+		return err
+	})
+	return a, err
+}
+
+func (p Postgres) MeetupMemories(ctx context.Context, user string) ([]capsule.MeetupMemory, error) {
+	rows, err := p.DB.Query(ctx, `SELECT m.id::text,partner.username,greatest(mine.visited_at,peer.visited_at) AS opened_at
+ FROM meetups m JOIN users partner ON partner.id=CASE WHEN m.creator_id=$1::uuid THEN m.invitee_id ELSE m.creator_id END
+ JOIN meetup_notes mine ON mine.meetup_id=m.id AND mine.user_id=$1
+ JOIN meetup_notes peer ON peer.meetup_id=m.id AND peer.user_id=partner.id
+ WHERE $1 IN (m.creator_id,m.invitee_id) AND mine.visited_at IS NOT NULL AND peer.visited_at IS NOT NULL
+ AND can_contact(m.creator_id,m.invitee_id) AND can_contact(m.invitee_id,m.creator_id)
+ ORDER BY opened_at DESC,m.id`, user)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []capsule.MeetupMemory
+	for rows.Next() {
+		var item capsule.MeetupMemory
+		if err = rows.Scan(&item.MeetupID, &item.PartnerUsername, &item.OpenedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
 }
 
 func (p Postgres) VisitMeetup(ctx context.Context, user, id string, sample capsule.Sample) error {

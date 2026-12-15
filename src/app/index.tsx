@@ -1,14 +1,15 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { AppState, Text } from 'react-native';
+import { AppState, Pressable, View } from 'react-native';
 
 import { currentLocation } from '@/data/location';
 import { alertsEnabled, monitor, setAlerts } from '@/data/nearby-alerts';
 import { useCapsuleSession } from '@/presentation/auth';
 import { CapsuleMap } from '@/presentation/capsule-map';
 import { useDiscovery } from '@/presentation/discovery-state';
-import { Action, Copy, Group, Loading, Page, Problem, Title } from '@/presentation/ui';
+import { Cover, Icon, JournalLink, Spread } from '@/presentation/journal';
+import { Action, Caption, Copy, Group, Heading, Loading, Page, Problem, Title, palette } from '@/presentation/ui';
 
 export default function Home() {
   const { api, signOut } = useCapsuleSession();
@@ -47,19 +48,35 @@ export default function Home() {
 
   const open = (id: string) => router.push({ pathname: '/capsule/[id]', params: { id } });
 
-  return <Page>
-    <Title>Tìm quanh đây</Title>
-    {profile.data && <Text className="text-base font-semibold text-emerald-900">@{profile.data.username}</Text>}
-    <Action label="Chôn hộp mới" onPress={() => router.push('/create')} disabled={!profile.data} />
-    <Action label="Hộp đến" onPress={() => router.push('/inbox')} subtle />
-    <Action label="Hẹn mở ở hai nơi" onPress={() => router.push('/meetups')} subtle />
-    <Action label="Nhận lời mời" onPress={() => router.push('/invite')} subtle />
-    <Action label="Hộp đã gửi" onPress={() => router.push('/sent-invitations')} subtle />
-    <Action label="Bản nháp" onPress={() => router.push('/drafts')} subtle />
-    <Action label="Hồ sơ và cài đặt" onPress={() => router.push('/profile')} subtle />
-    <Action label="Hộ chiếu Ký ức" onPress={() => router.push('/passport')} subtle />
+  return <Page cover>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ flex: 1 }}>
+        <Title>Hộp thời gian</Title>
+        {profile.data && <Caption>@{profile.data.username}</Caption>}
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Hồ sơ và cài đặt" onPress={() => router.push('/profile')}
+        style={{ backgroundColor: palette.mint, borderRadius: 24, padding: 13 }}><Icon name="user" /></Pressable>
+    </View>
+    <Cover label="Sổ hành trình" title="Gửi một kỷ niệm">
+      <Action label="Chôn hộp mới" warm onPress={() => router.push('/create')} disabled={!profile.data} />
+    </Cover>
+    <Problem error={profile.error} />
+    {profile.isError && <Action label="Tải lại hồ sơ" subtle onPress={() => void profile.refetch()} />}
+    <Spread>
+      <JournalLink tile icon="inbox" label="Hộp đến" onPress={() => router.push('/inbox')} />
+      <JournalLink tile icon="qr" label="Nhận lời mời" warm onPress={() => router.push('/invite')} />
+    </Spread>
+    <JournalLink icon="route" label="Hành trình của tôi" detail="Hộp nhóm, chuỗi điểm và mã QR" onPress={() => router.push('/journeys')} />
+    <JournalLink icon="date" warm label="Hẹn mở ở hai nơi" detail="Hai người, hai điểm, một giờ hẹn" onPress={() => router.push('/meetups')} />
+    <JournalLink icon="book" label="Hộ chiếu Ký ức" detail="Hộp đã mở và kỷ niệm đôi" onPress={() => router.push('/passport')} />
+    <Spread>
+      <JournalLink tile icon="sent" label="Hộp đã gửi" onPress={() => router.push('/sent-invitations')} />
+      <JournalLink tile icon="drafts" label="Bản nháp" onPress={() => router.push('/drafts')} />
+    </Spread>
+    <Heading>Tìm quanh đây</Heading>
+    <Caption>Khám phá các hộp trong vòng 2 km. Bạn chọn khi nào chia sẻ vị trí.</Caption>
     <Action label={point ? 'Cập nhật vị trí' : 'Tìm hộp gần tôi'} onPress={() => location.mutate()} disabled={location.isPending} />
-    <Problem error={profile.error ?? location.error ?? nearby.error} />
+    <Problem error={location.error ?? nearby.error} />
     {(location.isPending || nearby.isFetching) && <Loading />}
     {point && nearby.data && <>
       <CapsuleMap center={point} cards={nearby.data} open={open} />
@@ -72,6 +89,7 @@ export default function Home() {
     </>}
     <Action label={alerts ? 'Tắt báo hộp gần đây' : 'Bật báo hộp gần đây'} subtle onPress={() => alertsMutation.mutate(!alerts)} disabled={alertsMutation.isPending} />
     <Problem error={alertsMutation.error ?? monitorError} />
+    <JournalLink icon="user" label="Hồ sơ và cài đặt" onPress={() => router.push('/profile')} />
     <Action label="Đăng xuất" subtle disabled={logout.isPending} onPress={() => logout.mutate()} />
   </Page>;
 }

@@ -6,6 +6,7 @@ import { APIError } from '@/data/api';
 import { clearPendingInvite, rememberInvite } from '@/data/invitations';
 import { parseInviteCode } from '@/domain/invitation';
 import { useCapsuleSession } from '@/presentation/auth';
+import { InviteScanner } from '@/presentation/invite-scanner';
 import { Action, Copy, Field, Loading, Page, Problem } from '@/presentation/ui';
 
 export default function InviteRoute() {
@@ -35,6 +36,7 @@ function InviteForm({ initialCode }: { initialCode: string }) {
       <Copy>{claim.data.published ? 'Hộp đã có trong Hộp đến của bạn.' : 'Đã nhận lời mời. Hộp sẽ xuất hiện sau khi người gửi xác nhận và chôn.'}</Copy>
       <Action label="Vào Hộp đến" onPress={() => router.replace('/inbox')} />
     </> : <>
+      {!claim.isPending && <InviteScanner onRead={(value) => { claim.reset(); setInput(value); }} />}
       <Field accessibilityLabel="Mã hoặc link lời mời" placeholder="Dán mã hoặc link lời mời"
         autoCapitalize="none" autoCorrect={false} value={input} onChangeText={setInput} editable={!claim.isPending} />
       <Action label="Nhận lời mời" onPress={() => claim.mutate()} disabled={!input.trim() || claim.isPending} />

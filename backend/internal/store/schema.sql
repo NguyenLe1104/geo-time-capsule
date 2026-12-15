@@ -183,3 +183,56 @@ CREATE TABLE IF NOT EXISTS media_erasure (
     requested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     retry_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+
+CREATE TABLE IF NOT EXISTS meetup_recordings (
+    meetup_id uuid NOT NULL REFERENCES meetups(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL REFERENCES users(id),
+    object_key text NOT NULL UNIQUE,
+    version_id text,
+    PRIMARY KEY (meetup_id, user_id)
+);
+
+-- A dropped upload, an expired exchange and a deleted account all use the
+-- same durable erasure queue, including the delayed sweep for upload retries.
+CREATE OR REPLACE FUNCTION erase_meetup_recording() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO media_erasure(object_key) VALUES (OLD.object_key) ON CONFLICT DO NOTHING;
+    RETURN OLD;
+END $$;
+CREATE OR REPLACE TRIGGER meetup_recording_erasure AFTER DELETE ON meetup_recordings
+    FOR EACH ROW EXECUTE FUNCTION erase_meetup_recording();
+
+CREATE TABLE IF NOT EXISTS journeys (
+    id uuid PRIMARY KEY,
+    owner_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind text NOT NULL CHECK (kind IN ('group','trail','venue')),
+    title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 80),
+    unlock_at timestamptz NOT NULL,
+    steps smallint NOT NULL CHECK (steps BETWEEN 1 AND 3),
+    request_hash bytea NOT NULL CHECK (octet_length(request_hash)=32),
+    code_hash bytea UNIQUE CHECK (octet_length(code_hash)=32),
+    expires_at timestamptz,
+    revoked_at timestamptz,
+    removed_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    CHECK ((kind='venue')=(code_hash IS NOT NULL) AND (kind='venue')=(expires_at IS NOT NULL)),
+    CHECK ((kind='trail')=(steps>1))
+);
+CREATE INDEX IF NOT EXISTS journeys_owner_idx ON journeys(owner_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS journey_stops (
+    journey_id uuid NOT NULL REFERENCES journeys(id) ON DELETE CASCADE,
+    position smallint NOT NULL CHECK (position BETWEEN 1 AND 3),
+    center geography(Point,4326) NOT NULL,
+    radius_m integer NOT NULL CHECK (radius_m BETWEEN 20 AND 500),
+    message text NOT NULL CHECK (char_length(message) BETWEEN 1 AND 1500),
+    PRIMARY KEY (journey_id, position)
+);
+CREATE TABLE IF NOT EXISTS journey_entries (
+    journey_id uuid NOT NULL,
+    recipient_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    position smallint NOT NULL,
+    capsule_id uuid NOT NULL UNIQUE REFERENCES capsules(id) ON DELETE CASCADE,
+    found_at timestamptz,
+    PRIMARY KEY (journey_id, recipient_id, position),
+    FOREIGN KEY (journey_id, position) REFERENCES journey_stops(journey_id, position) ON DELETE CASCADE
+);

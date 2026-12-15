@@ -8,7 +8,7 @@ import { clearSentInvite, renewSentInvite, shareSentInvite } from '@/data/invita
 import type { Invitation } from '@/domain/invitation';
 import { useCapsuleSession } from '@/presentation/auth';
 import { capsuleReviewText } from '@/presentation/draft-editor';
-import { Action, Copy, Group, Loading, Page, Problem } from '@/presentation/ui';
+import { Action, Copy, Group, Heading, Loading, Page, Problem, Tabs } from '@/presentation/ui';
 
 const statusLabels = {
   pending: 'Chờ nhận',
@@ -58,7 +58,7 @@ function InvitationCard({ item, owner }: { item: Invitation; owner?: string }) {
   });
 
   return <Group>
-    <Copy>{item.title}</Copy>
+    <Heading>{item.title}</Heading>
     <Copy>{statusLabels[item.status]}</Copy>
     <Copy>Giờ mở {new Date(item.unlock_at).toLocaleString('vi-VN')}</Copy>
     {item.status === 'pending' && <Copy>Hạn nhận {new Date(item.expires_at).toLocaleString('vi-VN')}</Copy>}
@@ -100,14 +100,14 @@ export default function SentInvitations() {
     <Action label={error ? 'Thử lại' : 'Cập nhật'} subtle disabled={loading}
       onPress={() => void Promise.all([invitations.refetch(), sent.refetch()])} />
     <Action label="Bản nháp trên thiết bị" subtle onPress={() => router.push('/drafts')} />
-    <Action label="Hộp đã chôn" subtle={tab !== 'sent'} onPress={() => setTab('sent')} />
-    <Action label="Lời mời đang quản lý" subtle={tab !== 'invites'} onPress={() => setTab('invites')} />
+    <Action label="Hành trình và mã QR" subtle onPress={() => router.push('/journeys')} />
+    <Tabs labels={['Hộp đã chôn', 'Lời mời']} selected={tab === 'sent' ? 0 : 1} onSelect={(i) => setTab(i === 0 ? 'sent' : 'invites')} />
     {loading && <Loading />}
     <Problem error={error} />
     {tab === 'sent' ? <>
       {sent.isSuccess && sent.data.length === 0 && <Copy>Bạn chưa chôn hộp nào.</Copy>}
       {sent.data?.map((item) => <Group key={item.capsule_id}>
-        <Copy>{item.title}</Copy>
+        <Heading>{item.title}</Heading>
         <Copy>{item.visibility === 'private' ? 'Riêng tư' + (item.recipient_username ? ' · @' + item.recipient_username : '') : 'Công khai'}</Copy>
         <Copy>Giờ mở {new Date(item.unlock_at).toLocaleString('vi-VN')}</Copy>
         {item.invitation_status === 'claimed' && <Copy>Đã nhận lời mời</Copy>}
