@@ -18,6 +18,15 @@
         "APP_VARIANT": "local"
       }
     },
+    "review-lab": {
+      "extends": "preview-lan",
+      "env": {
+        "APP_VARIANT": "local",
+        "EXPO_PUBLIC_API_BASE_URL": "http://localhost:18080",
+        "EXPO_PUBLIC_OIDC_ISSUER": "http://localhost:18081/realms/capsules",
+        "EXPO_PUBLIC_OIDC_CLIENT_ID": "capsule-mobile"
+      }
+    },
     "beta-https": {
       "distribution": "internal",
       "environment": "preview",

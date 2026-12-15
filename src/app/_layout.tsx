@@ -1,15 +1,30 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { router, Stack, usePathname, useRootNavigationState } from 'expo-router';
+import { router, Stack, usePathname, useRootNavigationState, type ErrorBoundaryProps } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import '@/global.css';
 import '@/data/nearby-alerts';
 import { pendingInvite } from '@/data/invitations';
-import { AuthGate } from '@/presentation/auth';
+import { AuthGate, useCapsuleSession } from '@/presentation/auth';
 import { NotificationRoutes } from '@/presentation/notification-routes';
+import { Action, Copy, Page, Title } from '@/presentation/ui';
 
 export const unstable_settings = { anchor: 'index' };
+
+function ScreenFailure({ retry }: ErrorBoundaryProps) {
+  const { api } = useCapsuleSession();
+  useEffect(() => {
+    // Count a render failure only. Never forward the exception, route or screen data.
+    void api.reportCrash().catch(() => undefined);
+  }, [api]);
+  return <Page>
+    <Title>Không hiển thị được màn hình</Title>
+    <Copy>Hãy thử tải lại hoặc quay lại trang chính.</Copy>
+    <Action label="Tải lại" onPress={() => void retry()} />
+    <Action label="Về trang chính" subtle onPress={() => router.replace('/')} />
+  </Page>;
+}
 
 function OpenPendingInvite() {
   const ready = Boolean(useRootNavigationState()?.key);
@@ -31,7 +46,7 @@ function OpenPendingInvite() {
 function Routes() {
   const [query] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 5_000 } } }));
   return <QueryClientProvider client={query}>
-    <Stack screenOptions={{
+    <Stack unstable_screenErrorBoundary={ScreenFailure} screenOptions={{
       headerStyle: { backgroundColor: '#F4F7F1' },
       headerTintColor: '#102F28',
       headerShadowVisible: false,

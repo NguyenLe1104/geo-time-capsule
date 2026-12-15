@@ -14,9 +14,10 @@ type ReadinessChecker interface {
 }
 
 type API struct {
-	UseCases  capsule.Service
-	Verifier  TokenVerifier
-	Readiness ReadinessChecker
+	UseCases     capsule.Service
+	Verifier     TokenVerifier
+	Readiness    ReadinessChecker
+	SupportEmail string
 }
 
 type response struct {
@@ -54,6 +55,7 @@ func (a API) Handler() http.Handler {
 	mux.HandleFunc("GET /readyz", a.handleReady)
 	mux.HandleFunc("GET /invite", handleInvitationPage)
 	mux.HandleFunc("GET /invite.js", handleInvitationScript)
+	a.registerSafety(mux)
 	mux.HandleFunc("GET /v1/me", a.authorize(a.handleMe))
 	mux.HandleFunc("GET /v1/recipients/{username}", a.authorize(a.handleRecipient))
 	mux.HandleFunc("POST /v1/capsules", a.authorize(a.handleCreateDraft))

@@ -6,6 +6,11 @@ import (
 )
 
 type Repository interface {
+	RequestDeletion(ctx context.Context, user string) error
+	ReportCapsule(ctx context.Context, user, id, reason string) error
+	BlockSender(ctx context.Context, user, id string) error
+	Reports(ctx context.Context) ([]Report, error)
+	ResolveReport(ctx context.Context, user, id, decision string) error
 	Account(ctx context.Context, issuer, subject, username string) (User, error)
 	Recipient(ctx context.Context, username string) (User, error)
 	SaveDraft(ctx context.Context, owner string, draft Draft) error

@@ -139,7 +139,27 @@ export function restoreNotificationDevice(api: CapsuleAPI, owner: string) {
   });
 }
 
+export async function forgetDeletedDevice(api: CapsuleAPI, owner: string) {
+  signedOut.add(api);
+  if (ownerInApp === owner) setNotificationViewer();
+  storage.remove(owner);
+  const cleanup = enqueue(async () => {
+    const previous = await registration();
+    if (previous?.owner === owner) await forget(previous);
+  });
+  // An in-flight FCM registration must not keep a deleted account signed in.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([cleanup, new Promise<void>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Chưa dọn xong thông báo trên máy.')), 2500);
+    })]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function releaseNotificationDevice(api: CapsuleAPI) {
+  if (signedOut.has(api)) return;
   const owner = ownerInApp;
   signedOut.add(api);
   setNotificationViewer();

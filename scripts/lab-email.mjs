@@ -1,0 +1,100 @@
+// Browser-only QA. Install playwright-core outside the project, set NODE_PATH.
+import { createRequire } from 'node:module';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import assert from 'node:assert/strict';
+import { adminAPI, issuer } from './lab-access.mjs';
+import { eraseIdentity } from './erase-identity.mjs';
+import { login, request } from './smoke.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright-core');
+const admin = await adminAPI();
+const username = 'qareg' + randomBytes(6).toString('hex');
+const address = username + '@example.test';
+const password = () => randomBytes(24).toString('base64url');
+const initial = password(), replacement = password();
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+let step = 'start';
+async function start() {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  const options = new URLSearchParams({
+    client_id: 'capsule-mobile', redirect_uri: 'com.geotimecapsule.app://oauthredirect',
+    response_type: 'code', scope: 'openid profile', state: randomUUID(),
+    code_challenge_method: 'S256', code_challenge: createHash('sha256').update(password()).digest('base64url'),
+  });
+  await page.goto(issuer + '/protocol/openid-connect/auth?' + options);
+  return page;
+}
+
+const seen = new Set();
+async function mailLink() {
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const base = 'http://127.0.0.1:18025/api/v1/';
+    const inbox = await (await fetch(base + 'messages')).json();
+    const letter = inbox.messages.find((m) => !seen.has(m.ID) && m.To.some((to) => to.Address === address));
+    if (letter) {
+      seen.add(letter.ID);
+      const content = await (await fetch(base + 'message/' + letter.ID)).json();
+      const link = content.HTML.match(/href="([^"]+login-actions[^"]+)"/)?.[1]?.replaceAll('&amp;', '&');
+      assert.ok(link?.startsWith(issuer + '/login-actions/'));
+      return link;
+    }
+    await delay(400);
+  }
+  throw Error('missing email');
+}
+async function setPassword(page, value) {
+  await page.locator('#password-new').fill(value);
+  await page.locator('#password-confirm').fill(value);
+  await page.locator('form [type=submit]').last().click();
+  await delay(800);
+}
+let page;
+try {
+  page = await start();
+  step = 'registration';
+  await page.locator('a[href*="registration"]').first().click();
+  for (const [id, value] of Object.entries({ username, firstName: 'Review', lastName: 'QA', email: address })) {
+    await page.locator('#' + id).fill(value);
+  }
+  if (await page.locator('#password').count()) {
+    await page.locator('#password').fill(initial);
+    await page.locator('#password-confirm').fill(initial);
+  }
+  await page.locator('form [type=submit]').last().click();
+  step = 'verification';
+  const verification = await mailLink();
+  step = 'open verification email';
+  await page.goto(verification).catch((error) => {
+    if (!error.message.includes('ERR_ABORTED')) throw error;
+  });
+  await delay(650);
+  if (await page.locator('#password-new').count()) await setPassword(page, initial);
+  step = 'verified PKCE';
+  const [user] = await admin('/users?exact=true&username=' + username);
+  assert.ok(user.emailVerified);
+  const profile = await request(await login(username, initial), '/v1/me');
+  console.log('Verified lab email and first PKCE login.');
+  page = await start();
+  step = 'password reset';
+  await page.locator('a[href*="reset-credentials"]').first().click();
+  await page.locator('#username').fill(username);
+  await page.locator('form [type=submit]').last().click();
+  await page.goto(await mailLink());
+  await setPassword(page, replacement);
+  step = 'second PKCE';
+  const token = await login(username, replacement);
+  assert.equal((await request(token, '/v1/me')).id, profile.id);
+  await assert.rejects(login(username, initial));
+  console.log('Password reset via Mailpit passed. Old password rejected, same application identity.');
+  step = 'clean temporary account';
+  await request(token, '/v1/account/deletion', { confirm: 'DELETE' }, 202);
+  assert.ok(await eraseIdentity(user.id, true));
+} catch (e) {
+  console.error(String(e.name), String(e.message).split('\n')[0].replace(/http\S+/g, '[url]').slice(0,80), await page?.title().catch(() => ''));
+  console.error('Lab browser failed at ' + step, await page?.locator('input,button').evaluateAll((list) => list.map((el) => el.id || el.type)).catch(() => []));
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}

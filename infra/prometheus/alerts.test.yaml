@@ -1,0 +1,44 @@
+rule_files: [alerts.yaml]
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="capsule-api"}'
+        values: '0x12'
+      - series: 'capsule_http_requests_total{result="server_error"}'
+        values: '0+1x12'
+      - series: 'capsule_mobile_render_errors_total'
+        values: '0 0 1x10'
+      - series: 'capsule_media_erasure_failures_total'
+        values: '0 1x11'
+      - series: 'capsule_outbox_oldest_seconds'
+        values: '130x12'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: CapsuleMobileRenderError
+        exp_alerts:
+          - exp_labels: { severity: warning }
+      - eval_time: 2m
+        alertname: CapsuleServerErrors
+        exp_alerts:
+          - exp_labels: { severity: warning }
+      - eval_time: 2m
+        alertname: CapsuleErasureFailed
+        exp_alerts:
+          - exp_labels: { severity: critical }
+      - eval_time: 2m
+        alertname: CapsuleOutboxStalled
+        exp_alerts:
+          - exp_labels: { severity: critical }
+      - eval_time: 2m
+        alertname: CapsuleServiceUnavailable
+        exp_alerts:
+          - exp_labels: { job: capsule-api, severity: critical }
+  - interval: 15s
+    input_series:
+      - series: 'capsule_mobile_render_errors_total'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: CapsuleMobileRenderError
+        exp_alerts: []

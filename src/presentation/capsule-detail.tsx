@@ -11,6 +11,7 @@ import { APIError } from '@/data/api';
 import { currentLocation, LocationPermissionError } from '@/data/location';
 import type { InboxItem, Point } from '@/domain/capsule';
 import { useCapsuleSession } from '@/presentation/auth';
+import { CapsuleSafety } from '@/presentation/capsule-safety';
 import { Action, Copy, Group, Loading, Page, Problem, Title } from '@/presentation/ui';
 
 function Radar({ bearing, distance }: { bearing: number; distance: number }) {
@@ -122,7 +123,7 @@ export function CapsuleDetail({ id }: { id: string }) {
     },
   });
   const content = useQuery({
-    queryKey: ['content', id], queryFn: () => api.content(id), enabled: opened, staleTime: 40_000,
+    queryKey: ['content', id], queryFn: () => api.content(id), enabled: opened, refetchOnMount: 'always',
   });
   const refetchContent = content.refetch;
   useFocusEffect(useCallback(() => {
@@ -132,6 +133,14 @@ export function CapsuleDetail({ id }: { id: string }) {
   const [failedPhoto, setFailedPhoto] = useState(0);
   const error = trackingError ?? unlock.error ?? radar.error;
   const opensAt = opening.data && new Date(opening.data.unlock_at).toLocaleString('vi-VN');
+
+  const denied = [opening.error, content.error].find((failure) => failure instanceof APIError &&
+    ['not_found', 'locked', 'unauthorized', 'account_deleted'].includes(failure.code));
+  if (denied) return <Page>
+    <Title>Mở hộp</Title>
+    <Problem error={denied} />
+    <Action label="Về trang chính" onPress={() => router.dismissTo('/')} />
+  </Page>;
 
   return <Page>
     {!opening.data ? <>
@@ -146,6 +155,7 @@ export function CapsuleDetail({ id }: { id: string }) {
         key={content.dataUpdatedAt}
         accessibilityLabel="Ảnh kỷ niệm"
         source={content.data.photo_url}
+        cachePolicy="none"
         contentFit="contain"
         onError={() => setFailedPhoto(content.dataUpdatedAt)}
         style={{ width: '100%', height: 300, borderRadius: 14 }}
@@ -193,5 +203,6 @@ export function CapsuleDetail({ id }: { id: string }) {
       <Problem error={error ?? opening.error} />
     </>}
     <Text accessibilityLiveRegion="polite">{content.data ? 'Hộp đã mở' : ''}</Text>
+    {opening.data && <CapsuleSafety id={id} sender={content.data?.sender_username} />}
   </Page>;
 }

@@ -1,5 +1,7 @@
 # Geo-fenced Time Capsule
 
+[Hướng dẫn lab và vận hành buổi 36–45](docs/RELEASE_RUNBOOK.md) · [Hồ sơ Android review](docs/STORE_REVIEW.md). Với realm lab cũ, chạy `docker compose up -d mailpit` và `node scripts/lab-access.mjs` để thử tạo tài khoản qua email nội bộ.
+
 Ứng dụng React Native cho phép chôn lời nhắn, ảnh và audio, sau đó mở bằng hai điều kiện vị trí và thời gian. Backend Go chạy cùng Keycloak, PostgreSQL/PostGIS, Redis GEO, Asynq, Kafka, MinIO, Prometheus và Grafana.
 
 Nếu tiếp tục dự án từ một bản clone mới, đọc [kế hoạch tổng thể](PROJECT_PLAN.md) để nắm mục tiêu và kiến trúc, rồi xem [trạng thái bàn giao](PROJECT_STATUS.md) để chọn bước tiếp theo.

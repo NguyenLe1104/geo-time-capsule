@@ -8,9 +8,12 @@ import { cardSchema, contentSchema, entrySchema, idSchema, inboxItemSchema, rada
 import { invitationSchema, inviteReceiptSchema } from '@/domain/invitation';
 import { meetupDetailSchema, meetupSchema, type MeetupNote, type MeetupRequest } from '@/domain/meetup';
 import type { NotificationDevice } from '@/domain/notifications';
+import { deletionSchema, safetyResultSchema, type ReportReason } from '@/domain/safety';
 import { accessToken, sessionRevision } from './session';
 
 const messages: Record<string, string> = {
+  rate_limited: 'Bạn đã gửi nhiều lời mời. Hãy đợi một phút rồi thử lại.',
+  account_deleted: 'Tài khoản đã yêu cầu xóa. Hãy đăng xuất hoặc đổi tài khoản.',
   unauthorized: 'Phiên hết hạn. Hãy đăng nhập lại.',
   not_found: 'Không tìm thấy hộp hoặc người nhận.',
   invalid_request: 'Kiểm tra dữ liệu đã nhập.',
@@ -68,6 +71,10 @@ export function createAPI(discovery: DiscoveryDocument) {
 
   return {
     me: () => request('/me', userSchema),
+    requestDeletion: (confirm: 'DELETE') => request('/account/deletion', deletionSchema, { confirm }),
+    reportCapsule: (id: string, reason: ReportReason) => request('/capsules/' + id + '/report', safetyResultSchema, { reason }),
+    blockSender: (id: string) => request('/capsules/' + id + '/block', safetyResultSchema, {}),
+    reportCrash: () => request('/diagnostics/crash', safetyResultSchema, {}),
     recipient: (username: string) => request('/recipients/' + encodeURIComponent(username), userSchema),
     create: (draft: Draft) => request('/capsules', idSchema, draft),
     discardDraft: (id: string) => request('/capsules/' + id + '/discard', idSchema, {}),

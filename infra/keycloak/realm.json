@@ -2,7 +2,11 @@
   "realm": "capsules",
   "enabled": true,
   "sslRequired": "none",
-  "registrationAllowed": false,
+  "registrationAllowed": true,
+  "verifyEmail": true,
+  "resetPasswordAllowed": true,
+  "bruteForceProtected": true,
+  "smtpServer": { "host": "mailpit", "port": "1025", "from": "accounts@example.test" },
   "loginWithEmailAllowed": false,
   "clients": [
     {

@@ -127,3 +127,57 @@ CREATE TABLE IF NOT EXISTS meetup_notes (
     visited_at timestamptz,
     PRIMARY KEY (meetup_id, user_id)
 );
+
+ALTER TABLE capsules ADD COLUMN IF NOT EXISTS removed_at timestamptz;
+
+CREATE TABLE IF NOT EXISTS sender_blocks (
+    recipient_id uuid REFERENCES users(id) ON DELETE CASCADE,
+    sender_id uuid REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (recipient_id, sender_id),
+    CHECK (recipient_id <> sender_id)
+);
+
+CREATE TABLE IF NOT EXISTS capsule_reports (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    capsule_id uuid NOT NULL REFERENCES capsules(id) ON DELETE CASCADE,
+    reporter_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    reason text NOT NULL CHECK (reason IN ('spam','abuse','other')),
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    decision text CHECK (decision IN ('remove','dismiss')),
+    resolved_at timestamptz,
+    operator_id uuid REFERENCES users(id) ON DELETE SET NULL,
+    UNIQUE (capsule_id, reporter_id)
+);
+CREATE INDEX IF NOT EXISTS reports_pending_idx ON capsule_reports(created_at,id) WHERE decision IS NULL;
+
+CREATE TABLE IF NOT EXISTS invitation_attempts (
+    sender_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    issued_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS invitation_attempts_idx ON invitation_attempts(sender_id,issued_at);
+
+CREATE OR REPLACE FUNCTION can_contact(sender uuid, recipient uuid) RETURNS boolean
+LANGUAGE SQL STABLE AS $$
+    SELECT NOT EXISTS (SELECT FROM sender_blocks WHERE sender_id=sender AND recipient_id=recipient)
+$$;
+
+CREATE OR REPLACE FUNCTION visible_capsules(viewer uuid) RETURNS SETOF capsules
+LANGUAGE SQL STABLE AS $$
+    SELECT c.* FROM capsules c
+    WHERE c.sealed_at IS NOT NULL AND c.removed_at IS NULL
+      AND (c.visibility='public' OR c.recipient_id=viewer)
+      AND can_contact(c.owner_id,viewer)
+$$;
+
+-- No FK back to users. Both queues must survive deletion and worker restarts.
+CREATE TABLE IF NOT EXISTS deleted_accounts (
+    fingerprint bytea PRIMARY KEY,
+    subject text,
+    requested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    completed_at timestamptz
+);
+CREATE TABLE IF NOT EXISTS media_erasure (
+    object_key text PRIMARY KEY,
+    requested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    retry_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);

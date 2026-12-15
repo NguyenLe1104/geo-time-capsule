@@ -1,5 +1,14 @@
 # Geo-fenced Time Capsule — bàn giao để làm tiếp
 
+## Mốc 15/12/2026 · Buổi 36–45
+
+- `verify.ps1 -Smoke -Export` qua 9/9 sau khi sửa 3 chú thích Go. Qua 24 ca mobile và 2 ca Android vitals mô phỏng. OpenAPI đọc được bằng js-yaml.
+- Chrome trên máy phát triển và Mailpit đã thử đăng ký, xác minh, đặt lại mật khẩu, từ chối mật khẩu cũ và giữ nguyên ID ứng dụng sau PKCE.
+- `node scripts/release-lab.mjs` qua hai lần. Lần cuối đối chiếu và xóa ba danh tính thử bằng công cụ vận hành. Ảnh MinIO có hai phiên bản đã biến mất, link đã ký và token cũ không dùng được. Báo cáo chỉ lộ bốn trường cho operator. Đã thử 404 cho người ngoài, xử lý trùng, quyết định mâu thuẫn, chặn trước khi chôn và 20 mã được cấp trong 26 yêu cầu.
+- Khôi phục lab vào DB tạm khớp nội dung 7 bảng ứng dụng và 4 bảng Keycloak. MinIO khớp SHA-256 từng tệp, 40 tệp metadata. Canary riêng đổi image 8720c1bc9137 → 34b33341be2a → 8720c1bc9137 → 34b33341be2a, mỗi lần đều qua readyz. Không chuyển traffic thật về bản cũ.
+- Promtool kiểm tra cấu hình và 5 luật. Prometheus báo `CapsuleMobileRenderError` ở trạng thái firing khi gửi tín hiệu giả lập. Compose production render với biến giả và từ chối thiếu khóa. Chưa triển khai production.
+- [Hướng dẫn vận hành](docs/RELEASE_RUNBOOK.md) · [APK, tài khoản và checklist phát hành](docs/STORE_REVIEW.md). Chưa có kết quả người dùng thật để chốt UI.
+
 Cập nhật ngày **14/12/2026**. Tuần 6–7 đã có **Hẹn mở ở hai nơi**. Lab và beta HTTPS đã qua smoke test từ lời mời đến khi cả hai đọc được lời nhắn. Push Android còn cần cấu hình Firebase. Nghiệm thu ngoài thực địa, qua hai mạng và với người dùng thật vẫn đang chờ thiết bị và người thử.
 
 [PROJECT_PLAN.md](PROJECT_PLAN.md) lưu mục tiêu, kiến trúc, lộ trình đầy đủ và câu nhắc để bắt đầu phiên AI mới trên máy khác.

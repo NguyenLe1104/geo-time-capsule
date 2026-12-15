@@ -41,6 +41,7 @@ function device() {
     'react-native': { Platform: { OS: 'android' } },
     'react-native-mmkv': { createMMKV: () => ({
       getString: (key) => preferences.get(key), set: (key, value) => preferences.set(key, value),
+      remove: (key) => preferences.delete(key),
     }) },
     'expo-secure-store': {
       getItemAsync: async () => JSON.stringify(state.stored),
@@ -147,7 +148,7 @@ test('notification client forwards cancellation and skips retries after cancella
   const { createAPI } = load('data/api.ts', {
     'expo/fetch': {}, 'expo-file-system': {}, zod: { z }, './session': session,
     '@/core/config/env': { env: { EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid' } },
-    '@/domain/capsule': {}, '@/domain/invitation': {}, '@/domain/meetup': {},
+    '@/domain/capsule': {}, '@/domain/invitation': {}, '@/domain/meetup': {}, '@/domain/safety': {},
   });
   const controller = new AbortController();
   const send = t.mock.method(globalThis, 'fetch', async (_, init) => {
@@ -212,7 +213,7 @@ function screen(file, name, extra = {}, initialError = new Error('old')) {
     },
     'expo-router': { useFocusEffect: (effect) => effects.push(effect) },
     'react-native': { StyleSheet: { create: (styles) => styles } },
-    './auth': auth, '@/presentation/auth': auth, './ui': ui, '@/presentation/ui': ui,
+    './auth': auth, '@/presentation/auth': auth, './ui': ui, '@/presentation/ui': ui, '@/presentation/capsule-safety': {},
     '@/data/api': { APIError: Error }, '@/data/location': { LocationPermissionError: Error },
     'expo-audio': {}, 'expo-image': {}, 'expo-location': {}, 'react-native-reanimated': {},
     '@/domain/local-draft': {}, '@/data/draft-media': {}, '@/data/polaroid': { PhotoLibraryPermissionError: Error },
@@ -302,7 +303,7 @@ test('manual content reload resets AudioLink while a play request leaves its key
   assert.notEqual(player().key, before);
 });
 
-for (const [file, component, count] of [['meetup', 'SealNote', 2], ['polaroid', 'PolaroidEditor', 3],
+for (const [file, component, count] of [['meetup', 'SealNote', 2], ['polaroid', 'PolaroidEditor', 3], ['capsule-safety', 'CapsuleSafety', 2],
   ['capsule-detail', 'CapsuleDetail', 2]]) {
   test(component + ' clears stale errors on every sibling action', async () => {
     for (let i = 0; i < count; i++) {
@@ -316,3 +317,147 @@ for (const [file, component, count] of [['meetup', 'SealNote', 2], ['polaroid', 
     }
   });
 }
+
+test('deleting an account only clears its own push settings and registration', async () => {
+  for (const owner of [alice, bob]) {
+    const { push, state, api } = device();
+    await push.forgetDeletedDevice(api, owner);
+    await push.releaseNotificationDevice(api);
+    assert.deepEqual(state.calls, []);
+    assert.deepEqual(push.notificationOptions(owner), off);
+    assert.deepEqual(push.notificationOptions(owner === alice ? bob : alice), enabled);
+    assert.deepEqual(state.stored, owner === alice ? undefined : { owner: alice, token });
+  }
+});
+
+test('local deletion removes corrupt drafts and photo/audio directory for one validated owner', () => {
+  const keys = new Set([alice + '.corrupt', alice + '.' + bob, bob + '.' + alice]);
+  const removed = [];
+  const { removeAccountDrafts } = load('data/drafts.ts', {
+    zod: { z }, 'expo-crypto': {}, '@/domain/local-draft': {}, './invitations': {}, './api': {},
+    'react-native-mmkv': { createMMKV: () => ({ getAllKeys: () => [...keys], remove: (key) => keys.delete(key) }) },
+    'expo-file-system': {
+      Paths: { document: 'private' },
+      Directory: class {
+        constructor(...segments) { this.segments = segments; this.exists = true; }
+        delete() { removed.push(this.segments); }
+      },
+    },
+  });
+  assert.throws(() => removeAccountDrafts('../'));
+  assert.equal(keys.size, 3);
+  removeAccountDrafts(alice);
+  assert.deepEqual([...keys], [bob + '.' + alice]);
+  assert.deepEqual(removed, [['private', 'capsule-drafts', alice]]);
+});
+
+test('cleanup waits for accepted deletion or a confirmed deleted account after a lost response', async () => {
+  class APIError extends Error { code = 'account_deleted'; }
+  for (const outcome of ['ok', 'denied', 'lost', 'cleanup-error']) {
+    const cleaned = [];
+    const { requestAccountDeletion } = load('data/account-deletion.ts', {
+      './api': { APIError },
+      './invitations': {
+        pendingInvite: async () => 'pending', clearPendingInvite: async (id) => cleaned.push(id),
+        clearSentInvite: async (id) => cleaned.push(id),
+      },
+      './drafts': { removeAccountDrafts(owner) {
+        cleaned.push('drafts-' + owner);
+        if (outcome === 'cleanup-error') throw new Error('filesystem failure');
+      } },
+      './push': { forgetDeletedDevice: async (_, owner) => cleaned.push('push-' + owner) },
+    });
+    const api = {
+      invitations: async () => [{ capsule_id: 'sent' }],
+      requestDeletion: async (confirmation) => {
+        assert.equal(confirmation, 'DELETE');
+        assert.deepEqual(cleaned, []);
+        if (outcome === 'lost' || outcome === 'denied') throw new Error('failure');
+        return { status: 'pending' };
+      },
+      me: async () => {
+        if (outcome === 'lost') throw new APIError();
+        return { id: alice };
+      },
+    };
+    if (outcome === 'denied') {
+      await assert.rejects(requestAccountDeletion(api, alice), /failure/);
+      assert.deepEqual(cleaned, []);
+      continue;
+    }
+    assert.deepEqual(await requestAccountDeletion(api, alice), { cleared: outcome !== 'cleanup-error' });
+    assert.deepEqual(cleaned.sort(), ['drafts-' + alice, 'pending', 'push-' + alice, 'sent']);
+  }
+});
+
+test('blocking needs confirmation and clears cached boxes on success, preserving the profile', async () => {
+  const calls = [];
+  let actions;
+  const api = { blockSender: async (id) => calls.push(id), reportCapsule: async (...args) => calls.push(args) };
+  const view = screen('capsule-safety', 'CapsuleSafety', {
+    './auth': { useCapsuleSession: () => ({ api }) },
+    'expo-router': { router: { dismissTo: (path) => calls.push(path) } },
+    'react-native': { Alert: { alert: (_, __, options) => { actions = options; } } },
+    '@tanstack/react-query': {
+      useQueryClient: () => ({ resetQueries({ predicate }) {
+        for (const key of ['content', 'opening', 'inbox', 'nearby', 'passport', 'meetups', 'profile']) {
+          assert.equal(predicate({ queryKey: [key] }), key !== 'profile');
+        }
+        calls.push('reset');
+      } }),
+      useQuery: () => ({ data: { username: 'alice' } }),
+      useMutation: (options) => ({ mutate: async (value) => {
+        await options.mutationFn(value);
+        options.onSuccess?.();
+      } }),
+    },
+  });
+  assert.equal(view.render({ id: bob, sender: 'alice' }), null);
+  const buttons = view.render({ id: bob, sender: 'bob' }).props.children;
+  buttons[0].props.onPress();
+  const options = view.render({ id: bob, sender: 'bob' }).props.children[0].props.children[1];
+  await options[1].props.onPress();
+  assert.deepEqual(calls, [[bob, 'abuse']]);
+  buttons[1].props.onPress();
+  assert.equal(actions[0].style, 'cancel');
+  assert.equal(calls.length, 1);
+  await actions[1].onPress();
+  assert.deepEqual(calls, [[bob, 'abuse'], bob, 'reset', '/']);
+});
+
+test('an OAuth callback leaves the invitation intact for the next authenticated layout', async () => {
+  const capsule = load('domain/capsule.ts', { zod: { z } });
+  const invitation = load('domain/invitation.ts', { zod: { z }, './capsule': capsule });
+  const stored = new Map();
+  const data = load('data/invitations.ts', {
+    '@/domain/invitation': invitation, '@/core/config/env': {}, 'react-native': {}, 'expo-crypto': {},
+    'expo-secure-store': {
+      getItemAsync: async (key) => stored.get(key),
+      setItemAsync: async (key, value) => stored.set(key, value),
+      deleteItemAsync: async (key) => stored.delete(key),
+    },
+  });
+  const { redirectSystemPath } = load('app/+native-intent.tsx', {
+    '@/data/invitations': data, '@/domain/invitation': invitation,
+  });
+  const pushed = [];
+  const restore = load('app/_layout.tsx', {
+    '@/global.css': {}, '@/data/nearby-alerts': {}, '@/data/invitations': data,
+    '@/presentation/auth': {}, '@/presentation/ui': {}, '@/presentation/notification-routes': {},
+    '@tanstack/react-query': {}, 'react-native-safe-area-context': {}, 'react/jsx-runtime': jsx,
+    react: { useEffect: (effect) => effect(), useRef: (current) => ({ current }) },
+    'expo-router': {
+      useRootNavigationState: () => ({ key: 'ready' }), usePathname: () => '/',
+      router: { push: (route) => pushed.push(route) },
+    },
+  }, 'OpenPendingInvite');
+  await redirectSystemPath({ path: invitation.invitationLink(alice), initial: true });
+  assert.equal(await redirectSystemPath({ path: 'com.geotimecapsule.app://oauthredirect', initial: false }), '/');
+  restore();
+  await setImmediate();
+  assert.deepEqual(pushed, [{ pathname: '/invite', params: { code: alice } }]);
+  await data.clearPendingInvite(alice);
+  restore();
+  await setImmediate();
+  assert.equal(pushed.length, 1);
+});

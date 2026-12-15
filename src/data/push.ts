@@ -9,3 +9,4 @@ export async function saveNotificationOptions(_api: CapsuleAPI, _owner: string, 
 }
 export async function restoreNotificationDevice(_api: CapsuleAPI, _owner: string) { return false; }
 export async function releaseNotificationDevice(_api: CapsuleAPI) {}
+export async function forgetDeletedDevice(_api: CapsuleAPI, _owner: string) {}

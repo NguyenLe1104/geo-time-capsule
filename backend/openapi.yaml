@@ -7,6 +7,184 @@ servers:
 security:
   - bearer: []
 paths:
+  /privacy:
+    get:
+      security: []
+      responses:
+        '200':
+          description: Public privacy page
+          content:
+            text/html:
+              schema: { type: string }
+  /support:
+    get:
+      security: []
+      responses:
+        '200':
+          description: Public support page
+          content:
+            text/html:
+              schema: { type: string }
+  /delete-account:
+    get:
+      security: []
+      responses:
+        '200':
+          description: Public delete-account page
+          content:
+            text/html:
+              schema: { type: string }
+  /v1/operator/reports:
+    get:
+      operationId: pendingReports
+      description: Requires the capsule-moderator realm role. Oldest 100 pending reports. No message, sender, reporter, location or media.
+      responses:
+        '200':
+          description: Pending reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [id, capsule_id, reason, created_at]
+                  properties:
+                    id: { type: string, format: uuid }
+                    capsule_id: { type: string, format: uuid }
+                    reason: { type: string, enum: [spam, abuse, other] }
+                    created_at: { type: string, format: date-time }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/account/deletion:
+    post:
+      operationId: requestDeletion
+      description: Revokes access and deletes application records. External cleanup is asynchronous. Further authenticated requests return 403 account_deleted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [confirm]
+              properties:
+                confirm: { type: string, enum: [DELETE] }
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status: { const: pending }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/capsules/{id}/report:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: reportCapsule
+      description: One report per visible capsule and reporter. The first reason is retained.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, enum: [spam, abuse, other] }
+      responses:
+        '200':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status: { const: ok }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/capsules/{id}/block:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: blockSender
+      description: Block the sender of a visible capsule.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status: { const: ok }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/operator/reports/{id}/resolve:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: resolveReport
+      description: Requires capsule-moderator. Conflicting resolutions return 409. Removal hides the capsule.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [remove, dismiss] }
+      responses:
+        '200':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status: { const: ok }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/diagnostics/crash:
+    post:
+      operationId: countRenderError
+      description: Count one render failure without diagnostic payload.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status: { const: ok }
+        default: { $ref: '#/components/responses/Error' }
   /livez:
     get:
       operationId: live
@@ -288,7 +466,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     post:
       operationId: createInvitation
-      description: Save a private draft and its invitation atomically. Retrying with the same draft ID, payload and code preserves the original expiration.
+      description: At most 20 new codes per sender in one rolling minute including rotations (429 rate_limited). Save a private draft and its invitation atomically. Retrying with the same draft ID, payload and code preserves the original expiration.
       requestBody:
         required: true
         content:
@@ -343,7 +521,7 @@ paths:
       - $ref: '#/components/parameters/ID'
     post:
       operationId: renewInvitation
-      description: Replace a pending, expired or revoked invitation code for an unsealed draft and set a new 72-hour claim window. A live claim must first be revoked.
+      description: Shares the creation rate limit (429 rate_limited). Replace a pending, expired or revoked invitation code for an unsealed draft and set a new 72-hour claim window. A live claim must first be revoked.
       requestBody:
         $ref: '#/components/requestBodies/InvitationCode'
       responses:

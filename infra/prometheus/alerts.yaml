@@ -1,0 +1,21 @@
+groups:
+  - name: capsule
+    interval: 15s
+    rules:
+      - alert: CapsuleServiceUnavailable
+        expr: up{job=~"capsule-api|capsule-worker"} == 0
+        for: 1m
+        labels: { severity: critical }
+      - alert: CapsuleServerErrors
+        expr: sum(increase(capsule_http_requests_total{result="server_error"}[5m])) >= 3
+        labels: { severity: warning }
+      - alert: CapsuleMobileRenderError
+        expr: sum(increase(capsule_mobile_render_errors_total[5m])) > 0
+        labels: { severity: warning }
+      - alert: CapsuleOutboxStalled
+        expr: capsule_outbox_oldest_seconds > 120
+        for: 1m
+        labels: { severity: critical }
+      - alert: CapsuleErasureFailed
+        expr: sum(increase(capsule_media_erasure_failures_total[5m])) > 0
+        labels: { severity: critical }

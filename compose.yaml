@@ -5,6 +5,7 @@ x-app: &app
   build: ./backend
   environment: &app-env
     DATABASE_URL: postgres://capsule:${POSTGRES_PASSWORD:-capsule-local}@postgres:5432/capsule?sslmode=disable
+    SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@example.test}
     OIDC_ISSUER: http://${CAPSULE_HOST:-localhost}:18081/realms/capsules
     OIDC_JWKS_URL: http://keycloak:8080/realms/capsules/protocol/openid-connect/certs
     REDIS_GEO_URL: redis://redis-geo:6379/0
@@ -40,6 +41,10 @@ services:
     command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory-policy", "noeviction"]
     volumes:
       - redis-jobs:/data
+  mailpit:
+    image: axllent/mailpit:v1.27.8
+    ports:
+      - "127.0.0.1:18025:8025"
   keycloak:
     image: quay.io/keycloak/keycloak:26.6.1
     command: ["start-dev", "--import-realm"]
@@ -175,6 +180,7 @@ services:
     image: prom/prometheus:v3.5.1
     volumes:
       - ./infra/prometheus/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/prometheus/alerts.yaml:/etc/prometheus/alerts.yaml:ro
       - prometheus:/prometheus
   grafana:
     image: grafana/grafana:12.1.1
