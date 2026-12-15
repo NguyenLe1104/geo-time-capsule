@@ -6,7 +6,8 @@ import (
 )
 
 type Repository interface {
-	RequestDeletion(ctx context.Context, user string) error
+	RequestDeletion(ctx context.Context, user string, receiptHash []byte) error
+	DeletionConfirmed(ctx context.Context, hash [32]byte) (bool, error)
 	ReportCapsule(ctx context.Context, user, id, reason string) error
 	BlockSender(ctx context.Context, user, id string) error
 	Reports(ctx context.Context) ([]Report, error)

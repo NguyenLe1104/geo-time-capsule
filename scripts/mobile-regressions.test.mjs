@@ -351,43 +351,159 @@ test('local deletion removes corrupt drafts and photo/audio directory for one va
   assert.deepEqual(removed, [['private', 'capsule-drafts', alice]]);
 });
 
-test('cleanup waits for accepted deletion or a confirmed deleted account after a lost response', async () => {
-  class APIError extends Error { code = 'account_deleted'; }
-  for (const outcome of ['ok', 'denied', 'lost', 'cleanup-error']) {
-    const cleaned = [];
-    const { requestAccountDeletion } = load('data/account-deletion.ts', {
-      './api': { APIError },
+test('delayed push registration cannot repopulate deleted preferences', async () => {
+  const { state, push } = device();
+  const sent = Promise.withResolvers();
+  const returnResponse = Promise.withResolvers();
+  const api = { notificationDevice: async () => { sent.resolve(); await returnResponse.promise; } };
+  const restoring = push.restoreNotificationDevice(api, alice);
+  await sent.promise;
+  const clearing = push.forgetDeletedDevice(api, alice);
+  assert.deepEqual(push.notificationOptions(alice), off);
+  returnResponse.resolve();
+  await Promise.all([restoring, clearing]);
+  assert.deepEqual(push.notificationOptions(alice), off);
+  assert.equal(state.stored, undefined);
+  assert.deepEqual(push.notificationOptions(bob), enabled);
+});
+
+function deletionDevice() {
+  const receipt = '00000000-0000-4000-8000-000000000003';
+  const sent = '00000000-0000-4000-8000-000000000004';
+  const pending = '00000000-0000-4000-8000-000000000005';
+  const index = new Map();
+  const secure = new Map();
+  const state = { confirmed: false, offline: false, failFiles: false, lost: false, posts: 0, cleaned: [] };
+  const secureStore = {
+    getItemAsync: async (key) => secure.get(key),
+    setItemAsync: async (key, value) => secure.set(key, value),
+    deleteItemAsync: async (key) => secure.delete(key),
+  };
+  function restart() {
+    const session = load('data/session.ts', {
+      'expo-secure-store': secureStore, '@/core/config/env': { env: {} },
+      'expo-auth-session': { refreshAsync: async () => ({ accessToken: 'qa', refreshToken: 'rotated' }) },
+    });
+    const deletion = load('data/account-deletion.ts', {
+      zod: { z }, './session': session, 'expo-secure-store': secureStore,
+      'expo-crypto': { randomUUID: () => receipt },
+      'react-native-mmkv': { createMMKV: () => ({
+        getAllKeys: () => [...index.keys()], getString: (key) => index.get(key),
+        set: (key, value) => index.set(key, value), remove: (key) => index.delete(key),
+      }) },
+      './api': { deletionConfirmed: async (value) => {
+        assert.equal(value, receipt);
+        if (state.offline) throw new Error('offline');
+        return state.confirmed;
+      } },
       './invitations': {
-        pendingInvite: async () => 'pending', clearPendingInvite: async (id) => cleaned.push(id),
-        clearSentInvite: async (id) => cleaned.push(id),
+        pendingInvite: async () => pending,
+        clearPendingInvite: async (id) => state.cleaned.push(id),
+        clearSentInvite: async (id) => state.cleaned.push(id),
       },
       './drafts': { removeAccountDrafts(owner) {
-        cleaned.push('drafts-' + owner);
-        if (outcome === 'cleanup-error') throw new Error('filesystem failure');
+        state.cleaned.push('drafts-' + owner);
+        if (state.failFiles) throw new Error('filesystem failure');
       } },
-      './push': { forgetDeletedDevice: async (_, owner) => cleaned.push('push-' + owner) },
+      './push': { forgetDeletedDevice: async (api, owner) => {
+        state.cleaned.push((api ? 'current-' : 'old-') + owner);
+      } },
     });
-    const api = {
-      invitations: async () => [{ capsule_id: 'sent' }],
-      requestDeletion: async (confirmation) => {
-        assert.equal(confirmation, 'DELETE');
-        assert.deepEqual(cleaned, []);
-        if (outcome === 'lost' || outcome === 'denied') throw new Error('failure');
-        return { status: 'pending' };
-      },
-      me: async () => {
-        if (outcome === 'lost') throw new APIError();
-        return { id: alice };
-      },
-    };
+    return { ...deletion, session };
+  }
+  const api = {
+    invitations: async () => {
+      if (state.posts) throw new Error('account_deleted');
+      return [{ capsule_id: sent }];
+    },
+    requestDeletion: async (confirmation, value) => {
+      state.posts++;
+      assert.equal(confirmation, 'DELETE');
+      assert.equal(value, receipt);
+      assert.deepEqual(state.cleaned, []);
+      assert.equal(index.get(alice), JSON.stringify([sent]));
+      assert.ok([...secure.values()].some((item) => item.includes(receipt)));
+      if (state.lost) throw new Error('lost');
+      return { status: 'pending' };
+    },
+  };
+  return { api, state, restart, pending, sent, index };
+}
+
+test('cleanup needs a confirmed deletion and retries failed local cleanup', async () => {
+  for (const outcome of ['ok', 'denied', 'lost', 'cleanup-error']) {
+    const { api, state, restart, pending, sent, index } = deletionDevice();
+    const { requestAccountDeletion, resumeAccountDeletions } = restart();
+    state.lost = outcome === 'lost' || outcome === 'denied';
+    state.confirmed = outcome !== 'denied';
+    state.failFiles = outcome === 'cleanup-error';
     if (outcome === 'denied') {
-      await assert.rejects(requestAccountDeletion(api, alice), /failure/);
-      assert.deepEqual(cleaned, []);
+      await assert.rejects(requestAccountDeletion(api, alice), /lost/);
+      assert.deepEqual(state.cleaned, []);
       continue;
     }
-    assert.deepEqual(await requestAccountDeletion(api, alice), { cleared: outcome !== 'cleanup-error' });
-    assert.deepEqual(cleaned.sort(), ['drafts-' + alice, 'pending', 'push-' + alice, 'sent']);
+    assert.deepEqual(await requestAccountDeletion(api, alice), { cleared: !state.failFiles });
+    assert.deepEqual(state.cleaned.sort(), ['drafts-' + alice, pending, 'current-' + alice, sent].sort());
+    if (state.failFiles) {
+      assert.equal(index.size, 1);
+      state.failFiles = false;
+      assert.deepEqual(await resumeAccountDeletions(api), { cleared: true });
+    }
+    assert.equal(index.size, 0);
   }
+});
+
+test('both responses lost, restart and refresh recover without replaying deletion or signing out a new user', async () => {
+  for (const switched of [false, true]) {
+    const { api, state, restart, pending, sent, index } = deletionDevice();
+    const app = restart();
+    await app.session.acceptSession({ refreshToken: 'alice' });
+    state.lost = state.offline = true;
+    await assert.rejects(app.requestAccountDeletion(api, alice), /kết nối/);
+    assert.deepEqual(state.cleaned, []);
+    const resumed = restart();
+    if (switched) await resumed.session.acceptSession({ refreshToken: 'bob' });
+    await resumed.session.accessToken({}, true);
+    assert.equal(await resumed.resumeAccountDeletions(api), undefined);
+    state.offline = false;
+    assert.equal(await resumed.resumeAccountDeletions(api), undefined);
+    assert.deepEqual(state.cleaned, []);
+    state.confirmed = true;
+    const result = await resumed.resumeAccountDeletions(api);
+    assert.deepEqual(result, switched ? undefined : { cleared: true });
+    const expected = switched ? ['old-' + alice] : ['current-' + alice, pending];
+    assert.deepEqual(state.cleaned.sort(), [...expected, 'drafts-' + alice, sent].sort());
+    assert.equal(index.size, 0);
+    assert.equal(await resumed.resumeAccountDeletions(api), undefined);
+    assert.equal(state.posts, 1);
+  }
+});
+
+test('manual retry checks the saved receipt before a now forbidden invitations request', async () => {
+  const { api, state, restart } = deletionDevice();
+  const app = restart();
+  state.lost = state.offline = true;
+  await assert.rejects(app.requestAccountDeletion(api, alice), /kết nối/);
+  state.offline = false;
+  state.confirmed = true;
+  assert.deepEqual(await restart().requestAccountDeletion(api, alice), { cleared: true });
+  assert.equal(state.posts, 1);
+});
+
+test('a receipt confirmed before OIDC discovery completes still signs out the bound session', async () => {
+  const { api, state, restart, pending } = deletionDevice();
+  const first = restart();
+  await first.session.acceptSession({ refreshToken: 'alice' });
+  state.lost = state.offline = true;
+  await assert.rejects(first.requestAccountDeletion(api, alice), /kết nối/);
+  const restored = restart();
+  state.offline = false;
+  state.confirmed = true;
+  assert.deepEqual(await restored.resumeAccountDeletions(undefined), { cleared: true });
+  await restored.session.clearSession();
+  assert.equal(await restored.session.accessToken({}), null);
+  assert.ok(state.cleaned.includes(pending));
+  assert.equal(state.posts, 1);
 });
 
 test('blocking needs confirmation and clears cached boxes on success, preserving the profile', async () => {

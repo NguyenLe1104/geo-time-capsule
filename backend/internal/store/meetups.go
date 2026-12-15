@@ -10,7 +10,7 @@ import (
 
 func (p Postgres) CreateMeetup(ctx context.Context, user string, req capsule.MeetupRequest) error {
 	var allowed bool
-	if err := p.DB.QueryRow(ctx, "SELECT can_contact($1::uuid,$2::uuid)", user, req.PartnerID).Scan(&allowed); err != nil {
+	if err := p.DB.QueryRow(ctx, "SELECT can_contact($1::uuid,$2::uuid) AND can_contact($2,$1)", user, req.PartnerID).Scan(&allowed); err != nil {
 		return err
 	}
 	if !allowed {
@@ -19,7 +19,7 @@ func (p Postgres) CreateMeetup(ctx context.Context, user string, req capsule.Mee
 	result, err := p.DB.Exec(ctx, `
         INSERT INTO meetups(id, creator_id, invitee_id, starts_at, ends_at)
         SELECT $1::uuid, $2::uuid, $3::uuid, $4::timestamptz, $5::timestamptz
-        WHERE clock_timestamp() < $5 AND can_contact($2,$3)
+        WHERE clock_timestamp() < $5 AND can_contact($2,$3) AND can_contact($3,$2)
         ON CONFLICT (id) DO NOTHING`, req.ID, user, req.PartnerID, req.StartsAt, req.EndsAt)
 	if err != nil {
 		return translate(err)

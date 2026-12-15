@@ -15,17 +15,32 @@ func operator(ctx context.Context) bool { return ctx.Value(operatorKey{}) == tru
 var crashes = promauto.NewCounter(prometheus.CounterOpts{Name: "capsule_mobile_render_errors_total", Help: "Reports from signed-in mobile error boundaries"})
 
 func (a API) registerSafety(mux *http.ServeMux) {
+	mux.HandleFunc("GET /delete-account.js", handleDeletionScript)
 	for _, path := range []string{"/privacy", "/support", "/delete-account"} {
 		mux.HandleFunc("GET "+path, a.publicPage)
 	}
-	mux.HandleFunc("POST /v1/account/deletion", a.authorize(func(w http.ResponseWriter, r *http.Request, user capsule.User) {
+	// The opaque client receipt can confirm a committed deletion after logout.
+	mux.HandleFunc("POST /v1/account/deletion/receipt", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
-			Confirm string `json:"confirm"`
+			Receipt string `json:"receipt"`
 		}
 		if !decode(w, r, &req) {
 			return
 		}
-		send(w, http.StatusAccepted, statusResponse{"pending"}, a.UseCases.RequestDeletion(r.Context(), user.ID, req.Confirm))
+		confirmed, err := a.UseCases.DeletionConfirmed(r.Context(), req.Receipt)
+		send(w, http.StatusOK, struct {
+			Confirmed bool `json:"confirmed"`
+		}{confirmed}, err)
+	})
+	mux.HandleFunc("POST /v1/account/deletion", a.authorize(func(w http.ResponseWriter, r *http.Request, user capsule.User) {
+		var req struct {
+			Confirm string `json:"confirm"`
+			Receipt string `json:"receipt"`
+		}
+		if !decode(w, r, &req) {
+			return
+		}
+		send(w, http.StatusAccepted, statusResponse{"pending"}, a.UseCases.RequestDeletion(r.Context(), user.ID, req.Confirm, req.Receipt))
 	}))
 	mux.HandleFunc("POST /v1/capsules/{id}/report", a.withID(func(w http.ResponseWriter, r *http.Request, user, id string) {
 		var req struct {

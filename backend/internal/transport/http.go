@@ -18,6 +18,7 @@ type API struct {
 	Verifier     TokenVerifier
 	Readiness    ReadinessChecker
 	SupportEmail string
+	WebIssuer    string
 }
 
 type response struct {

@@ -88,10 +88,42 @@ try {
   assert.equal((await request(token, '/v1/me')).id, profile.id);
   await assert.rejects(login(username, initial));
   console.log('Password reset via Mailpit passed. Old password rejected, same application identity.');
-  step = 'clean temporary account';
-  await request(token, '/v1/account/deletion', { confirm: 'DELETE' }, 202);
+  step = 'web deletion login';
+  page = await browser.newPage();
+  page.setDefaultTimeout(20000);
+  page.on('response', (response) => {
+    if (response.status() >= 400) console.log('QA request failed', response.status(), new URL(response.url()).pathname);
+  });
+  page.on('pageerror', (error) => console.log('Browser error', error.name));
+  await page.goto('http://localhost:18080/delete-account');
+  await page.locator('#sign-in').click();
+  await page.locator('#username').fill(username);
+  await page.locator('#password').fill(replacement);
+  await page.locator('#kc-login').click();
+  step = 'web confirmation';
+  await page.locator('#confirm').waitFor();
+  assert.ok((await page.locator('#status').innerText()).endsWith('@' + username));
+  assert.ok(await page.locator('#delete').isDisabled());
+  assert.equal((await request(token, '/v1/me')).id, profile.id);
+  await page.locator('#confirm').check();
+  // Drop the response after the server commits. A successful response clears
+  // the receipt immediately, so only a lost response needs reload recovery.
+  await page.route('**/v1/account/deletion', async (route) => {
+    const accepted = await route.fetch();
+    assert.equal(accepted.status(), 202);
+    await route.abort('failed');
+  });
+  step = 'submit web deletion';
+  await page.locator('#delete').click();
+  await page.locator('#status').filter({ hasText: 'Chưa xác nhận' }).waitFor();
+  assert.equal((await request(token, '/v1/me', undefined, 403)).error, 'account_deleted');
+  step = 'recovery on refresh';
+  await page.reload();
+  await page.locator('#deletion').waitFor({ state: 'hidden' });
   assert.ok(await eraseIdentity(user.id, true));
+  console.log('Web PKCE, explicit confirmation and receipt recovery after reload passed.');
 } catch (e) {
+  console.log('Browser state', await page?.evaluate(() => [document.querySelector('#status')?.textContent?.split('@')[0], document.querySelector('#delete')?.disabled, !!sessionStorage.getItem('account-delete-receipt')]).catch(() => ''));
   console.error(String(e.name), String(e.message).split('\n')[0].replace(/http\S+/g, '[url]').slice(0,80), await page?.title().catch(() => ''));
   console.error('Lab browser failed at ' + step, await page?.locator('input,button').evaluateAll((list) => list.map((el) => el.id || el.type)).catch(() => []));
   process.exitCode = 1;

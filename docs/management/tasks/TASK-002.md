@@ -28,10 +28,10 @@ Kiểm tra ca thành công, lỗi và biên. Chạy verify.ps1 -Smoke -Export to
 
 ## 9. Completion Report
 - **Triển khai** — Thêm hành động an toàn trên chi tiết hộp và Hồ sơ, dọn dữ liệu theo tài khoản, điều hướng hỗ trợ và màn phục hồi lỗi.
-- **Tệp** — src/app/{_layout,profile}.tsx, src/presentation/{auth,capsule-detail,capsule-safety,polaroid,support-links}.tsx, src/data/{account-deletion,drafts,push,push.native,support}.ts, scripts/mobile-regressions.test.mjs
+- **Tệp** — src/app/{_layout,profile}.tsx, src/presentation/{auth,capsule-detail,capsule-safety,polaroid,support-links}.tsx, src/data/{account-deletion,drafts,push,push.native,session,support}.ts, scripts/mobile-regressions.test.mjs
 - **Quyết định** — Xem [ADR-008](../DECISIONS.md) và [runbook](../../RELEASE_RUNBOOK.md).
-- **Kiểm thử** — `verify.ps1 -Smoke -Export` qua 9/9. node --test scripts/mobile-regressions.test.mjs scripts/draft-templates.test.mjs qua 24/24, gồm callback OAuth, chặn, xử lý mất phản hồi và dữ liệu bản nháp.
+- **Kiểm thử** — `verify.ps1 -Smoke -Export` qua 9/9. node --test scripts/mobile-regressions.test.mjs scripts/draft-templates.test.mjs qua 28/28, gồm callback OAuth, chặn, xử lý mất phản hồi và dữ liệu bản nháp.
 - **Còn chờ** — Chưa có máy vật lý, không kết luận về geofence, TalkBack hoặc thông báo nền.
 - **Tương thích** — APK cũ vẫn dùng được API cũ. Cài APK mới để xem các nút mới.
 - **Tiếp theo** — TASK-003, nghiệm thu Android
-- **Review độc lập** — Chờ phản hồi trên diff.
+- **Review độc lập** — Vòng 1 yêu cầu xử lý mất cả hai phản hồi và đăng ký push hoàn tất muộn. Đã bổ sung receipt theo phiên và kiểm thử đổi tài khoản. Chờ review lại.

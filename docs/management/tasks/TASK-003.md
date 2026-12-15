@@ -28,9 +28,9 @@ Kiểm tra ca thành công, lỗi và biên. Chạy verify.ps1 -Smoke -Export to
 
 ## 9. Completion Report
 - **Triển khai** — Keycloak SMTP lab, profile review-lab, cấu hình production độc lập, kiểm tra backup, cảnh báo lỗi và tài liệu store.
-- **Tệp** — compose*.yaml, infra/{prometheus,keycloak,beta}, .env.production.example, app.config.ts, eas.json, scripts/{lab-access,lab-email,erase-identity,restore-lab,rollout-lab,android-vitals,android-vitals.test}.mjs, docs, README.md, IMPLEMENTATION_PLAN.md, PROJECT_STATUS.md
+- **Tệp** — compose*.yaml, infra/{prometheus,keycloak,beta}, .env.production.example, app.config.ts, eas.json, scripts/{lab-access,lab-email,erase-identity,erase-identity.test,restore-lab,rollout-lab,android-vitals,android-vitals.test}.mjs, docs, README.md, IMPLEMENTATION_PLAN.md, PROJECT_STATUS.md
 - **Quyết định** — Xem [ADR-008](../DECISIONS.md) và [runbook](../../RELEASE_RUNBOOK.md).
-- **Kiểm thử** — `verify.ps1 -Smoke -Export` qua 9/9. lab-email qua đăng ký và khôi phục, promtool qua 5 luật, android-vitals.test qua 2/2, restore-lab khớp 11 bảng và tệp, rollout-lab qua 4 lần khởi động.
+- **Kiểm thử** — `verify.ps1 -Smoke -Export` qua 9/9. lab-email qua đăng ký và khôi phục, promtool qua 5 luật, android-vitals.test và erase-identity.test qua 4/4, restore-lab khớp 11 bảng và tệp, rollout-lab qua 4 lần khởi động.
 - **Còn chờ** — Thiếu máy thật, tài khoản Play Reporting và hạ tầng thật, chưa có người thử beta. Xem hồ sơ store.
 - **Tương thích** — Dùng lab-access.mjs với realm lab cũ. Production yêu cầu cấu hình URL HTTPS và dịch vụ ngoài.
 - **Tiếp theo** — Xác nhận thực địa, đánh giá lại UI theo bằng chứng.

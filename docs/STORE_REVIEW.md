@@ -20,7 +20,7 @@ Bạn cũng có thể tạo một cuộc hẹn ở hai nơi. Mỗi người niê
 
 ## Hướng dẫn review nội bộ
 
-- [EAS review-lab](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/96307a69-e5ee-472b-9261-efac44da15d8) dùng localhost, cần lab riêng và ADB reverse. Bản này bật HTTP để kiểm thử nội bộ.
+- [EAS review-lab](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/b6f9cf96-9024-41d5-9061-30ce0ee24efe) dùng localhost, cần lab riêng và ADB reverse. Bản này bật HTTP để kiểm thử nội bộ.
 - Chạy `node scripts/lab-access.mjs --review` đúng một lần khi chưa có `.env.review.local`. Hai tài khoản thường có email đã xác minh. Đọc thông tin từ tệp bị Git bỏ qua trên máy lab. Không đính kèm tệp vào PR. Không dùng các tài khoản này trên store.
 - Sau khi cài APK trên một máy, chạy `adb reverse tcp:18080 tcp:18080`, `adb reverse tcp:18081 tcp:18081` và `adb reverse tcp:19000 tcp:19000`. Khi có nhiều máy, thêm `-s <serial>` cho từng máy.
 - Dùng người gửi tạo hộp tại điểm người nhận đang đứng, đặt giờ mở sớm nhất và gửi riêng. Dùng người nhận kiểm tra Hộp đến, mở, xem Hộ chiếu, thử báo cáo rồi chặn. Kiểm tra Hồ sơ, liên kết web và hộp thoại xác nhận xóa. Dùng tài khoản tạm riêng nếu thực sự thực hiện xóa.

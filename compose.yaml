@@ -6,6 +6,7 @@ x-app: &app
   environment: &app-env
     DATABASE_URL: postgres://capsule:${POSTGRES_PASSWORD:-capsule-local}@postgres:5432/capsule?sslmode=disable
     SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@example.test}
+    DELETION_WEB_ISSUER: http://${CAPSULE_HOST:-localhost}:18081/realms/capsules
     OIDC_ISSUER: http://${CAPSULE_HOST:-localhost}:18081/realms/capsules
     OIDC_JWKS_URL: http://keycloak:8080/realms/capsules/protocol/openid-connect/certs
     REDIS_GEO_URL: redis://redis-geo:6379/0

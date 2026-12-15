@@ -42,6 +42,20 @@ export async function setupLab() {
     registrationAllowed: true, verifyEmail: true, resetPasswordAllowed: true, bruteForceProtected: true,
     smtpServer: { host: 'mailpit', port: '1025', from: 'accounts@example.test' },
   });
+  const clientId = 'capsule-web-deletion';
+  const [existing] = await admin('/clients?clientId=' + clientId);
+  const client = {
+    clientId, protocol: 'openid-connect', publicClient: true, standardFlowEnabled: true,
+    directAccessGrantsEnabled: false, implicitFlowEnabled: false,
+    redirectUris: ['http://localhost:18080/delete-account','http://127.0.0.1:18080/delete-account'],
+    webOrigins: ['http://localhost:18080','http://127.0.0.1:18080'],
+    attributes: { 'pkce.code.challenge.method': 'S256' },
+    protocolMappers: [{
+      name: 'capsule-api audience', protocol: 'openid-connect', protocolMapper: 'oidc-audience-mapper',
+      config: { 'included.client.audience': 'capsule-api', 'access.token.claim': 'true', 'id.token.claim': 'false' },
+    }],
+  };
+  if (!existing) await admin('/clients', 'POST', client);
   const profile = await admin('/users/profile');
   const username = profile.attributes.find((a) => a.name === 'username');
   username.validations.pattern = { pattern: '^[a-zA-Z0-9][a-zA-Z0-9_.-]{2,63}$', 'error-message': 'Use 3-63 letters, digits, dots, dashes or underscores.' };

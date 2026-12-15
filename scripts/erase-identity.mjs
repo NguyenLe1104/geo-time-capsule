@@ -4,6 +4,36 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { adminAPI, issuer as labIssuer, sql as labQuery } from './lab-access.mjs';
 
+// A proxy serving 404 at /admin is not proof of erasure. Only accept
+// Keycloak's specific user-not-found response on a verified realm.
+export async function removeFromRealm(admin, subject, accessToken, call = fetch) {
+  const root = new URL(admin);
+  assert.ok(root.protocol === 'https:' && !root.username && !root.password && !root.search && !root.hash);
+  assert.ok(root.pathname.endsWith('/admin/realms/capsules'));
+  const send = (suffix, method = 'GET') => call(root.href + suffix, {
+    method, redirect: 'error', signal: AbortSignal.timeout(10000),
+    headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json' },
+  });
+  const realm = await send('');
+  assert.equal(realm.status, 200, 'Cannot verify Keycloak admin endpoint');
+  assert.equal((await realm.json()).realm, 'capsules');
+  const path = '/users/' + subject;
+  const exists = async () => {
+    const result = await send(path);
+    if (result.status === 404) {
+      assert.equal((await result.json()).error, 'User not found', 'Unconfirmed identity status');
+      return false;
+    }
+    assert.equal(result.status, 200);
+    assert.equal((await result.json()).id, subject);
+    return true;
+  };
+  if (await exists()) {
+    assert.equal((await send(path, 'DELETE')).status, 204, 'Keycloak did not confirm removal');
+    assert.ok(!(await exists()), 'Identity still present');
+  }
+}
+
 export async function eraseIdentity(subject, lab) {
   assert.ok(/^[a-f0-9-]{36}$/.test(subject), 'Expected a Keycloak UUID');
   const issuer = lab ? labIssuer : process.env.OIDC_ISSUER;
@@ -24,12 +54,8 @@ export async function eraseIdentity(subject, lab) {
     });
     assert.equal(auth.status, 200, 'Service identity unavailable');
     const { access_token } = await auth.json();
-    const endpoint = issuer.replace('/realms/capsules', '/admin/realms/capsules/users/') + subject;
-    const call = (method) => fetch(endpoint, {
-      method, redirect: 'error', signal: AbortSignal.timeout(10000), headers: { Authorization: 'Bearer ' + access_token },
-    });
-    assert.ok([204, 404].includes((await call('DELETE')).status));
-    assert.equal((await call('GET')).status, 404);
+    assert.ok(access_token);
+    await removeFromRealm(process.env.ERASURE_ADMIN_REALM, subject, access_token);
   }
   query('UPDATE deleted_accounts SET subject=NULL,completed_at=clock_timestamp() WHERE ' + match);
   return true;

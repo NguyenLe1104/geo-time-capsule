@@ -44,7 +44,7 @@ type safetyRepo struct {
 	caller string
 }
 
-func (s *safetyRepo) RequestDeletion(_ context.Context, user string) error {
+func (s *safetyRepo) RequestDeletion(_ context.Context, user string, _ []byte) error {
 	s.caller = user
 	return nil
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+export const deletionReceiptSchema = z.strictObject({ confirmed: z.boolean() });
 export const deletionSchema = z.strictObject({ status: z.literal('pending') });
 export const safetyResultSchema = z.strictObject({ status: z.literal('ok') });
 export const reportReasonSchema = z.enum(['spam', 'abuse', 'other']);

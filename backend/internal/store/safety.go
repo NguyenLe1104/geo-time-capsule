@@ -113,9 +113,15 @@ func chargeInvite(ctx context.Context, tx pgx.Tx, sender, expected string) error
 	return err
 }
 
+func (p Postgres) DeletionConfirmed(ctx context.Context, hash [32]byte) (bool, error) {
+	var confirmed bool
+	err := p.DB.QueryRow(ctx, "SELECT EXISTS (SELECT FROM deleted_accounts WHERE receipt_hash=$1)", hash[:]).Scan(&confirmed)
+	return confirmed, err
+}
+
 // RequestDeletion locks the account and affected capsules before scheduling
 // exact media keys. Cascades handle notes, devices, reports and blocks.
-func (p Postgres) RequestDeletion(ctx context.Context, user string) error {
+func (p Postgres) RequestDeletion(ctx context.Context, user string, receiptHash []byte) error {
 	tx, err := p.DB.Begin(ctx)
 	if err != nil {
 		return err
@@ -126,8 +132,8 @@ func (p Postgres) RequestDeletion(ctx context.Context, user string) error {
 	if err != nil {
 		return translate(err)
 	}
-	if _, err = tx.Exec(ctx, `INSERT INTO deleted_accounts(fingerprint,subject) VALUES(sha256(convert_to($1::text || chr(31) || $2::text,'UTF8')),$2)`, issuer, subject); err != nil {
-		return err
+	if _, err = tx.Exec(ctx, `INSERT INTO deleted_accounts(fingerprint,subject,receipt_hash) VALUES(sha256(convert_to($1::text || chr(31) || $2::text,'UTF8')),$2,$3)`, issuer, subject, receiptHash); err != nil {
+		return translate(err)
 	}
 	if _, err = tx.Exec(ctx, `UPDATE capsule_invitations SET claimant_id=NULL, expected_username=NULL,revoked_at=clock_timestamp()
  WHERE claimant_id=$1::uuid OR expected_username=$2`, user, username); err != nil {

@@ -51,8 +51,8 @@ export default function Profile() {
     <SupportLinks />
     {profile.data && <Group>
       <Action label="Xóa tài khoản và dữ liệu" subtle disabled={logout.isPending || deletion.isPending} onPress={confirmDeletion} />
-      <Problem error={deletion.error} />
     </Group>}
+    <Problem error={deletion.error} />
     {deletion.isPending && <Modal onRequestClose={() => undefined}>
       <Page><Loading /><Copy>Đang gửi yêu cầu xóa và đăng xuất…</Copy></Page>
     </Modal>}

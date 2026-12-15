@@ -139,11 +139,13 @@ export function restoreNotificationDevice(api: CapsuleAPI, owner: string) {
   });
 }
 
-export async function forgetDeletedDevice(api: CapsuleAPI, owner: string) {
-  signedOut.add(api);
+export async function forgetDeletedDevice(api: CapsuleAPI | undefined, owner: string) {
+  if (api) signedOut.add(api);
   if (ownerInApp === owner) setNotificationViewer();
   storage.remove(owner);
   const cleanup = enqueue(async () => {
+    // A registration already in the queue may have restored this preference.
+    storage.remove(owner);
     const previous = await registration();
     if (previous?.owner === owner) await forget(previous);
   });

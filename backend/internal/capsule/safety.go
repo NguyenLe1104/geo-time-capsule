@@ -20,11 +20,26 @@ type Report struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-func (s Service) RequestDeletion(ctx context.Context, user, confirm string) error {
+func (s Service) DeletionConfirmed(ctx context.Context, receipt string) (bool, error) {
+	hash, err := randomCodeHash(receipt)
+	if err != nil {
+		return false, err
+	}
+	return s.Repo.DeletionConfirmed(ctx, hash)
+}
+
+func (s Service) RequestDeletion(ctx context.Context, user, confirm, receipt string) error {
 	if confirm != "DELETE" {
 		return ErrInvalid
 	}
-	return s.Repo.RequestDeletion(ctx, user)
+	if receipt == "" {
+		return s.Repo.RequestDeletion(ctx, user, nil)
+	}
+	hash, err := randomCodeHash(receipt)
+	if err != nil {
+		return err
+	}
+	return s.Repo.RequestDeletion(ctx, user, hash[:])
 }
 
 func (s Service) ReportCapsule(ctx context.Context, user, id, reason string) error {

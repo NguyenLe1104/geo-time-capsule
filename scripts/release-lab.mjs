@@ -82,6 +82,12 @@ await send(receiver, media + '/unlock', sample(), 404);
 assert.deepEqual(await send(receiver, '/v1/inbox'), []);
 assert.deepEqual(await send(receiver, '/v1/passport'), []);
 assert.ok(!(await send(receiver, '/v1/discovery/nearby', center)).some((card) => media.endsWith(card.id)));
+for (const [from, to] of [[sender, receiver], [receiver, sender]]) {
+  await send(from, '/v1/meetups', {
+    id: randomUUID(), partner_id: to.id,
+    starts_at: new Date().toISOString(), ends_at: new Date(Date.now() + 3600000).toISOString(),
+  }, 404);
+}
 const attempts = await Promise.all(Array.from({ length: 25 }, () =>
   send(sender, '/v1/invitations', { ...draft(), code: randomUUID() }, [201, 429])));
 assert.equal(attempts.filter((item) => item.error === 'rate_limited').length, 6);
@@ -94,7 +100,13 @@ const admin = await adminAPI();
 for (const user of [sender, receiver, operator]) {
   assert.match(user.subject, /^[0-9a-f-]{36}$/);
   assert.match(user.id, /^[0-9a-f-]{36}$/);
-  assert.deepEqual(await send(user, '/v1/account/deletion', { confirm: 'DELETE' }, 202), { status: 'pending' });
+  const receipt = randomUUID();
+  const status = () => request(null, '/v1/account/deletion/receipt', { receipt });
+  await request(null, '/v1/account/deletion/receipt', { receipt: 'invalid' }, 400);
+  assert.deepEqual(await status(), { confirmed: false });
+  assert.deepEqual(await send(user, '/v1/account/deletion', { confirm: 'DELETE', receipt }, 202), { status: 'pending' });
+  assert.deepEqual(await status(), { confirmed: true });
+  assert.deepEqual(await request(null, '/v1/account/deletion/receipt', { receipt: randomUUID() }), { confirmed: false });
   assert.equal((await send(user, '/v1/me', undefined, 403)).error, 'account_deleted');
   const fingerprint = "sha256(convert_to('" + issuer + "' || chr(31) || '" + user.subject + "','UTF8'))";
   assert.equal(sql("SELECT count(*) FROM deleted_accounts WHERE fingerprint=" + fingerprint + " AND subject='" + user.subject + "'"), '1');

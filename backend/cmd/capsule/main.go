@@ -118,6 +118,7 @@ func run(ctx context.Context, mode string) error {
 			Verifier:     transport.OIDCVerifier{Verifier: verifier},
 			Readiness:    db,
 			SupportEmail: os.Getenv("SUPPORT_EMAIL"),
+			WebIssuer:    os.Getenv("DELETION_WEB_ISSUER"),
 		}
 		server := serve(ctx, ":8080", api.Handler())
 		<-ctx.Done()

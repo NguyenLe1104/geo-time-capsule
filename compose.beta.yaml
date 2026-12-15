@@ -21,6 +21,7 @@ services:
     ports: !reset []
   api:
     environment: &beta-environment
+      DELETION_WEB_ISSUER: ""
       DATABASE_URL: postgres://capsule:${BETA_POSTGRES_PASSWORD:?}@postgres:5432/capsule?sslmode=disable
       OIDC_ISSUER: ${BETA_ORIGIN:?}/auth/realms/capsules
       OIDC_JWKS_URL: http://keycloak:8080/auth/realms/capsules/protocol/openid-connect/certs

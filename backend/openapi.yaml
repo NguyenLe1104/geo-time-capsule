@@ -25,6 +25,15 @@ paths:
           content:
             text/html:
               schema: { type: string }
+  /delete-account.js:
+    get:
+      security: []
+      responses:
+        '200':
+          description: Browser PKCE flow for authenticated account deletion
+          content:
+            text/javascript:
+              schema: { type: string }
   /delete-account:
     get:
       security: []
@@ -55,6 +64,33 @@ paths:
                     reason: { type: string, enum: [spam, abuse, other] }
                     created_at: { type: string, format: date-time }
         default: { $ref: '#/components/responses/Error' }
+  /v1/account/deletion/receipt:
+    post:
+      security: []
+      operationId: deletionConfirmed
+      description: Recover the result after session revocation. Only confirms the database transaction, no identity information.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [receipt]
+              properties:
+                receipt: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Unknown receipts return false
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [confirmed]
+                properties:
+                  confirmed: { type: boolean }
+        default: { $ref: '#/components/responses/Error' }
   /v1/account/deletion:
     post:
       operationId: requestDeletion
@@ -69,6 +105,7 @@ paths:
               required: [confirm]
               properties:
                 confirm: { type: string, enum: [DELETE] }
+                receipt: { type: string, format: uuid, description: Optional random client UUID v4 for recovery after response loss }
       responses:
         '202':
           description: Accepted

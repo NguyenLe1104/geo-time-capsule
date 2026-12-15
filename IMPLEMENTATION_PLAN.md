@@ -103,16 +103,19 @@ Dự kiến 5 buổi mỗi tuần, 90–120 phút mỗi buổi. Dùng màn hình
 
 Ngày 15/12/2026 · [Bằng chứng kiểm thử lab](PROJECT_STATUS.md) · [Cách chạy lại](docs/RELEASE_RUNBOOK.md) · [Điều kiện phát hành còn mở](docs/STORE_REVIEW.md). Dấu tick thể hiện phạm vi đã nghiệm thu trong lab.
 
-- [ ] **36 · Tự đăng ký và khôi phục.** Thiết lập xác minh email và đặt lại mật khẩu qua Keycloak. Thử quay lại đúng lời mời sau xác thực.
+- [x] **36 · Tự đăng ký và khôi phục.** Thiết lập xác minh email và đặt lại mật khẩu qua Keycloak. Thử quay lại đúng lời mời sau xác thực.
 - [x] **37 · Xóa tài khoản và dữ liệu.** Thử một yêu cầu xóa và kiểm chứng dữ liệu trong database lẫn tệp media liên quan.
-- [ ] **38 · Yêu cầu xóa và hỗ trợ.** Bổ sung điểm bắt đầu yêu cầu từ app và trang web. Hoàn thiện trang riêng tư và hỗ trợ.
+- [x] **38 · Yêu cầu xóa và hỗ trợ.** Bổ sung điểm bắt đầu yêu cầu từ app và trang web. Hoàn thiện trang riêng tư và hỗ trợ.
 - [x] **39 · Báo cáo hộp.** Ghi nhận báo cáo từ người dùng và quyền xem báo cáo của người vận hành.
 - [x] **40 · Chặn và giới hạn lời mời.** Thử chặn người gửi và xử lý gửi lời mời hàng loạt.
 - [x] **41 · Xử lý báo cáo.** Thử trọn luồng từ lúc người dùng báo cáo đến lúc người vận hành xử lý.
 - [x] **42 · Production và backup.** Tách cấu hình, thông tin xác thực và storage. Thử khôi phục backup và kiểm tra dữ liệu sau khôi phục.
 - [ ] **43 · Cảnh báo và phát hành.** Thiết lập cảnh báo lỗi và crash. Diễn tập cập nhật và quay về bản trước.
+  - 15/12 · Đã thử Prometheus, tín hiệu lỗi render và rollback canary. Còn xác nhận cảnh báo Play thực và kênh trực.
 - [ ] **44 · Kiểm thử Android mở rộng.** Thử trên nhiều máy với chữ phóng to, TalkBack và quyền vị trí nền. Ghi kết quả theo model, phiên bản Android và APK.
+  - 15/12 · Có kết quả LDPlayer trong PROJECT_STATUS.md. Còn thiếu máy thật, TalkBack và quyền nền riêng.
 - [ ] **45 · Chuẩn bị bản review.** Chuẩn bị bản build, thông tin store và tài khoản thử. Dùng kết quả beta để chốt phạm vi refactor UI.
+  - 15/12 · Có [hồ sơ store](docs/STORE_REVIEW.md), tài khoản thử và APK lab. Còn chờ người dùng beta và bản cấu hình production.
 
 ## Backlog sau buổi 45
 

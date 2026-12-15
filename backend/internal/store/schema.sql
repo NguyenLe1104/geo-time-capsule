@@ -176,6 +176,8 @@ CREATE TABLE IF NOT EXISTS deleted_accounts (
     requested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     completed_at timestamptz
 );
+ALTER TABLE deleted_accounts ADD COLUMN IF NOT EXISTS receipt_hash bytea;
+CREATE UNIQUE INDEX IF NOT EXISTS deletion_receipts_idx ON deleted_accounts(receipt_hash) WHERE receipt_hash IS NOT NULL;
 CREATE TABLE IF NOT EXISTS media_erasure (
     object_key text PRIMARY KEY,
     requested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
