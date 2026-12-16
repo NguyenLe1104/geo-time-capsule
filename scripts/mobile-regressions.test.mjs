@@ -149,6 +149,7 @@ test('notification client forwards cancellation and skips retries after cancella
     'expo/fetch': {}, 'expo-file-system': {}, zod: { z }, './session': session,
     '@/core/config/env': { env: { EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid' } },
     '@/domain/capsule': {}, '@/domain/invitation': {}, '@/domain/meetup': {}, '@/domain/safety': {},
+    '@/domain/journey': {},
   });
   const controller = new AbortController();
   const send = t.mock.method(globalThis, 'fetch', async (_, init) => {
@@ -196,7 +197,7 @@ function screen(file, name, extra = {}, initialError = new Error('old')) {
       useState(initial) {
         const key = index++;
         if (!(key in state)) state[key] = typeof initial === 'function' ? initial() : initial;
-        return [state[key], (value) => { state[key] = value; }];
+        return [state[key], (value) => { state[key] = typeof value === 'function' ? value(state[key]) : value; }];
       },
     },
     'react/jsx-runtime': jsx,
@@ -214,6 +215,7 @@ function screen(file, name, extra = {}, initialError = new Error('old')) {
     'expo-router': { useFocusEffect: (effect) => effects.push(effect) },
     'react-native': { StyleSheet: { create: (styles) => styles } },
     './auth': auth, '@/presentation/auth': auth, './ui': ui, '@/presentation/ui': ui, '@/presentation/capsule-safety': {},
+    './audio-link': {}, './anniversary': {}, './meetup-recording': {}, '@/presentation/audio-link': {}, '@/presentation/anniversary': {},
     '@/data/api': { APIError: Error }, '@/data/location': { LocationPermissionError: Error },
     'expo-audio': {}, 'expo-image': {}, 'expo-location': {}, 'react-native-reanimated': {},
     '@/domain/local-draft': {}, '@/data/draft-media': {}, '@/data/polaroid': { PhotoLibraryPermissionError: Error },
@@ -257,7 +259,7 @@ test('audio resumes a fresh source but replaces it after 45 seconds or completio
   t.mock.timers.enable({ apis: ['Date'], now: 1000 });
   const replacements = [];
   const status = { playing: false, didJustFinish: false };
-  const audio = screen('capsule-detail', 'AudioLink', {
+  const audio = screen('audio-link', 'AudioLink', {
     'expo-audio': {
       useAudioPlayer: () => ({ play() {}, pause() {}, replace: (source) => replacements.push(source) }),
       useAudioPlayerStatus: () => status, setAudioModeAsync: async () => {},
@@ -381,10 +383,12 @@ function deletionDevice() {
   };
   function restart() {
     const session = load('data/session.ts', {
+      './anniversaries': { clearAnniversaries: async () => {} },
       'expo-secure-store': secureStore, '@/core/config/env': { env: {} },
       'expo-auth-session': { refreshAsync: async () => ({ accessToken: 'qa', refreshToken: 'rotated' }) },
     });
     const deletion = load('data/account-deletion.ts', {
+      './venue-codes': { forgetVenues: async () => {} },
       zod: { z }, './session': session, 'expo-secure-store': secureStore,
       'expo-crypto': { randomUUID: () => receipt },
       'react-native-mmkv': { createMMKV: () => ({
@@ -614,4 +618,285 @@ test('an OAuth callback leaves the invitation intact for the next authenticated 
   restore();
   await setImmediate();
   assert.equal(pushed.length, 1);
+});
+
+const capsule = load('domain/capsule.ts', { zod: { z } });
+const invitation = load('domain/invitation.ts', { zod: { z }, './capsule': capsule });
+const localDraft = load('domain/local-draft.ts', { zod: { z }, './capsule': capsule, './invitation': invitation });
+const journey = load('domain/journey.ts', { zod: { z }, './capsule': capsule });
+const journeyID = '00000000-0000-4000-8000-000000000003';
+const venueCode = '00000000-0000-4000-8000-000000000004';
+
+function propsOf(node) {
+  if (Array.isArray(node)) return node.flatMap(propsOf);
+  return node?.props ? [node.props, ...propsOf(node.props.children)] : [];
+}
+
+function journeyEditor(kind, code = venueCode) {
+  const ids = [journeyID, code];
+  const calls = [];
+  const api = {
+    me: async () => ({ id: alice, username: 'alice' }),
+    recipient: async (username) => {
+      assert.equal(username, 'bob');
+      return { id: bob, username };
+    },
+    createJourney: async (request) => {
+      const retry = calls.some((entry) => entry.id === request.id);
+      calls.push(request);
+      if (!retry) throw new Error('response lost');
+      return { id: request.id };
+    },
+  };
+  const view = screen('new-journey', 'NewJourney', {
+    '@expo/ui/community/datetime-picker': {}, 'expo-crypto': { randomUUID: () => ids.shift() },
+    '@/domain/journey': journey, '@/domain/local-draft': localDraft, '@/domain/invitation': invitation,
+    './journal': {}, './journey-card': { journeyNames: {} }, './auth': { useCapsuleSession: () => ({ api }) },
+    '@/data/venue-codes': { rememberVenue: async (owner, id, value) => calls.push({ owner, journey: id, value }) },
+  });
+  function fill(name, value, index = 0) {
+    const inputs = propsOf(view.render({ kind })).filter((props) => props.accessibilityLabel === name);
+    inputs[index].onChangeText(value);
+  }
+  function stop(i) {
+    fill('Lời nhắn chặng ' + (i + 1), 'qa');
+    fill('Vĩ độ', String(i + 1), i);
+    fill('Kinh độ', '1', i);
+  }
+  fill('Tên hành trình', 'qa');
+  stop(0);
+  return { calls, fill, stop, render: () => view.render({ kind }), prepare: () => {
+    view.render({ kind });
+    return view.mutations[1].mutationFn();
+  }, submit: (review) => view.mutations[2].mutationFn(review) };
+}
+
+test('venue stores a distinct private QR before sending, and retries the exact same request', async () => {
+  const form = journeyEditor('venue');
+  const review = await form.prepare();
+  assert.deepEqual(review.request.recipient_ids, []);
+  assert.equal(review.request.code, venueCode);
+  assert.equal(review.request.id, journeyID);
+  await assert.rejects(form.submit(review), /lost/);
+  await form.submit(review);
+  const saved = { owner: alice, journey: journeyID, value: venueCode };
+  assert.deepEqual(form.calls, [saved, review.request, saved, review.request]);
+  await assert.rejects(journeyEditor('venue', journeyID).prepare(), /mã riêng/);
+});
+
+test('group validates account handles, count and aliases before resolving distinct recipients', async () => {
+  const form = journeyEditor('group');
+  for (const input of ['alice', 'alice, @ALICE', 'missing!, bob', Array(13).fill('bob').join(',')]) {
+    form.fill('Tài khoản người nhận', input);
+    await assert.rejects(form.prepare());
+  }
+  form.fill('Tài khoản người nhận', '@alice, BOB');
+  const review = await form.prepare();
+  assert.deepEqual(review.names, ['@alice', '@bob']);
+  assert.deepEqual(review.request.recipient_ids, [alice, bob]);
+  assert.equal(review.request.code, undefined);
+  assert.equal(form.calls.length, 0);
+});
+
+test('private trail supports a third stop, rejects missing details, invalid coordinates and radius', async () => {
+  const form = journeyEditor('trail');
+  form.fill('Tài khoản người nhận', 'alice');
+  await assert.rejects(form.prepare(), /Chặng 2/);
+  form.stop(1);
+  assert.equal((await form.prepare()).request.stops.length, 2);
+  propsOf(form.render()).find(({ label }) => label === 'Thêm chặng thứ ba').onPress();
+  form.stop(2);
+  form.fill('Kinh độ', '181', 2);
+  await assert.rejects(form.prepare(), /Chặng 3/);
+  form.fill('Kinh độ', '-180', 2);
+  form.fill('Bán kính mở', '501', 2);
+  await assert.rejects(form.prepare(), /bán kính/);
+  form.fill('Bán kính mở', '500', 2);
+  const review = await form.prepare();
+  assert.equal(review.request.stops.length, 3);
+  assert.deepEqual(review.request.recipient_ids, [alice]);
+});
+
+test('venue QR retrieval, sharing and local erasure are owner scoped', async () => {
+  const keys = new Map();
+  const secure = new Map();
+  const shared = [];
+  const adapter = load('data/venue-codes.ts', {
+    zod: { z }, '@/domain/invitation': invitation, '@/core/config/env': { env: { EXPO_PUBLIC_INVITE_BASE_URL: 'https://example.invalid' } },
+    'expo-secure-store': {
+      setItemAsync: async (name, value) => secure.set(name, value),
+      getItemAsync: async (name) => secure.get(name), deleteItemAsync: async (name) => secure.delete(name),
+    },
+    'react-native': { Share: { share: async ({ message }) => shared.push(message) } },
+    'react-native-mmkv': { createMMKV: () => ({
+      getAllKeys: () => [...keys.keys()], set: (name, value) => keys.set(name, value), remove: (name) => keys.delete(name),
+    }) },
+  });
+  await adapter.rememberVenue(alice, journeyID, venueCode);
+  assert.ok(!JSON.stringify([...keys]).includes(venueCode));
+  assert.equal(invitation.parseInviteCode(await adapter.venueLink(alice, journeyID)), venueCode);
+  await assert.rejects(adapter.venueLink(bob, journeyID));
+  await assert.rejects(adapter.shareVenue(bob, journeyID));
+  await adapter.shareVenue(alice, journeyID);
+  assert.equal(shared.length, 1);
+  assert.ok(shared[0].includes(venueCode));
+  await adapter.rememberVenue(bob, alice, venueCode);
+  await adapter.forgetVenues(alice);
+  await assert.rejects(adapter.venueLink(alice, journeyID));
+  assert.equal(invitation.parseInviteCode(await adapter.venueLink(bob, alice)), venueCode);
+  await adapter.forgetVenues(bob, alice);
+  assert.equal(secure.size, 0);
+});
+
+test('QR scan validates camera input and prefills once without automatically claiming', async () => {
+  let granted = false;
+  const reads = [];
+  const view = screen('invite-scanner', 'InviteScanner', {
+    '@/domain/invitation': invitation, 'expo-camera': {
+      CameraView: 'camera', useCameraPermissions: () => [{ granted }, async () => ({ granted })],
+    },
+  });
+  const render = () => view.render({ onRead: (value) => reads.push(value) });
+  render();
+  await assert.rejects(view.mutations[0].mutationFn(), /camera/);
+  granted = true;
+  for (const data of ['not a QR', 'https://example.invalid/invite#invalid', invitation.invitationLink(venueCode)]) {
+    render();
+    await view.mutations[0].mutationFn();
+    const scanner = propsOf(render()).find((props) => props.onBarcodeScanned);
+    assert.deepEqual(scanner.barcodeScannerSettings.barcodeTypes, ['qr']);
+    scanner.onBarcodeScanned({ data });
+    scanner.onBarcodeScanned({ data });
+  }
+  assert.deepEqual(reads, [venueCode]);
+});
+
+test('meetup audio is optional, requires a text message, and cannot be sealed after an upload error', async () => {
+  const calls = [];
+  let offline = true;
+  const api = {
+    uploadMeetupAudio: async () => { calls.push('upload'); if (offline) throw new Error('offline'); },
+    sealMeetup: async (_, input) => calls.push(input.audio ? 'audio' : 'text'),
+  };
+  const view = screen('meetup', 'SealNote', {
+    './auth': { useCapsuleSession: () => ({ api }) }, '@/domain/local-draft': localDraft,
+    './meetup-recording': { MeetupRecording: 'recorder' },
+  });
+  const render = () => propsOf(view.render({ id: journeyID, refresh: async () => {} }));
+  const seal = () => { render(); return view.mutations[1].mutationFn(); };
+  for (const label of ['Vĩ độ', 'Kinh độ']) render().find((props) => props.accessibilityLabel === label).onChangeText('1');
+  render().find((props) => props.change).change('temporary');
+  await assert.rejects(seal(), /viết lời nhắn/);
+  render().find((props) => props.accessibilityLabel === 'Lời nhắn').onChangeText('qa');
+  await assert.rejects(seal(), /offline/);
+  offline = false;
+  await seal();
+  render().find((props) => props.change).change();
+  await seal();
+  assert.deepEqual(calls, ['upload', 'upload', 'audio', 'text']);
+});
+
+const anniversary = load('domain/anniversary.ts', {});
+function reminders() {
+  const entries = new Map();
+  const state = { granted: true, wait: Promise.resolve(), failures: 0 };
+  const api = load('data/anniversaries.native.ts', {
+    'react-native': { Platform: { OS: 'android' } },
+    'expo-crypto': { CryptoDigestAlgorithm: { SHA256: 'sha256' }, digestStringAsync: async (_, value) => value },
+    'expo-notifications': {
+      AndroidImportance: { DEFAULT: 3 }, IosAuthorizationStatus: { PROVISIONAL: 3 },
+      SchedulableTriggerInputTypes: { YEARLY: 'yearly' },
+      setNotificationChannelAsync: async () => {},
+      requestPermissionsAsync: async () => ({ granted: state.granted }),
+      scheduleNotificationAsync: async item => {
+        await state.wait;
+        entries.set(item.identifier, item);
+        return item.identifier;
+      },
+      getAllScheduledNotificationsAsync: async () => Array.from(entries.values()),
+      cancelScheduledNotificationAsync: async key => {
+        if (state.failures > 0) { state.failures--; throw new Error('native cancel failed'); }
+        return entries.delete(key);
+      },
+    },
+    '@/domain/anniversary': anniversary,
+  });
+  return { state, entries, api };
+}
+
+test('reminder cancellation recovers after a temporary native failure', async () => {
+  const { state, entries, api } = reminders();
+  await api.setAnniversary(alice, 'meetup', journeyID, new Date().toISOString(), true);
+  state.failures = 1;
+  await api.clearAnniversaries();
+  assert.equal(entries.size, 0);
+});
+
+test('a full venue can be revoked before a guest deletes their account', () => {
+  const view = screen('journey-card', 'JourneyCard', {
+    'react-native': { useWindowDimensions: () => ({ width: 400 }) },
+    'react-native-qrcode-svg': {}, '@/data/venue-codes': {}, './journal': {},
+  });
+  const item = { kind: 'venue', id: journeyID, claimed: 50, found: 0, opened: 0, unlock_at: new Date().toISOString() };
+  const actions = revoked => propsOf(view.render({ item: { ...item, revoked }, owner: alice, updatedAt: Date.now() }))
+    .map(props => props.label).filter(Boolean);
+  assert.deepEqual(actions(false), ['Thu hồi mã QR']);
+  assert.deepEqual(actions(true), []);
+});
+
+test('the public journey ID cannot be reused as a claim code', async () => {
+  await assert.rejects(journeyEditor('venue', journeyID).prepare(), /mã riêng/);
+  const valid = await journeyEditor('venue').prepare();
+  assert.equal(journey.journeyRequestSchema.safeParse({ ...valid.request, code: journeyID }).success, false);
+});
+
+test('annual opt-in handles leap day, invalid dates and denied access', async () => {
+  const { state, entries, api } = reminders();
+  const opened = new Date(2024, 1, 29, 15, 24).toISOString();
+  assert.deepEqual(anniversary.anniversaryTime(opened), { month: 1, day: 28, hour: 15, minute: 24 });
+  assert.throws(() => anniversary.anniversaryTime('unknown'));
+  state.granted = false;
+  await assert.rejects(api.setAnniversary(alice, 'capsule', journeyID, opened, true));
+  assert.equal(entries.size, 0);
+  state.granted = true;
+  for (const kind of ['capsule','meetup']) await api.setAnniversary(alice, kind, journeyID, opened, true);
+  assert.equal(entries.size, 2);
+  assert.equal(await api.anniversaryEnabled(bob, 'capsule', journeyID), false);
+  const notice = Array.from(entries.values())[0];
+  assert.equal(notice.trigger.type, 'yearly');
+  assert.ok(!JSON.stringify(notice.content).includes(journeyID));
+  await api.setAnniversary(alice, 'capsule', journeyID, opened, false);
+  assert.equal(await api.anniversaryEnabled(alice, 'meetup', journeyID), true);
+  assert.equal(await api.anniversaryEnabled(alice, 'capsule', journeyID), false);
+});
+
+test('logout cancels pending and existing anniversaries without touching other notifications', async () => {
+  const { state, entries, api } = reminders();
+  entries.set('nearby', { identifier: 'nearby' });
+  const opened = new Date().toISOString();
+  await api.setAnniversary(alice, 'capsule', journeyID, opened, true);
+  const gate = Promise.withResolvers();
+  state.wait = gate.promise;
+  const racing = api.setAnniversary(alice, 'meetup', journeyID, opened, true);
+  await setImmediate();
+  await api.clearAnniversaries();
+  gate.resolve();
+  assert.equal(await racing, false);
+  assert.deepEqual([...entries.keys()], ['nearby']);
+});
+
+test('only opened memories can include paired notes, timestamps or audio links', () => {
+  const { meetupDetailSchema } = load('domain/meetup.ts', { zod: { z }, './capsule': capsule });
+  const date = new Date().toISOString();
+  const item = {
+    id: journeyID, is_creator: true, partner_username: 'bob', starts_at: date, ends_at: date,
+    sealed: true, partner_sealed: true, visited: true, partner_visited: false, state: 'waiting',
+    center: { latitude: 0, longitude: 0 }, radius_m: 50,
+  };
+  const pair = { message: 'a', my_message: 'b', opened_at: date, audio_url: 'https://example.test/a', my_audio_url: 'https://example.test/b' };
+  assert.ok(meetupDetailSchema.safeParse(item).success);
+  for (const [key, value] of Object.entries(pair)) {
+    assert.equal(meetupDetailSchema.safeParse({ ...item, [key]: value }).success, false);
+  }
+  assert.ok(meetupDetailSchema.safeParse({ ...item, ...pair, state: 'opened', partner_visited: true }).success);
 });

@@ -14,6 +14,8 @@ var (
 	ErrInviteExpired   = errors.New("invite_expired")
 	ErrInviteRevoked   = errors.New("invite_revoked")
 	ErrInviteRecipient = errors.New("invite_recipient_required")
+	ErrJourneyFull     = errors.New("journey_full")
+	ErrJourneyOverlap  = errors.New("journey_overlap")
 	ErrMeetupExpired   = errors.New("meetup_expired")
 	ErrMeetupNotReady  = errors.New("meetup_not_ready")
 	ErrMeetupSamePoint = errors.New("meetup_same_point")

@@ -21,9 +21,11 @@ type MeetupRequest struct {
 }
 
 type MeetupNote struct {
-	Center  Point
-	RadiusM int
-	Message string
+	Center       Point
+	RadiusM      int
+	Message      string
+	Audio        bool
+	AudioVersion string
 }
 
 type Meetup struct {
@@ -40,9 +42,21 @@ type Meetup struct {
 
 type MeetupDetail struct {
 	Meetup
-	Center  *Point `json:"center,omitempty"`
-	RadiusM int    `json:"radius_m,omitempty"`
-	Message string `json:"message,omitempty"`
+	Center     *Point     `json:"center,omitempty"`
+	RadiusM    int        `json:"radius_m,omitempty"`
+	Message    string     `json:"message,omitempty"`
+	MyMessage  string     `json:"my_message,omitempty"`
+	OpenedAt   *time.Time `json:"opened_at,omitempty"`
+	AudioURL   string     `json:"audio_url,omitempty"`
+	MyAudioURL string     `json:"my_audio_url,omitempty"`
+	Audio      Attachment `json:"-"`
+	MyAudio    Attachment `json:"-"`
+}
+
+type MeetupMemory struct {
+	MeetupID        string    `json:"meetup_id"`
+	PartnerUsername string    `json:"partner_username"`
+	OpenedAt        time.Time `json:"opened_at"`
 }
 
 // StateAt keeps the exchange open after the second visit, even past the deadline.
@@ -100,7 +114,42 @@ func (s Service) Meetups(ctx context.Context, user string) ([]Meetup, error) {
 }
 
 func (s Service) Meetup(ctx context.Context, user, id string) (MeetupDetail, error) {
-	return s.Repo.Meetup(ctx, user, id)
+	d, err := s.Repo.Meetup(ctx, user, id)
+	if err != nil || d.State != "opened" {
+		return d, err
+	}
+	if d.Audio.Version != "" {
+		d.AudioURL, err = s.Objects.Read(ctx, d.Audio)
+		if err != nil {
+			return MeetupDetail{}, err
+		}
+	}
+	if d.MyAudio.Version != "" {
+		d.MyAudioURL, err = s.Objects.Read(ctx, d.MyAudio)
+		if err != nil {
+			return MeetupDetail{}, err
+		}
+	}
+	return d, nil
+}
+
+func (s Service) MeetupMemories(ctx context.Context, user string) ([]MeetupMemory, error) {
+	items, err := s.Repo.MeetupMemories(ctx, user)
+	if items == nil && err == nil {
+		return []MeetupMemory{}, nil
+	}
+	return items, err
+}
+
+func (s Service) UploadMeetupAudio(ctx context.Context, user, id, kind string) (Upload, error) {
+	if kind != MediaAudio {
+		return Upload{}, ErrInvalid
+	}
+	a, err := s.Repo.MeetupRecording(ctx, user, id, true)
+	if err != nil {
+		return Upload{}, err
+	}
+	return s.Objects.Upload(ctx, a)
 }
 
 func (s Service) AcceptMeetup(ctx context.Context, user, id string) error {
@@ -112,6 +161,23 @@ func (s Service) SealMeetup(ctx context.Context, user, id string, note MeetupNot
 	if !note.Center.Valid() || note.RadiusM < 20 || note.RadiusM > 500 ||
 		note.Message == "" || utf8.RuneCountInString(note.Message) > 4000 || strings.ContainsRune(note.Message, 0) {
 		return ErrInvalid
+	}
+	note.AudioVersion = ""
+	if note.Audio {
+		a, err := s.Repo.MeetupRecording(ctx, user, id, false)
+		if err != nil {
+			return err
+		}
+		note.AudioVersion = a.Version
+		if a.Version == "" {
+			note.AudioVersion, err = s.Objects.Validate(ctx, a)
+			if err != nil {
+				return err
+			}
+			if note.AudioVersion == "" {
+				return ErrMedia
+			}
+		}
 	}
 	return s.Repo.SealMeetup(ctx, user, id, note)
 }

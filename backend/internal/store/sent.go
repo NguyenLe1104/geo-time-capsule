@@ -69,6 +69,8 @@ func (p Postgres) Sent(ctx context.Context, owner string) ([]capsule.SentItem, e
 		FROM capsules c LEFT JOIN users u ON c.recipient_id=u.id
 		LEFT JOIN capsule_invitations i ON i.capsule_id=c.id
 		WHERE c.owner_id=$1::uuid AND c.sealed_at IS NOT NULL
+            AND NOT EXISTS(SELECT FROM journey_entries e JOIN journeys j ON j.id=e.journey_id
+                WHERE e.capsule_id=c.id AND j.kind='venue')
 		ORDER BY c.sealed_at DESC,c.id`, owner)
 	if err != nil {
 		return nil, err

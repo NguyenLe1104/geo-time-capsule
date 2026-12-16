@@ -62,6 +62,9 @@ func (p Postgres) ResolveReport(ctx context.Context, user, id, decision string) 
 		return capsule.ErrConflict
 	}
 	if decision == "remove" {
+		if err = removeJourney(ctx, tx, box); err != nil {
+			return err
+		}
 		if _, err = tx.Exec(ctx, `UPDATE capsules SET removed_at=coalesce(removed_at,clock_timestamp()) WHERE id=$1::uuid`, box); err != nil {
 			return err
 		}
@@ -159,9 +162,45 @@ func (p Postgres) RequestDeletion(ctx context.Context, user string, receiptHash 
 	return tx.Commit(ctx)
 }
 
+// The last visitor locks the same parent. The candidate query can still
+// see an earlier snapshot if that visitor commits just before we lock it.
+// Make the deletion decision in a fresh READ COMMITTED statement.
+func (p Postgres) expireRecordings(ctx context.Context) error {
+	tx, err := p.DB.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	rows, err := tx.Query(ctx, `SELECT m.id::text FROM meetups m
+        WHERE m.ends_at<=statement_timestamp()
+          AND EXISTS (SELECT FROM meetup_recordings a WHERE a.meetup_id=m.id)
+          AND (SELECT count(*) FROM meetup_notes n WHERE n.meetup_id=m.id AND n.visited_at IS NOT NULL)<2
+        ORDER BY m.ends_at,m.id LIMIT 20 FOR UPDATE OF m SKIP LOCKED`)
+	if err != nil {
+		return err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err = tx.Exec(ctx, `DELETE FROM meetup_recordings a
+        WHERE a.meetup_id=ANY($1::uuid[])
+          AND (SELECT count(*) FROM meetup_notes n WHERE n.meetup_id=a.meetup_id AND n.visited_at IS NOT NULL)<2`, ids)
+	if err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
 // EraseOne repeats cleanup after upload tickets expire to catch late uploads.
 // Delay a failed key so it cannot indefinitely starve the rest of the queue.
 func (p Postgres) EraseOne(ctx context.Context, remove func(context.Context, string) error) (bool, error) {
+	if err := p.expireRecordings(ctx); err != nil {
+		return false, err
+	}
 	var key string
 	var final bool
 	err := p.DB.QueryRow(ctx, `UPDATE media_erasure SET retry_at=clock_timestamp()+interval '1 minute'

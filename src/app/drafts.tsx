@@ -6,7 +6,7 @@ import { Alert } from 'react-native';
 import { discardLocalDraft, listDrafts } from '@/data/drafts';
 import type { LocalDraft } from '@/domain/local-draft';
 import { useCapsuleSession } from '@/presentation/auth';
-import { Action, Copy, Group, Loading, Page, Problem } from '@/presentation/ui';
+import { Action, Copy, Group, Heading, Loading, Page, Problem } from '@/presentation/ui';
 
 export default function Drafts() {
   const { api } = useCapsuleSession();
@@ -32,7 +32,7 @@ function DraftsForAccount({ owner }: { owner: string }) {
     <Action label="Tạo hộp mới" onPress={() => router.push('/create')} />
     {drafts.length === 0 && <Copy>Bạn chưa có bản nháp trên thiết bị này.</Copy>}
     {drafts.map((draft) => <Group key={draft.id}>
-      <Copy>{draft.title.trim() || 'Bản nháp chưa đặt tên'}</Copy>
+      <Heading>{draft.title.trim() || 'Bản nháp chưa đặt tên'}</Heading>
       <Copy>{new Date(draft.updatedAt).toLocaleString('vi-VN')}</Copy>
       {(draft.photo || draft.audio || draft.submission) && <Copy>
         {[draft.photo && 'Có ảnh', draft.audio && 'Có audio', draft.submission && 'Có lần gửi cần kiểm tra'].filter(Boolean).join(' · ')}

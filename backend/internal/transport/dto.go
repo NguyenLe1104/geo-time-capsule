@@ -130,6 +130,8 @@ func fail(w http.ResponseWriter, err error) {
 		{capsule.ErrInviteExpired, http.StatusGone},
 		{capsule.ErrInviteRevoked, http.StatusGone},
 		{capsule.ErrInviteRecipient, http.StatusConflict},
+		{capsule.ErrJourneyFull, http.StatusConflict},
+		{capsule.ErrJourneyOverlap, http.StatusBadRequest},
 		{capsule.ErrMeetupExpired, http.StatusGone},
 		{capsule.ErrMeetupNotReady, http.StatusConflict},
 		{capsule.ErrMeetupSamePoint, http.StatusConflict},

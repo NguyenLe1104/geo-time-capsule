@@ -7,7 +7,7 @@ const locationAlwaysAndWhenInUsePermission =
 const microphonePermission =
   'Allow $(PRODUCT_NAME) to record audio for your time capsules.';
 const cameraPermission =
-  'Allow $(PRODUCT_NAME) to take photos and record videos for your time capsules.';
+  'Allow $(PRODUCT_NAME) to take capsule photos and scan invitation QR codes.';
 
 const googleMapsApiKey = process.env.GOOGLE_MAPS_API_KEY?.trim();
 const googleServicesFile = process.env.GOOGLE_SERVICES_JSON?.trim();

@@ -47,12 +47,14 @@ function Routes() {
   const [query] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 5_000 } } }));
   return <QueryClientProvider client={query}>
     <Stack unstable_screenErrorBoundary={ScreenFailure} screenOptions={{
-      headerStyle: { backgroundColor: '#F4F7F1' },
-      headerTintColor: '#102F28',
+      headerStyle: { backgroundColor: '#FAF7EF' },
+      headerTintColor: '#14372F',
       headerShadowVisible: false,
-      contentStyle: { backgroundColor: '#F4F7F1' },
+      contentStyle: { backgroundColor: '#FAF7EF' },
     }}>
-      <Stack.Screen name="index" options={{ title: 'Hộp thời gian' }} />
+      <Stack.Screen name="index" options={{ title: 'Hộp thời gian', headerShown: false }} />
+      <Stack.Screen name="journeys/index" options={{ title: 'Hành trình của tôi' }} />
+      <Stack.Screen name="journeys/new" options={{ title: 'Tạo hành trình' }} />
       <Stack.Screen name="create" options={{ title: 'Chôn hộp' }} />
       <Stack.Screen name="drafts" options={{ title: 'Bản nháp' }} />
       <Stack.Screen name="inbox" options={{ title: 'Hộp đến' }} />

@@ -61,6 +61,14 @@ Ngày 15/12/2026 · TASK-001–003 · Đang review.
 - Xóa dữ liệu quan hệ, lưu dấu băm chặn token cũ và ghi hàng đợi dọn tệp trong cùng transaction. Worker thử lại theo object key, kể cả phiên bản cũ và tải trễ. Danh tính Keycloak do công cụ vận hành đối chiếu từng yêu cầu. Không cấp quyền admin cho app.
 - Rollback cần giữ chính sách quyền đọc tương đương. APK cũ thiếu các hành động an toàn. Thử lại trên máy thật trước khi phát hành.
 
+## ADR-009 · Cấp hộp theo từng người và từng chặng
+
+- **Ngày** 15/12/2026, TASK-004–006
+- Mỗi chặng đang hoạt động là một hộp riêng dùng chung quy tắc thời gian, PostGIS, Hộp đến và Hộ chiếu. Việc mở, phát hành chặng sau và ghi outbox cùng giao dịch. Mỗi bộ hành trình, người nhận, số chặng chỉ có một hộp.
+- Mã QR và lời mời có chung điểm nhận, khóa theo mã băm để tránh trùng. Khách QR không xuất hiện trong Hộp đã gửi. Chủ mã xem số liệu tổng hợp. Thu hồi dừng nhận mới, gỡ sau báo cáo ẩn cả hành trình.
+- Hộ chiếu cặp đôi được đọc từ hai lượt ghé hợp lệ. Mỗi người niêm phong một phiên bản âm thanh riêng. Xóa cuộc hẹn đưa các khóa tệp vào hàng đợi dọn media. Các lịch kỷ niệm là tùy chọn trên máy và được hủy khi đăng xuất.
+- Mẫu Sổ hành trình dùng chung màu xanh đậm, nền giấy sáng, điểm nhấn màu cam và biểu tượng chỉ hướng. Giữ nguyên tuyến điều hướng cũ, bổ sung trang hành trình và thẻ cặp đôi.
+
 ## Mẫu thêm quyết định mới
 
 ```markdown

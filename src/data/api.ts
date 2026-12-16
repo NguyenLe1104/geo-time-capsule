@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { env } from '@/core/config/env';
 import { cardSchema, contentSchema, entrySchema, idSchema, inboxItemSchema, radarSchema, sendStateSchema, sentItemSchema, unlockSchema, uploadSchema, userSchema, type Draft, type Point } from '@/domain/capsule';
 import { invitationSchema, inviteReceiptSchema } from '@/domain/invitation';
-import { meetupDetailSchema, meetupSchema, type MeetupNote, type MeetupRequest } from '@/domain/meetup';
+import { journeyRequestSchema, journeySummarySchema, type JourneyRequest } from '@/domain/journey';
+import { meetupDetailSchema, meetupMemorySchema, meetupSchema, type MeetupNote, type MeetupRequest } from '@/domain/meetup';
 import type { NotificationDevice } from '@/domain/notifications';
 import { deletionReceiptSchema, deletionSchema, safetyResultSchema, type ReportReason } from '@/domain/safety';
 import { accessToken, sessionRevision } from './session';
@@ -26,6 +27,8 @@ const messages: Record<string, string> = {
   invite_expired: 'Lời mời đã hết hạn. Hãy xin người gửi một mã mới.',
   invite_revoked: 'Người gửi đã thu hồi lời mời.',
   invite_recipient_required: 'Lời mời cần người nhận hợp lệ. Hãy cập nhật và xác nhận tài khoản trước khi chôn.',
+  journey_full: 'Mã QR đã đủ 50 người nhận.',
+  journey_overlap: 'Các vùng mở bị chồng lên nhau. Hãy chọn điểm xa hơn hoặc giảm bán kính.',
   meetup_expired: 'Cuộc hẹn đã kết thúc.',
   meetup_not_ready: 'Hãy chờ cả hai chấp nhận và niêm phong lời nhắn.',
   meetup_same_point: 'Hai vùng hẹn quá gần nhau. Hãy chọn điểm xa hơn hoặc giảm bán kính.',
@@ -82,6 +85,20 @@ export function createAPI(discovery: DiscoveryDocument) {
     return schema.parse(await response.json());
   }
 
+  async function uploadMedia(path: string, kind: 'photo' | 'audio', uri: string) {
+    const ticket = await request(path + '/uploads', uploadSchema, { kind });
+    const file = new File(uri);
+    if (!file.size || file.size > (kind === 'photo' ? 8 : 3) * 1024 * 1024) {
+      throw new Error('Tệp vượt giới hạn kích thước hoặc đã bị xóa.');
+    }
+    const form = new FormData();
+    Object.entries(ticket.fields).forEach(([key, value]) => form.append(key, value));
+    form.append('file', file, kind === 'photo' ? 'photo.jpg' : 'audio.m4a');
+    assertSession();
+    const uploaded = await expoFetch(ticket.url, { method: 'POST', body: form });
+    if (!uploaded.ok) throw new Error('Tải tệp lên thất bại. Hãy thử lại.');
+  }
+
   return {
     me: () => request('/me', userSchema),
     requestDeletion: (confirm: 'DELETE', receipt?: string) => request('/account/deletion', deletionSchema, { confirm, receipt }),
@@ -101,19 +118,12 @@ export function createAPI(discovery: DiscoveryDocument) {
     renewInvitation: (id: string, code: string) => request('/invitations/' + id + '/renew', idSchema, { code }),
     publishInvitation: (id: string, recipientID: string) =>
       request('/invitations/' + id + '/publish', idSchema, { recipient_id: recipientID }),
-    upload: async (id: string, kind: 'photo' | 'audio', uri: string) => {
-      const ticket = await request('/capsules/' + id + '/uploads', uploadSchema, { kind });
-      const file = new File(uri);
-      if (!file.size || file.size > (kind === 'photo' ? 8 : 3) * 1024 * 1024) {
-        throw new Error('Tệp vượt giới hạn kích thước hoặc đã bị xóa.');
-      }
-      const form = new FormData();
-      Object.entries(ticket.fields).forEach(([key, value]) => form.append(key, value));
-      form.append('file', file, kind === 'photo' ? 'photo.jpg' : 'audio.m4a');
-      assertSession();
-      const uploaded = await expoFetch(ticket.url, { method: 'POST', body: form });
-      if (!uploaded.ok) throw new Error('Tải tệp lên thất bại. Hãy thử lại.');
-    },
+    upload: (id: string, kind: 'photo' | 'audio', uri: string) => uploadMedia('/capsules/' + id, kind, uri),
+    uploadMeetupAudio: (id: string, uri: string) => uploadMedia('/meetups/' + id, 'audio', uri),
+    meetupMemories: () => request('/passport/meetups', z.array(meetupMemorySchema)),
+    journeys: () => request('/journeys', z.array(journeySummarySchema)),
+    createJourney: (input: JourneyRequest) => request('/journeys', idSchema, journeyRequestSchema.parse(input)),
+    revokeJourney: (id: string) => request('/journeys/' + id + '/revoke', idSchema, {}),
     publish: (id: string) => request('/capsules/' + id + '/publish', idSchema, {}),
     nearby: (point: Point) => request('/discovery/nearby', z.array(cardSchema), point),
     radar: (id: string, point: Point) => request('/capsules/' + id + '/radar', radarSchema, point),

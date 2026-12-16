@@ -4,6 +4,10 @@ Ghi lại các thay đổi quan trọng theo mốc hoàn thành hoặc `TASK-xxx
 
 ---
 
+## [Unreleased] · Sổ hành trình 15/12/2026
+
+TASK-004–006 bổ sung hộp nhóm, chuỗi địa điểm, mã QR và thống kê, ghi âm cho cuộc hẹn, Hộ chiếu cặp đôi, hẹn lại, nhắc kỷ niệm, giao diện mới và cấu hình build iOS Simulator. Xem [kết quả](../../PROJECT_STATUS.md) và [ca thực địa còn mở](../MEMORY_TRAILS.md).
+
 ## [Unreleased] · Chuẩn bị phát hành 15/12/2026
 
 TASK-001–003 bổ sung quản lý tài khoản, báo cáo, chặn, hạn mức lời mời, SMTP lab, khôi phục và cảnh báo. Xem [runbook](../RELEASE_RUNBOOK.md) và [hồ sơ review](../STORE_REVIEW.md).

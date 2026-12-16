@@ -2,6 +2,7 @@ import * as AuthSession from 'expo-auth-session';
 import * as SecureStore from 'expo-secure-store';
 
 import { env } from '@/core/config/env';
+import { clearAnniversaries } from './anniversaries';
 
 const storageKey = 'capsules-oidc-refresh';
 const deletionKey = 'capsules-oidc-deletion';
@@ -20,17 +21,27 @@ function saveRefresh(value?: string, changeAccount = false) {
   return writes;
 }
 
+// A native scheduling failure must never prevent revoking a local session.
+// clearAnniversaries retries, and the next login sweeps stale reminders again.
+async function retireReminders() {
+  try {
+    await clearAnniversaries();
+  } catch {
+    console.warn('Chưa hủy được nhắc kỷ niệm. Sẽ thử lại khi đăng nhập.');
+  }
+}
+
 export async function acceptSession(token: AuthSession.TokenResponse) {
   revision++;
   session = token;
-  await saveRefresh(token.refreshToken, true);
+  await Promise.all([saveRefresh(token.refreshToken, true), retireReminders()]);
 }
 
 export async function clearSession() {
   revision++;
   session = null;
   refresh = null;
-  await saveRefresh(undefined, true);
+  await Promise.all([saveRefresh(undefined, true), retireReminders()]);
 }
 
 // A receipt stays bound across token refresh and process restart, never across logins.

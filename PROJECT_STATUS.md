@@ -1,5 +1,25 @@
 # Geo-fenced Time Capsule — bàn giao để làm tiếp
 
+## Sổ hành trình · 15/12/2026
+
+Nhánh `feat/memory-trails` kế thừa `feat/public-release-prep` tại `ef78010`. [Hướng dẫn nghiệm thu và phiếu thử ngoài quán](docs/MEMORY_TRAILS.md).
+
+| Phạm vi | Bằng chứng |
+| --- | --- |
+| Backend và mobile | Build lại API và worker, chạy migration hai lần trên DB có dữ liệu. `verify.ps1 -Smoke -Export` đạt 9/9 sau khi sửa hai phép so sánh lỗi Go. `node --test scripts/*.test.mjs` đạt 46/46 sau review. Xuất bundle iOS thành công. js-yaml đọc được 44 đường dẫn OpenAPI. |
+| Hộp nhóm và chuỗi | Bob và Charlie nhận bản riêng, không xem được của nhau. Tự gửi hai điểm, hai sự kiện xuất bản. Chuỗi ba điểm chỉ xuất hiện từng chặng sau khi mở đúng vị trí. 5 lần mở đồng thời mỗi chặng trả cùng thời điểm. |
+| QR trong lab | Smoke đo 2 nhận, 1 tìm, 1 hoàn tất. Phép thử khác tạo mã từ APK rồi giải mã QR trực tiếp từ ảnh màn hình trong bộ nhớ. Charlie nhận qua API, radar thành công, mở sớm bị từ chối, đến giờ mở được. Màn người tạo hiện 1/1/1 và xác nhận thu hồi. Hai phép thử dùng hai mã riêng. |
+| Quyền và dữ liệu | `node scripts/journey-lab.mjs` kiểm tra xung đột mã, hết hạn, thu hồi, hai yêu cầu tranh chỗ thứ 50, chặn, gỡ tất cả bản sao sau báo cáo, xóa tài khoản tạm và cả hai ghi âm trong MinIO. Cả hai bên chỉ nhận URL có hạn 60 giây sau khi đủ hai lượt ghé. Ghi đè bằng vé cũ không thay bản đã niêm phong. |
+| Phục hồi | `node scripts/restore-lab.mjs --offline-lab` khớp dữ liệu và tổng số hàng của 12 bảng ứng dụng, 4 bảng Keycloak. Bản phục hồi MinIO khớp hash mọi tệp, có 55 tệp metadata. Khởi động lại và smoke đạt. |
+| [APK review-lab](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/00502ba3-977b-4482-b173-49d898b045b7) | Cài đè qua ADB trên LDPlayer Android 9. Đăng nhập, tạo QR, cập nhật và thu hồi. Mở Hộ chiếu cặp đôi, bấm phát hai âm M4A tổng hợp qua API, cả hai nút chuyển sang Tạm dừng. Hẹn lại từ cặp đôi và hộp nhóm đều điền đúng tên. Bật/tắt nhắc, kiểm tra Android không còn lịch của app sau đăng xuất. SHA-256 `F7C9C06984293887C39170DBDBFA6E0611776A9D5F829936501BDBABC566EFFA`. |
+| [iOS Simulator](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/e97182b7-b382-4100-a54e-15edcbde65ad) | Đã tải gói .app, kiểm tra tệp thực thi, main.jsbundle và các khóa quyền camera, mic, vị trí, thư viện ảnh, URL callback trong Info.plist. SHA-256 gói nén `57FDFC889A6743421C4CAD4CE6136514DEC43C2317CCA26BEF7B0839B6E72423`. |
+
+**Sau review [PR #5](https://github.com/NguyenLe1104/geo-time-capsule/pull/5)** — Worker khóa cuộc hẹn rồi kiểm tra lại số lượt ghé ở câu lệnh kế tiếp. Ca hết hạn đồng thời trong lab đã xóa audio của cuộc hẹn một lượt ghé và giữ được cả hai tệp của cặp đã mở. Bổ sung thử lại khi hủy lịch nhắc gặp lỗi hệ điều hành, giữ nút thu hồi mã đủ 50 người. Đã chạy lại verify 9/9, 46 test Node, journey-lab và export iOS. Bản build sau sửa có trên EAS cho [Android](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/733bf46e-1f07-4d0a-883d-354c0c4fa54d) và [iOS Simulator](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/b9d88209-fcda-4ced-9343-275d034f21d5). Các dòng SHA-256 trong bảng trên thuộc hai bản đã thử trước review.
+
+`npm audit` báo 7 cảnh báo mức vừa trong cây phụ thuộc Expo và SVG. Các phương án tự động đề nghị hạ phiên bản Expo hoặc thư viện đồ họa nên chưa áp dụng. Kiểm tra lại trước khi phát hành.
+
+**Chờ xác nhận** — iPhone thật và Simulator trên Mac, GPS hai máy, mic và camera thật, thông báo đến hạn trên thiết bị, thử với người dùng ngoài quán. Bản lab dùng localhost. Chưa phát hành lên store. EAS lưu ý cần khai báo mã hóa trong App Store Connect trước khi phân phối iOS.
+
 ## Mốc 15/12/2026 · Buổi 36–45
 
 - `verify.ps1 -Smoke -Export` qua 9/9 sau khi sửa 3 chú thích Go. Qua 34 kiểm thử Node gồm mobile, Android vitals mô phỏng và xác minh thao tác admin Keycloak. OpenAPI đọc được bằng js-yaml.

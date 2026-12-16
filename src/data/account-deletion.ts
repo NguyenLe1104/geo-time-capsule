@@ -8,6 +8,7 @@ import { removeAccountDrafts } from './drafts';
 import { clearPendingInvite, clearSentInvite, pendingInvite } from './invitations';
 import { forgetDeletedDevice } from './push';
 import { bindDeletionReceipt, isSessionReceipt, sessionRevision } from './session';
+import { forgetVenues } from './venue-codes';
 
 // Keep unbounded invitation ID lists out of SecureStore. Codes and receipts stay encrypted.
 const index = createMMKV({ id: 'capsule-deletion-index' });
@@ -33,6 +34,7 @@ async function cleanup(owner: string, marker: Marker, api: CapsuleAPI | undefine
   const results = await Promise.allSettled([
     Promise.resolve().then(() => removeAccountDrafts(owner)),
     forgetDeletedDevice(current ? api : undefined, owner),
+    forgetVenues(owner),
     current && marker.pending && clearPendingInvite(marker.pending),
     ...invitations.map(clearSentInvite),
   ]);

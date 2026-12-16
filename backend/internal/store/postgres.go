@@ -273,6 +273,7 @@ func (p Postgres) Nearby(ctx context.Context, user string, point capsule.Point, 
 	}
 	defer rows.Close()
 	result := make([]capsule.Card, 0)
+	var ids []string
 	for rows.Next() {
 		var card capsule.Card
 		var center capsule.Point
@@ -287,8 +288,14 @@ func (p Postgres) Nearby(ctx context.Context, user string, point capsule.Point, 
 			card.DistanceM = (card.DistanceM + 5) / 10 * 10
 		}
 		result = append(result, card)
+		if card.Visibility == "private" {
+			ids = append(ids, card.ID)
+		}
 	}
-	return result, rows.Err()
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	return result, p.recordFinds(ctx, user, ids)
 }
 
 func (p Postgres) Radar(ctx context.Context, user, id string, point capsule.Point) (capsule.Radar, error) {
@@ -298,6 +305,9 @@ func (p Postgres) Radar(ctx context.Context, user, id string, point capsule.Poin
 		SELECT ST_Distance(loc,center),coalesce(degrees(ST_Azimuth(loc,center)),0) FROM visible_capsules($2) c,origin
 		WHERE id=$1::uuid
 			AND ST_DWithin(center,loc,2000)`, id, user, point.Longitude, point.Latitude).Scan(&distance, &bearing)
+	if err == nil {
+		err = p.recordFinds(ctx, user, []string{id})
+	}
 	return capsule.Radar{Bearing: int(bearing/10+0.5) * 10 % 360, DistanceM: int(distance/10+0.5) * 10}, translate(err)
 }
 
@@ -346,6 +356,9 @@ func (p Postgres) Unlock(ctx context.Context, user, id string, sample capsule.Sa
 		return result, err
 	}
 	if _, err := tx.Exec(ctx, "INSERT INTO outbox(kind,capsule_id,user_id) VALUES('capsule.unlocked',$1::uuid,$2::uuid)", id, user); err != nil {
+		return result, err
+	}
+	if err = advanceJourney(ctx, tx, user, id); err != nil {
 		return result, err
 	}
 	return result, tx.Commit(ctx)

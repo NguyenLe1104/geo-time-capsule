@@ -37,10 +37,13 @@ Bảng theo dõi tập trung cho quy trình phát triển đa-agent (hoặc 1 ag
 | [TASK-001](tasks/TASK-001.md) | API tài khoản và an toàn | Backend | Codex | Fresh session | Lab | `REVIEW` | Buổi 37–41, 43 |
 | [TASK-002](tasks/TASK-002.md) | Luồng an toàn trong app | Mobile UI | Mobile | Fresh session | TASK-001 | `REVIEW` | Buổi 36–41, 43–44 |
 | [TASK-003](tasks/TASK-003.md) | Danh tính, vận hành và nghiệm thu Android | Infra | Codex | Fresh session | TASK-001 | `BLOCKED` | Buổi 36, 42–45 |
+| [TASK-004](tasks/TASK-004.md) | Mở rộng hộp và Hẹn mở ở hai nơi | Backend | Codex | Fresh session | PR #4 | `REVIEW` | Sau buổi 45 |
+| [TASK-005](tasks/TASK-005.md) | Mobile và giao diện sổ hành trình | Mobile | Codex | Fresh session | TASK-004 | `REVIEW` | Sau buổi 45 |
+| [TASK-006](tasks/TASK-006.md) | Nghiệm thu đa nền tảng và QR | QA | Codex | Fresh session | TASK-004, TASK-005 | `BLOCKED` | Thiết bị và buổi thử QR |
 
-### Nhánh hiện tại (`feat/public-release-prep`)
+### Nhánh hiện tại (`feat/memory-trails` từ `feat/public-release-prep`)
 
-Tách từ master sau PR #3. [Biên bản](../../PROJECT_STATUS.md) và [checklist thiết bị, store](../STORE_REVIEW.md). Chờ máy thật, phản hồi nhóm beta, dịch vụ production và danh tính Play Reporting cho TASK-003.
+Kế thừa PR #4 tại `ef78010`. Đã có APK lab và gói iOS Simulator. [Biên bản](../../PROJECT_STATUS.md) và [checklist thiết bị, store](../STORE_REVIEW.md). Chờ máy thật, phản hồi nhóm beta, dịch vụ production và danh tính Play Reporting cho TASK-003.
 
 ---
 
@@ -59,11 +62,7 @@ Các hạng mục mã nguồn đã triển khai nhưng cần xác nhận trên t
 
 ## 3. Backlog sau buổi 45
 
-Nguồn gốc từ [IMPLEMENTATION_PLAN.md](../../IMPLEMENTATION_PLAN.md). Khi chọn làm, Tech Lead tách thành cặp `TASK-xxx` (Backend/API trước, Mobile UI sau nếu có thay đổi hợp đồng).
-
-| Tham chiếu buổi | Hạng mục | Track dự kiến | Owner gợi ý (2 agent) | Status |
-|---|---|---|---|---|
-| Sau buổi 45 | Ghi âm & lưu Hộ chiếu cho Hẹn mở ở hai nơi; nhắc kỷ niệm; hộp nhóm; chuỗi 2–3 điểm; QR quán/CLB; iPhone thật; refactor UI | Product | Theo ưu tiên | `BACKLOG` |
+Đã triển khai trong TASK-004 và TASK-005. TASK-006 còn chờ máy Android thật, máy Mac, iPhone và người thử tại quán hoặc CLB. [Phiếu nghiệm thu](../MEMORY_TRAILS.md) · [Bằng chứng lab](../../PROJECT_STATUS.md).
 
 ---
 

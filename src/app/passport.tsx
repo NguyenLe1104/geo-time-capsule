@@ -1,31 +1,50 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useCapsuleSession } from '@/presentation/auth';
-import { Action, Copy, Group, Loading, Page, Problem, Title } from '@/presentation/ui';
-import { entrySchema } from '@/domain/capsule';
+import { useState } from 'react';
 import type { z } from 'zod';
+
+import type { entrySchema } from '@/domain/capsule';
+import { useCapsuleSession } from '@/presentation/auth';
+import { JournalLink } from '@/presentation/journal';
+import { Action, Caption, Copy, Loading, Page, Problem, Tabs, Title } from '@/presentation/ui';
+
+function firstPage(): z.infer<typeof entrySchema> | undefined { return undefined; }
 
 export default function Passport() {
   const { api } = useCapsuleSession();
+  const [tab, setTab] = useState(0);
   const passport = useInfiniteQuery({
-    queryKey: ['passport'],
+    queryKey: ['passport'], enabled: tab === 0,
     queryFn: ({ pageParam }) => api.passport(pageParam),
     refetchOnMount: 'always',
-    initialPageParam: undefined as z.infer<typeof entrySchema> | undefined,
+    initialPageParam: firstPage(),
     getNextPageParam: (last) => last.length === 40 ? last.at(-1) : undefined,
   });
+  const shared = useQuery({
+    queryKey: ['passport', 'meetups'], queryFn: api.meetupMemories, enabled: tab === 1, refetchOnMount: 'always',
+  });
   const entries = passport.data?.pages.flat() ?? [];
+  const memory = tab === 1 ? shared : passport;
   return <Page>
-    <Title>Hộ chiếu Ký ức</Title>
-    <Action label="Cập nhật hộ chiếu" subtle onPress={() => void passport.refetch()} />
-    {passport.isFetching && <Loading />}
-    <Problem error={passport.error} />
-    {passport.isSuccess && !entries.length && <Copy>Hộp đã mở sẽ xuất hiện tại đây sau khi đồng bộ.</Copy>}
-    {entries.map((entry) => <Group key={entry.capsule_id}>
-      <Copy>{entry.title}</Copy>
-      <Copy>{new Date(entry.unlocked_at).toLocaleString('vi-VN')}</Copy>
-      <Action label="Xem kỷ niệm" subtle onPress={() => router.push({ pathname: '/capsule/[id]', params: { id: entry.capsule_id } })} />
-    </Group>)}
-    {passport.hasNextPage && <Action label="Xem thêm" onPress={() => void passport.fetchNextPage()} disabled={passport.isFetchingNextPage} />}
+    <Title>Kỷ niệm đã mở</Title>
+    <Caption>Xem lại lời nhắn hoặc mở một kỷ niệm để bật nhắc hằng năm.</Caption>
+    <Tabs labels={['Hộp thời gian', 'Cặp đôi']} selected={tab} onSelect={setTab} />
+    <Action label={memory.isError ? 'Thử lại' : 'Cập nhật hộ chiếu'} subtle disabled={memory.isFetching}
+      onPress={() => void memory.refetch()} />
+    {memory.isFetching && <Loading />}
+    <Problem error={memory.error} />
+    {tab === 0 ? <>
+      {passport.isSuccess && !entries.length && <Copy>Hộp đã mở sẽ xuất hiện tại đây sau khi đồng bộ.</Copy>}
+      {passport.isSuccess && entries.map((entry) => <JournalLink key={entry.capsule_id} icon="book" label={entry.title}
+        detail={new Date(entry.unlocked_at).toLocaleString('vi-VN')}
+        onPress={() => router.push({ pathname: '/capsule/[id]', params: { id: entry.capsule_id } })} />)}
+      {passport.hasNextPage && <Action label="Xem thêm" onPress={() => void passport.fetchNextPage()} disabled={passport.isFetchingNextPage} />}
+    </> : <>
+      {shared.isSuccess && !shared.data.length && <Copy>Cuộc hẹn sẽ được lưu ở đây sau khi cả hai đã ghé.</Copy>}
+      {shared.isSuccess && shared.data.map((entry) => <JournalLink key={entry.meetup_id} icon="date" warm
+        label={'Hẹn với @' + entry.partner_username} detail={new Date(entry.opened_at).toLocaleString('vi-VN')}
+        onPress={() => router.push({ pathname: '/meetups/[id]', params: { id: entry.meetup_id } })} />)}
+      <Action label="Tạo cuộc hẹn mới" onPress={() => router.push('/meetups/new')} />
+    </>}
   </Page>;
 }

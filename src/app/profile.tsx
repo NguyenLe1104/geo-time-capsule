@@ -4,6 +4,7 @@ import { Alert, Modal } from 'react-native';
 import { requestAccountDeletion } from '@/data/account-deletion';
 import { useCapsuleSession } from '@/presentation/auth';
 import { useDiscovery } from '@/presentation/discovery-state';
+import { Stamp } from '@/presentation/journal';
 import { NotificationSettings } from '@/presentation/notification-settings';
 import { SupportLinks } from '@/presentation/support-links';
 import { Action, Copy, Group, Loading, Page, Problem, Title } from '@/presentation/ui';
@@ -38,12 +39,9 @@ export default function Profile() {
   }
 
   return <Page>
-    <Title>Tài khoản</Title>
+    <Stamp>Tài khoản</Stamp>
     {profile.isPending && <Loading />}
-    {profile.data && <Group>
-      <Copy>Tên người dùng</Copy>
-      <Copy>@{profile.data.username}</Copy>
-    </Group>}
+    {profile.data && <Title>@{profile.data.username}</Title>}
     {profile.isError && <Action label="Tải lại hồ sơ" subtle onPress={() => void profile.refetch()} />}
     {profile.data && <NotificationSettings key={profile.data.id} owner={profile.data.id} />}
     <Action label="Đăng xuất" onPress={() => logout.mutate()} disabled={logout.isPending || deletion.isPending} />
