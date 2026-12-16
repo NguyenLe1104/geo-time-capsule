@@ -2,6 +2,8 @@ package worker
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -75,6 +77,39 @@ func TestRoundUpSecond(t *testing.T) {
 				t.Fatalf("roundUpSecond(%v) = %v, want %v", tc.in, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestTimerSkipsDeletedCapsuleAndRetriesTransientFailure(t *testing.T) {
+	ctx := t.Context()
+	scheduler := &fakeScheduler{}
+	unlockAt := time.Date(2026, 6, 1, 12, 0, 10, 0, time.UTC)
+	unavailable := errors.New("database unavailable")
+	w := Worker{Store: &fakeStore{
+		timetableFn: func(_ context.Context, id string) (time.Time, error) {
+			switch id {
+			case "deleted":
+				return time.Time{}, fmt.Errorf("lookup timetable: %w", capsule.ErrMissing)
+			case "later":
+				return unlockAt, nil
+			default:
+				return time.Time{}, unavailable
+			}
+		},
+	}}
+	handle := func(id string) error {
+		return w.handleTimerEvent(ctx, scheduler, capsule.Event{Kind: capsule.EventPublished, CapsuleID: id})
+	}
+	for range 2 {
+		if err := handle("deleted"); err != nil || scheduler.scheduledID != "" {
+			t.Fatalf("deleted event: err=%v scheduled=%q", err, scheduler.scheduledID)
+		}
+	}
+	if err := handle("later"); err != nil || scheduler.scheduledID != "later" || !scheduler.scheduledAt.Equal(unlockAt) {
+		t.Fatalf("next event: err=%v scheduled=%+v", err, scheduler)
+	}
+	if err := handle("retry"); !errors.Is(err, unavailable) || scheduler.scheduledID != "later" {
+		t.Fatalf("transient failure: err=%v scheduled=%q", err, scheduler.scheduledID)
 	}
 }
 

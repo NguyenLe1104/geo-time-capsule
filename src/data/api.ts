@@ -77,12 +77,16 @@ export function createAPI(discovery: DiscoveryDocument) {
     };
     let response = await send(false);
     if (response.status === 401) response = await send(true);
+    assertSession();
     if (!response.ok) {
       const failure: unknown = await response.json().catch(() => null);
+      assertSession();
       const details = z.object({ error: z.string() }).safeParse(failure);
       throw new APIError(details.success ? details.data.error : 'unknown');
     }
-    return schema.parse(await response.json());
+    const result: unknown = await response.json();
+    assertSession();
+    return schema.parse(result);
   }
 
   async function uploadMedia(path: string, kind: 'photo' | 'audio', uri: string) {
@@ -96,6 +100,7 @@ export function createAPI(discovery: DiscoveryDocument) {
     form.append('file', file, kind === 'photo' ? 'photo.jpg' : 'audio.m4a');
     assertSession();
     const uploaded = await expoFetch(ticket.url, { method: 'POST', body: form });
+    assertSession();
     if (!uploaded.ok) throw new Error('Tải tệp lên thất bại. Hãy thử lại.');
   }
 

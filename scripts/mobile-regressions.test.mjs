@@ -143,6 +143,74 @@ test('a logout that expires in the queue cannot start a late unregister on OAuth
   assert.deepEqual(state.stored, { owner: bob, token });
 });
 
+for (const failedKey of ['capsules-oidc-deletion', 'capsules-oidc-refresh']) {
+  test('logout survives a SecureStore deletion failure on ' + failedKey, async () => {
+    const values = new Map();
+    let failing = false;
+    const restart = () => load('data/session.ts', {
+      './anniversaries': { clearAnniversaries: async () => {} },
+      '@/core/config/env': { env: {} },
+      'expo-auth-session': { refreshAsync: async () => ({ accessToken: 'unexpected' }) },
+      'expo-secure-store': {
+        getItemAsync: async key => values.get(key),
+        setItemAsync: async (key, value) => values.set(key, value),
+        deleteItemAsync: async key => {
+          if (failing && key === failedKey) throw new Error('storage unavailable');
+          values.delete(key);
+        },
+      },
+    });
+    const session = restart();
+    await session.acceptSession({ refreshToken: 'alice' });
+    await session.bindDeletionReceipt('receipt', session.sessionRevision());
+    failing = true;
+    await assert.rejects(session.clearSession(), /storage unavailable/);
+    failing = false;
+    assert.equal(await restart().accessToken({}), null);
+    if (failedKey.endsWith('refresh')) assert.equal(await restart().isSessionReceipt('receipt'), false);
+  });
+}
+
+for (const status of [200, 403, 401]) {
+  test('session change during HTTP ' + status + ' rejects the old result without retry', async t => {
+    let revision = 0;
+    const session = { sessionRevision: () => revision, accessToken: async () => 'qa' };
+    const { createAPI } = load('data/api.ts', {
+      'expo/fetch': {}, 'expo-file-system': {}, zod: { z }, './session': session,
+      '@/core/config/env': { env: { EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid' } },
+      '@/domain/capsule': { userSchema: z.object({ username: z.string() }) },
+      '@/domain/invitation': {}, '@/domain/meetup': {}, '@/domain/safety': {}, '@/domain/journey': {},
+    });
+    const send = t.mock.method(globalThis, 'fetch', async () => {
+      if (status === 401) revision++;
+      return {
+        status, ok: status === 200,
+        json: async () => {
+          revision++;
+          return { username: 'alice', error: 'not_found' };
+        },
+      };
+    });
+    await assert.rejects(createAPI({}).me(), { code: 'unauthorized' });
+    assert.equal(send.mock.callCount(), 1);
+  });
+}
+
+test('a completed upload cannot signal success after logout', async t => {
+  let revision = 0;
+  const { createAPI } = load('data/api.ts', {
+    'expo/fetch': { fetch: async () => { revision++; return { ok: true }; } },
+    'expo-file-system': { File: class extends Blob { constructor() { super(['image']); } } },
+    zod: { z }, './session': { sessionRevision: () => revision, accessToken: async () => 'qa' },
+    '@/core/config/env': { env: { EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid' } },
+    '@/domain/capsule': { uploadSchema: z.object({ url: z.url(), fields: z.object({}) }) },
+    '@/domain/invitation': {}, '@/domain/meetup': {}, '@/domain/safety': {}, '@/domain/journey': {},
+  });
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ url: 'https://example.invalid', fields: {} }));
+  await assert.rejects(createAPI({}).upload('draft', 'photo', 'file:///photo'), { code: 'unauthorized' });
+  assert.equal(revision, 1);
+});
+
 test('notification client forwards cancellation and skips retries after cancellation', async (t) => {
   const session = { sessionRevision: () => 1, accessToken: async () => 'qa' };
   const { createAPI } = load('data/api.ts', {
