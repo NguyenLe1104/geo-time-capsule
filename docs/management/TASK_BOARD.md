@@ -40,6 +40,7 @@ Bảng theo dõi tập trung cho quy trình phát triển đa-agent (hoặc 1 ag
 | [TASK-004](tasks/TASK-004.md) | Mở rộng hộp và Hẹn mở ở hai nơi | Backend | Codex | Fresh session | PR #4 | `REVIEW` | Sau buổi 45 |
 | [TASK-005](tasks/TASK-005.md) | Mobile và giao diện sổ hành trình | Mobile | Codex | Fresh session | TASK-004 | `REVIEW` | Sau buổi 45 |
 | [TASK-006](tasks/TASK-006.md) | Nghiệm thu đa nền tảng và QR | QA | Codex | Fresh session | TASK-004, TASK-005 | `BLOCKED` | Thiết bị và buổi thử QR |
+| [TASK-007](tasks/TASK-007.md) | Buổi 46 · Audit toàn dự án | QA | Codex | Independent Reviewer | master 160097f | `REVIEW` | [Báo cáo](../AUDIT_REPORT.md) · Chỉ tài liệu |
 
 ### Nhánh hiện tại (`feat/memory-trails` từ `feat/public-release-prep`)
 
