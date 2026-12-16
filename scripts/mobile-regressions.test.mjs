@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
+import { QueryClient } from '@tanstack/react-query';
 import * as jsx from 'react/jsx-runtime';
 import ts from 'typescript';
 import { z } from 'zod';
 
 import * as notifications from '../src/domain/notifications.ts';
+import * as pagination from '../src/domain/pagination.ts';
 
 // Run the production module with isolated device adapters, without starting Metro.
 function load(file, adapters, component) {
@@ -143,11 +145,65 @@ test('a logout that expires in the queue cannot start a late unregister on OAuth
   assert.deepEqual(state.stored, { owner: bob, token });
 });
 
+function sessionFlags() {
+  const flags = new Map();
+  return { createMMKV: () => ({
+    getBoolean: key => flags.get(key),
+    set(key, value) {
+      assert.equal(typeof value, 'boolean');
+      flags.set(key, value);
+    },
+    remove: key => flags.delete(key),
+  }) };
+}
+
+test('failed refresh deletion and overwrite cannot restore the old account after restart', async () => {
+  const secure = new Map();
+  const flags = sessionFlags();
+  let broken = false;
+  const refreshes = [];
+  const restart = () => load('data/session.ts', {
+    'react-native-mmkv': flags,
+    './anniversaries': { clearAnniversaries: async () => {} },
+    '@/core/config/env': { env: {} },
+    'expo-auth-session': { refreshAsync: async ({ refreshToken }) => {
+      refreshes.push(refreshToken);
+      return { accessToken: 'current' };
+    } },
+    'expo-secure-store': {
+      getItemAsync: async key => secure.get(key),
+      setItemAsync: async (key, value) => {
+        if (broken) throw new Error('storage unavailable');
+        secure.set(key, value);
+      },
+      deleteItemAsync: async key => {
+        if (broken) throw new Error('storage unavailable');
+        secure.delete(key);
+      },
+    },
+  });
+  const first = restart();
+  await first.acceptSession({ refreshToken: 'alice' });
+  await first.bindDeletionReceipt('receipt', first.sessionRevision());
+  broken = true;
+  await assert.rejects(first.clearSession(), /storage unavailable/);
+  broken = false;
+  const app = restart();
+  assert.equal(await app.accessToken({}), null);
+  assert.equal(await app.isSessionReceipt('receipt'), false);
+  assert.deepEqual(refreshes, []);
+  await app.acceptSession({ refreshToken: 'bob' });
+  assert.equal(await restart().accessToken({}), 'current');
+  assert.deepEqual(refreshes, ['bob']);
+});
+
 for (const failedKey of ['capsules-oidc-deletion', 'capsules-oidc-refresh']) {
   test('logout survives a SecureStore deletion failure on ' + failedKey, async () => {
     const values = new Map();
+    const flags = sessionFlags();
     let failing = false;
     const restart = () => load('data/session.ts', {
+      'react-native-mmkv': flags,
       './anniversaries': { clearAnniversaries: async () => {} },
       '@/core/config/env': { env: {} },
       'expo-auth-session': { refreshAsync: async () => ({ accessToken: 'unexpected' }) },
@@ -179,6 +235,7 @@ for (const status of [200, 403, 401]) {
       'expo/fetch': {}, 'expo-file-system': {}, zod: { z }, './session': session,
       '@/core/config/env': { env: { EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid' } },
       '@/domain/capsule': { userSchema: z.object({ username: z.string() }) },
+      '@/domain/pagination': pagination,
       '@/domain/invitation': {}, '@/domain/meetup': {}, '@/domain/safety': {}, '@/domain/journey': {},
     });
     const send = t.mock.method(globalThis, 'fetch', async () => {
@@ -204,6 +261,7 @@ test('a completed upload cannot signal success after logout', async t => {
     zod: { z }, './session': { sessionRevision: () => revision, accessToken: async () => 'qa' },
     '@/core/config/env': { env: { EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid' } },
     '@/domain/capsule': { uploadSchema: z.object({ url: z.url(), fields: z.object({}) }) },
+    '@/domain/pagination': pagination,
     '@/domain/invitation': {}, '@/domain/meetup': {}, '@/domain/safety': {}, '@/domain/journey': {},
   });
   t.mock.method(globalThis, 'fetch', async () => Response.json({ url: 'https://example.invalid', fields: {} }));
@@ -217,6 +275,7 @@ test('notification client forwards cancellation and skips retries after cancella
     'expo/fetch': {}, 'expo-file-system': {}, zod: { z }, './session': session,
     '@/core/config/env': { env: { EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid' } },
     '@/domain/capsule': {}, '@/domain/invitation': {}, '@/domain/meetup': {}, '@/domain/safety': {},
+    '@/domain/pagination': pagination,
     '@/domain/journey': {},
   });
   const controller = new AbortController();
@@ -438,6 +497,7 @@ test('delayed push registration cannot repopulate deleted preferences', async ()
 });
 
 function deletionDevice() {
+  const flags = sessionFlags();
   const receipt = '00000000-0000-4000-8000-000000000003';
   const sent = '00000000-0000-4000-8000-000000000004';
   const pending = '00000000-0000-4000-8000-000000000005';
@@ -451,6 +511,7 @@ function deletionDevice() {
   };
   function restart() {
     const session = load('data/session.ts', {
+      'react-native-mmkv': flags,
       './anniversaries': { clearAnniversaries: async () => {} },
       'expo-secure-store': secureStore, '@/core/config/env': { env: {} },
       'expo-auth-session': { refreshAsync: async () => ({ accessToken: 'qa', refreshToken: 'rotated' }) },
@@ -910,6 +971,30 @@ test('a full venue can be revoked before a guest deletes their account', () => {
     .map(props => props.label).filter(Boolean);
   assert.deepEqual(actions(false), ['Thu hồi mã QR']);
   assert.deepEqual(actions(true), []);
+});
+
+test('revocation updates a QR code on every cached journey page and preserves the cursors', async () => {
+  const client = new QueryClient();
+  const item = { kind: 'venue', id: journeyID, revoked: false };
+  const other = { ...item, id: 'other' };
+  const keys = [['journeys', null], ['journeys', 'page-two']];
+  for (const key of keys) client.setQueryData(key, { items: [other, item], next_cursor: 'next' });
+  let revoke;
+  const view = screen('journey-card', 'JourneyCard', {
+    './auth': { useCapsuleSession: () => ({ api: { revokeJourney: async id => assert.equal(id, item.id) } }) },
+    '@tanstack/react-query': {
+      useQueryClient: () => client,
+      useMutation: options => { revoke = options.mutationFn; return {}; },
+    },
+    'react-native': { useWindowDimensions: () => ({ width: 400 }) },
+    'react-native-qrcode-svg': {}, '@/data/venue-codes': { forgetVenues: async () => {} }, './journal': {},
+  });
+  view.render({ item, owner: alice, updatedAt: Date.now() });
+  await revoke('revoke');
+  for (const key of keys) {
+    assert.deepEqual(client.getQueryData(key), { items: [other, { ...item, revoked: true }], next_cursor: 'next' });
+    assert.ok(client.getQueryState(key).isInvalidated);
+  }
 });
 
 test('the public journey ID cannot be reused as a claim code', async () => {

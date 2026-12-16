@@ -24,6 +24,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: node --test scripts/*.test.mjs
       - run: npx expo lint
       - run: npx tsc --noEmit
       - run: npx expo export --platform android --output-dir .expo/ci-export
@@ -46,7 +47,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: docker compose up -d --build --wait --wait-timeout 180
+      - run: docker compose build api minio
+      - run: docker compose up -d --no-build --wait --wait-timeout 180
       - run: node scripts/smoke.mjs
+      - run: node scripts/discard-lab.mjs
+      - run: node scripts/pagination-load.mjs --isolated-lab --check
+      - run: node scripts/recovery.mjs
       - if: failure()
         run: docker compose logs --tail=50

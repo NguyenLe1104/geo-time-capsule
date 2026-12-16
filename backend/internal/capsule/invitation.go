@@ -17,6 +17,7 @@ const (
 )
 
 type Invitation struct {
+	CreatedAt        time.Time `json:"-"`
 	CapsuleID        string    `json:"capsule_id"`
 	Title            string    `json:"title"`
 	ExpiresAt        time.Time `json:"expires_at"`
@@ -93,8 +94,8 @@ func (s Service) CreateInvitation(ctx context.Context, owner string, d Draft, co
 	return d.ID, s.Repo.CreateInvitation(ctx, owner, d, hash, expected, ttl)
 }
 
-func (s Service) Invitations(ctx context.Context, owner string) ([]Invitation, error) {
-	items, err := s.Repo.Invitations(ctx, owner)
+func (s Service) Invitations(ctx context.Context, owner string, page *ListPage) ([]Invitation, error) {
+	items, err := s.Repo.Invitations(ctx, owner, page)
 	if items == nil && err == nil {
 		items = []Invitation{}
 	}

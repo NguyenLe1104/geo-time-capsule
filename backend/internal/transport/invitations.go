@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"io"
 	"net/http"
+	"time"
 
 	"geotimecapsule/internal/capsule"
 )
@@ -49,8 +50,9 @@ func (a API) handleCreateInvitation(w http.ResponseWriter, r *http.Request, user
 }
 
 func (a API) handleInvitations(w http.ResponseWriter, r *http.Request, user capsule.User) {
-	items, err := a.UseCases.Invitations(r.Context(), user.ID)
-	send(w, http.StatusOK, items, err)
+	sendList(w, r, user.ID, a.UseCases.Invitations, func(item capsule.Invitation) (time.Time, string) {
+		return item.CreatedAt, item.CapsuleID
+	})
 }
 
 func (a API) handleClaimInvitation(w http.ResponseWriter, r *http.Request, user capsule.User) {

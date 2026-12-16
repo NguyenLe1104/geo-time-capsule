@@ -20,8 +20,8 @@ type SentItem struct {
 	InvitationStatus string    `json:"invitation_status,omitempty"`
 }
 
-func (s Service) Sent(ctx context.Context, owner string) ([]SentItem, error) {
-	items, err := s.Repo.Sent(ctx, owner)
+func (s Service) Sent(ctx context.Context, owner string, page *ListPage) ([]SentItem, error) {
+	items, err := s.Repo.Sent(ctx, owner, page)
 	if items == nil && err == nil {
 		items = []SentItem{}
 	}

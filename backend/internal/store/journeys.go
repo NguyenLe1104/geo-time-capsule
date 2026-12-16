@@ -147,13 +147,25 @@ func advanceJourney(ctx context.Context, tx pgx.Tx, user, box string) error {
 	return issueStop(ctx, tx, id, user, position+1)
 }
 
-func (p Postgres) Journeys(ctx context.Context, user string) ([]capsule.JourneySummary, error) {
-	rows, err := p.DB.Query(ctx, `SELECT j.id::text,j.kind,j.title,j.unlock_at,j.steps,j.expires_at,j.revoked_at IS NOT NULL,
- count(*) FILTER(WHERE e.position=1),count(*) FILTER(WHERE e.position=1 AND e.found_at IS NOT NULL),
- count(*) FILTER(WHERE e.position=j.steps AND u.unlocked_at IS NOT NULL)
- FROM journeys j LEFT JOIN journey_entries e ON e.journey_id=j.id
- LEFT JOIN unlocks u ON u.capsule_id=e.capsule_id AND u.user_id=e.recipient_id
- WHERE j.owner_id=$1::uuid AND j.removed_at IS NULL GROUP BY j.id ORDER BY j.created_at DESC,j.id`, user)
+func (p Postgres) Journeys(ctx context.Context, user string, page *capsule.ListPage) ([]capsule.JourneySummary, error) {
+	rows, err := p.DB.Query(ctx, `
+		SELECT j.id::text,j.kind,j.title,j.unlock_at,j.steps,j.expires_at,j.revoked_at IS NOT NULL,
+		       counts.claimed,counts.found,counts.opened,j.created_at
+		FROM (
+		    SELECT id,kind,title,unlock_at,steps,expires_at,revoked_at,created_at
+		    FROM journeys WHERE owner_id=$1::uuid AND removed_at IS NULL
+		      AND ($2::timestamptz IS NULL OR created_at<$2 OR (created_at=$2 AND id>$3::uuid))
+		    ORDER BY created_at DESC,id LIMIT $4::int
+		) j
+		CROSS JOIN LATERAL (
+		    SELECT count(*) FILTER(WHERE e.position=1) AS claimed,
+		           count(*) FILTER(WHERE e.position=1 AND e.found_at IS NOT NULL) AS found,
+		           count(*) FILTER(WHERE e.position=j.steps AND u.unlocked_at IS NOT NULL) AS opened
+		    FROM journey_entries e
+		    LEFT JOIN unlocks u ON u.capsule_id=e.capsule_id AND u.user_id=e.recipient_id
+		    WHERE e.journey_id=j.id
+		) counts
+		ORDER BY j.created_at DESC,j.id`, listArgs(user, page)...)
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +173,7 @@ func (p Postgres) Journeys(ctx context.Context, user string) ([]capsule.JourneyS
 	var items []capsule.JourneySummary
 	for rows.Next() {
 		var j capsule.JourneySummary
-		if err = rows.Scan(&j.ID, &j.Kind, &j.Title, &j.UnlockAt, &j.Steps, &j.ExpiresAt, &j.Revoked, &j.Claimed, &j.Found, &j.Opened); err != nil {
+		if err = rows.Scan(&j.ID, &j.Kind, &j.Title, &j.UnlockAt, &j.Steps, &j.ExpiresAt, &j.Revoked, &j.Claimed, &j.Found, &j.Opened, &j.CreatedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, j)

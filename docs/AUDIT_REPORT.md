@@ -37,4 +37,4 @@ Reviewer độc lập đối chiếu 8/8 mục với mã tại 160097f, không p
 2. Dựng chuỗi sự kiện A bị xóa rồi B hợp lệ cho A46-03. Xác nhận offset tiến, B được lên lịch và lỗi DB thật vẫn thử lại. Nếu thiếu thời gian, giữ mục này ở ưu tiên trước phát hành.
 3. Tiếp theo xác nhận chính sách lưu nháp với PO, kiểm A46-05/06, đo trước khi tối ưu A46-07/08. Nghiệm thu Android và iOS, hai máy hai mạng, push, QR, xóa dữ liệu và kiểm tra vận hành trước khi quyết định phát hành.
 
-Chưa bắt đầu buổi 47. Không thay đổi API, DB, APK hoặc hành vi ứng dụng.
+Buổi 46 chỉ đánh giá hệ thống. Xem các bản sửa sau thời điểm đánh giá tại [TASK-008](management/tasks/TASK-008.md) và [TASK-009](management/tasks/TASK-009.md).

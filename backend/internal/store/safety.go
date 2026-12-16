@@ -198,6 +198,9 @@ func (p Postgres) expireRecordings(ctx context.Context) error {
 // EraseOne repeats cleanup after upload tickets expire to catch late uploads.
 // Delay a failed key so it cannot indefinitely starve the rest of the queue.
 func (p Postgres) EraseOne(ctx context.Context, remove func(context.Context, string) error) (bool, error) {
+	if err := p.purgeDiscards(ctx); err != nil {
+		return false, err
+	}
 	if err := p.expireRecordings(ctx); err != nil {
 		return false, err
 	}

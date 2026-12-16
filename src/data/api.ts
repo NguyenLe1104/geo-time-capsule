@@ -8,6 +8,7 @@ import { cardSchema, contentSchema, entrySchema, idSchema, inboxItemSchema, rada
 import { invitationSchema, inviteReceiptSchema } from '@/domain/invitation';
 import { journeyRequestSchema, journeySummarySchema, type JourneyRequest } from '@/domain/journey';
 import { meetupDetailSchema, meetupMemorySchema, meetupSchema, type MeetupNote, type MeetupRequest } from '@/domain/meetup';
+import { listPageSchema, pagePath } from '@/domain/pagination';
 import type { NotificationDevice } from '@/domain/notifications';
 import { deletionReceiptSchema, deletionSchema, safetyResultSchema, type ReportReason } from '@/domain/safety';
 import { accessToken, sessionRevision } from './session';
@@ -114,9 +115,10 @@ export function createAPI(discovery: DiscoveryDocument) {
     create: (draft: Draft) => request('/capsules', idSchema, draft),
     discardDraft: (id: string) => request('/capsules/' + id + '/discard', idSchema, {}),
     sendState: (id: string) => request('/capsules/' + id + '/send-state', sendStateSchema),
-    sent: () => request('/sent', z.array(sentItemSchema)),
+    sentPage: (cursor?: string) => request(pagePath('/sent', cursor), listPageSchema(sentItemSchema)),
     createInvitation: (draft: Draft, code: string, expectedUsername?: string) =>
       request('/invitations', idSchema, { ...draft, code, expected_username: expectedUsername }),
+    invitationsPage: (cursor?: string) => request(pagePath('/invitations', cursor), listPageSchema(invitationSchema)),
     invitations: () => request('/invitations', z.array(invitationSchema)),
     claimInvitation: (code: string) => request('/invitations/claim', inviteReceiptSchema, { code }),
     revokeInvitation: (id: string) => request('/invitations/' + id + '/revoke', idSchema, {}),
@@ -126,7 +128,7 @@ export function createAPI(discovery: DiscoveryDocument) {
     upload: (id: string, kind: 'photo' | 'audio', uri: string) => uploadMedia('/capsules/' + id, kind, uri),
     uploadMeetupAudio: (id: string, uri: string) => uploadMedia('/meetups/' + id, 'audio', uri),
     meetupMemories: () => request('/passport/meetups', z.array(meetupMemorySchema)),
-    journeys: () => request('/journeys', z.array(journeySummarySchema)),
+    journeysPage: (cursor?: string) => request(pagePath('/journeys', cursor), listPageSchema(journeySummarySchema)),
     createJourney: (input: JourneyRequest) => request('/journeys', idSchema, journeyRequestSchema.parse(input)),
     revokeJourney: (id: string) => request('/journeys/' + id + '/revoke', idSchema, {}),
     publish: (id: string) => request('/capsules/' + id + '/publish', idSchema, {}),
@@ -136,7 +138,7 @@ export function createAPI(discovery: DiscoveryDocument) {
       request('/capsules/' + id + '/unlock', unlockSchema, sample),
     opening: (id: string) => request('/capsules/' + id + '/opening', inboxItemSchema),
     content: (id: string) => request('/capsules/' + id + '/content', contentSchema),
-    inbox: () => request('/inbox', z.array(inboxItemSchema)),
+    inboxPage: (cursor?: string) => request(pagePath('/inbox', cursor), listPageSchema(inboxItemSchema)),
     meetups: () => request('/meetups', z.array(meetupSchema)),
     meetup: (id: string) => request('/meetups/' + id, meetupDetailSchema),
     createMeetup: (body: MeetupRequest) => request('/meetups', idSchema, body),

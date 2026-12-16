@@ -45,6 +45,17 @@ CREATE TABLE IF NOT EXISTS capsule_draft_discards (
     PRIMARY KEY (capsule_id, owner_id)
 );
 
+-- Existing discards receive the same grace period at migration. A NULL
+-- deadline means cleanup finished, but the owner-specific tombstone remains.
+ALTER TABLE capsule_draft_discards ADD COLUMN IF NOT EXISTS purge_after timestamptz
+    DEFAULT (statement_timestamp() + interval '24 hours');
+CREATE INDEX IF NOT EXISTS draft_cleanup_due_idx ON capsule_draft_discards(purge_after)
+    WHERE purge_after IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS inbox_page_idx ON capsules(recipient_id,unlock_at,id)
+    WHERE visibility='private' AND sealed_at IS NOT NULL;
+CREATE INDEX IF NOT EXISTS invitation_page_idx ON capsule_invitations(created_at DESC,capsule_id);
+
 CREATE TABLE IF NOT EXISTS media (
     id uuid PRIMARY KEY,
     capsule_id uuid NOT NULL REFERENCES capsules(id),
@@ -219,6 +230,7 @@ CREATE TABLE IF NOT EXISTS journeys (
     CHECK ((kind='trail')=(steps>1))
 );
 CREATE INDEX IF NOT EXISTS journeys_owner_idx ON journeys(owner_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS journey_page_idx ON journeys(owner_id,created_at DESC,id) WHERE removed_at IS NULL;
 CREATE TABLE IF NOT EXISTS journey_stops (
     journey_id uuid NOT NULL REFERENCES journeys(id) ON DELETE CASCADE,
     position smallint NOT NULL CHECK (position BETWEEN 1 AND 3),

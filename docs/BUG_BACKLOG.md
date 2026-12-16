@@ -1,8 +1,10 @@
-# Buổi 46 · Danh sách vấn đề mở
+# Buổi 46 · Theo dõi tám vấn đề
 
-**Cập nhật Buổi 47** · [TASK-008](management/tasks/TASK-008.md) đang REVIEW cho A46-01, 02, 03, 04, 06 và 08. Còn kiểm chứng trên thiết bị thật và Kafka. A46-05 cần chốt hạn lưu dữ liệu với PO. A46-07 cần đo chi phí và thiết kế phân trang tương thích. Các mô tả sau giữ nguyên bằng chứng của buổi 46.
+**Cập nhật buổi 49** · PR #6 đã sửa A46-01, 02, 03, 04, 06 và 08. [TASK-009](management/tasks/TASK-009.md) bổ sung chặn khôi phục khi SecureStore lỗi kép, xác nhận offset Kafka, dọn nội dung nháp A46-05 và phân trang A46-07. [Kết quả lab và ca còn chờ Android](../PROJECT_STATUS.md#buổi-4649--16122026).
 
-Mốc 160097f. Đường dẫn tính từ gốc repo. P0 là sự cố nghiêm trọng đang diễn ra, P1 cần ưu tiên trước phát hành, P2 cần xử lý theo mức ảnh hưởng, P3 là cải tiến nhỏ. Mức ưu tiên phản ánh tác động tiềm tàng. Các bước dưới đây chỉ dùng tài khoản, tệp và dịch vụ giả trong lab. Chưa sửa mục nào.
+## Bằng chứng gốc trước khi sửa
+
+Mốc 160097f. Đường dẫn tính từ gốc repo. P0 là sự cố nghiêm trọng đang diễn ra, P1 cần ưu tiên trước phát hành, P2 cần xử lý theo mức ảnh hưởng, P3 là cải tiến nhỏ. Mức ưu tiên phản ánh tác động tiềm tàng. Các bước dưới đây chỉ dùng tài khoản, tệp và dịch vụ giả trong lab. Tám mô tả dưới đây ghi nhận trạng thái ban đầu.
 
 ## A46-01 · P1 · Tái hiện ở module · Đăng xuất có thể giữ phiên cũ
 

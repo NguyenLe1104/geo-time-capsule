@@ -2,6 +2,7 @@ package transport
 
 import (
 	"net/http"
+	"time"
 
 	"geotimecapsule/internal/capsule"
 )
@@ -17,6 +18,7 @@ func (a API) handleDiscardDraft(w http.ResponseWriter, r *http.Request, user, id
 }
 
 func (a API) handleSent(w http.ResponseWriter, r *http.Request, user capsule.User) {
-	items, err := a.UseCases.Sent(r.Context(), user.ID)
-	send(w, http.StatusOK, items, err)
+	sendList(w, r, user.ID, a.UseCases.Sent, func(item capsule.SentItem) (time.Time, string) {
+		return item.SealedAt, item.CapsuleID
+	})
 }

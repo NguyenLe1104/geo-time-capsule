@@ -1,11 +1,14 @@
 import * as AuthSession from 'expo-auth-session';
 import * as SecureStore from 'expo-secure-store';
+import { createMMKV } from 'react-native-mmkv';
 
 import { env } from '@/core/config/env';
 import { clearAnniversaries } from './anniversaries';
 
 const storageKey = 'capsules-oidc-refresh';
 const deletionKey = 'capsules-oidc-deletion';
+// A boolean only. Credentials and deletion receipts never leave SecureStore.
+const restoreGuard = createMMKV({ id: 'capsule-session-state' });
 let session: AuthSession.TokenResponse | null = null;
 let refresh: Promise<string | null> | null = null;
 let revision = 0;
@@ -47,19 +50,29 @@ async function retireReminders() {
   }
 }
 
-export async function acceptSession(token: AuthSession.TokenResponse) {
-  const started = ++revision;
+function beginAccountChange() {
+  revision++;
   session = null;
   refresh = null;
+  try {
+    restoreGuard.set('blocked', true);
+  } catch {
+    // Always attempt the credential cleanup even if the separate flag fails.
+    console.warn('Chưa ghi được trạng thái đăng xuất trên thiết bị.');
+  }
+  return revision;
+}
+
+export async function acceptSession(token: AuthSession.TokenResponse) {
+  const started = beginAccountChange();
   await Promise.all([saveRefresh(token.refreshToken, true), retireReminders()]);
   if (started !== revision) throw new Error('Phiên đăng nhập đã thay đổi.');
+  restoreGuard.remove('blocked');
   session = token;
 }
 
 export async function clearSession() {
-  revision++;
-  session = null;
-  refresh = null;
+  beginAccountChange();
   await Promise.all([saveRefresh(undefined, true), retireReminders()]);
 }
 
@@ -73,6 +86,7 @@ export function bindDeletionReceipt(receipt: string, expectedRevision: number) {
 
 export async function isSessionReceipt(receipt: string) {
   await writes;
+  if (restoreGuard.getBoolean('blocked')) return false;
   return await SecureStore.getItemAsync(deletionKey) === receipt;
 }
 
@@ -92,7 +106,7 @@ export async function accessToken(discovery: AuthSession.DiscoveryDocument, forc
   const started = revision;
   const operation = (async () => {
     await writes;
-    if (revision !== started) return null;
+    if (revision !== started || restoreGuard.getBoolean('blocked')) return null;
     const stored = session?.refreshToken ?? await SecureStore.getItemAsync(storageKey);
     if (!stored || revision !== started) return null;
     try {

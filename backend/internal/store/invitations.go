@@ -55,16 +55,17 @@ func (p Postgres) CreateInvitation(ctx context.Context, owner string, draft caps
 	return tx.Commit(ctx)
 }
 
-func (p Postgres) Invitations(ctx context.Context, owner string) ([]capsule.Invitation, error) {
+func (p Postgres) Invitations(ctx context.Context, owner string, page *capsule.ListPage) ([]capsule.Invitation, error) {
 	rows, err := p.DB.Query(ctx, `
 		SELECT c.id::text,c.title,i.expires_at,c.unlock_at,ST_Y(c.center::geometry),ST_X(c.center::geometry),
 			c.radius_m,c.discovery_mode,coalesce(i.expected_username,''),
-			coalesce(u.id::text,''),coalesce(u.username,''),i.revoked_at IS NOT NULL,statement_timestamp()
+			coalesce(u.id::text,''),coalesce(u.username,''),i.revoked_at IS NOT NULL,statement_timestamp(),i.created_at
 		FROM capsule_invitations i JOIN capsules c ON c.id=i.capsule_id
 		LEFT JOIN users u ON u.id=i.claimant_id
 		WHERE c.owner_id=$1::uuid AND c.sealed_at IS NULL
 			AND NOT EXISTS (SELECT 1 FROM capsule_draft_discards d WHERE d.capsule_id=c.id AND d.owner_id=c.owner_id)
-		ORDER BY i.created_at DESC,c.id`, owner)
+		    AND ($2::timestamptz IS NULL OR i.created_at<$2 OR (i.created_at=$2 AND i.capsule_id>$3::uuid))
+		ORDER BY i.created_at DESC,i.capsule_id LIMIT $4::int`, listArgs(owner, page)...)
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +78,7 @@ func (p Postgres) Invitations(ctx context.Context, owner string) ([]capsule.Invi
 		var now time.Time
 		if err := rows.Scan(&item.CapsuleID, &item.Title, &item.ExpiresAt, &item.UnlockAt, &item.Center.Latitude, &item.Center.Longitude,
 			&item.RadiusM, &item.DiscoveryMode, &item.ExpectedUsername,
-			&claimant.ID, &claimant.Username, &revoked, &now); err != nil {
+			&claimant.ID, &claimant.Username, &revoked, &now, &item.CreatedAt); err != nil {
 			return nil, err
 		}
 		item.Status = capsule.InvitationStatus(now, item.ExpiresAt, claimant.ID != "", revoked)

@@ -17,12 +17,12 @@ type Repository interface {
 	SaveDraft(ctx context.Context, owner string, draft Draft) error
 	DiscardDraft(ctx context.Context, owner, id string) error
 	SendState(ctx context.Context, owner, id string) (SendState, error)
-	Sent(ctx context.Context, owner string) ([]SentItem, error)
+	Sent(ctx context.Context, owner string, page *ListPage) ([]SentItem, error)
 	Attachment(ctx context.Context, owner, id, kind string) (Attachment, error)
 	DraftAttachments(ctx context.Context, owner, id string) ([]Attachment, bool, error)
 	Publish(ctx context.Context, owner, id, recipient string, validated []Attachment) error
 	CreateInvitation(ctx context.Context, owner string, draft Draft, codeHash [32]byte, expected string, ttl time.Duration) error
-	Invitations(ctx context.Context, owner string) ([]Invitation, error)
+	Invitations(ctx context.Context, owner string, page *ListPage) ([]Invitation, error)
 	ClaimInvitation(ctx context.Context, user User, codeHash [32]byte) (InviteReceipt, error)
 	RevokeInvitation(ctx context.Context, owner, id string) error
 	RenewInvitation(ctx context.Context, owner, id string, codeHash [32]byte, ttl time.Duration) error
@@ -31,9 +31,9 @@ type Repository interface {
 	Unlock(ctx context.Context, user, id string, sample Sample, check func(time.Time, time.Time, float64, int, Sample) error) (Unlock, error)
 	Content(ctx context.Context, user, id string) (Content, []Attachment, error)
 	Opening(ctx context.Context, user, id string) (InboxItem, error)
-	Inbox(ctx context.Context, user string) ([]InboxItem, error)
+	Inbox(ctx context.Context, user string, page *ListPage) ([]InboxItem, error)
 	CreateJourney(ctx context.Context, user string, req JourneyRequest, hash [32]byte, codeHash []byte) error
-	Journeys(ctx context.Context, user string) ([]JourneySummary, error)
+	Journeys(ctx context.Context, user string, page *ListPage) ([]JourneySummary, error)
 	RevokeJourney(ctx context.Context, user, id string) error
 	MeetupRecording(ctx context.Context, user, id string, create bool) (Attachment, error)
 	MeetupMemories(ctx context.Context, user string) ([]MeetupMemory, error)

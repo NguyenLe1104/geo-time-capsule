@@ -69,6 +69,16 @@ Ngày 15/12/2026 · TASK-001–003 · Đang review.
 - Hộ chiếu cặp đôi được đọc từ hai lượt ghé hợp lệ. Mỗi người niêm phong một phiên bản âm thanh riêng. Xóa cuộc hẹn đưa các khóa tệp vào hàng đợi dọn media. Các lịch kỷ niệm là tùy chọn trên máy và được hủy khi đăng xuất.
 - Mẫu Sổ hành trình dùng chung màu xanh đậm, nền giấy sáng, điểm nhấn màu cam và biểu tượng chỉ hướng. Giữ nguyên tuyến điều hướng cũ, bổ sung trang hành trình và thẻ cặp đôi.
 
+## ADR-010 · Hạn dọn nháp và phiên đăng nhập
+
+- TASK-009, 16/12/2026. Mốc triển khai được chọn là 24 giờ từ lần bỏ đầu tiên. Với dấu bỏ có sẵn, thời hạn bắt đầu khi chạy migration. Trong thời gian này nháp vẫn bị ẩn và không thể chôn. Worker dọn theo lô 25, chỉ khớp ID và chủ của hộp chưa chôn, giữ dấu chống tạo lại. Dữ liệu, lời mời và việc xóa mọi phiên bản tệp trong media_erasure được xử lý cùng giao dịch. Lượt quét tiếp theo sau 10 phút xử lý upload trễ.
+- MMKV chỉ lưu cờ chặn khôi phục. Phiên mới phải lưu thành công trong SecureStore và vẫn là phiên hiện tại để gỡ cờ. Nếu cả hai kho trên máy đều không ghi được, không có bảo đảm sau khi tiến trình bị tắt.
+
+## ADR-011 · Phân trang tương thích APK cũ
+
+- TASK-009, 16/12/2026. Không tham số vẫn trả mảng. Dùng limit từ 1 đến 50 để lấy items và next_cursor. App mới lấy 25 mục mỗi lần và đọc được mảng cũ. Luồng xóa tài khoản vẫn cần đủ mã lời mời.
+- Hộp đến sắp theo giờ mở tăng dần. Đã gửi dùng giờ chôn, lời mời và hành trình dùng giờ tạo giảm dần. ID tăng dần phân biệt các hàng trùng giờ. Con trỏ chứa đường dẫn, thời gian và UUID. Máy chủ luôn xác định quyền từ phiên. Truy vấn lấy dư một hàng và chỉ tổng hợp tiến độ cho hành trình được chọn.
+
 ## Mẫu thêm quyết định mới
 
 ```markdown

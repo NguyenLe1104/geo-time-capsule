@@ -2,6 +2,12 @@
 
 16/12/2026 · master 160097f · Chỉ ghi kết quả của buổi này. “Lab” là kiểm thử backend qua HTTP, “Node” dùng module hoặc adapter giả, “tĩnh” là đọc mã. Không suy ra nghiệm thu APK từ ba loại bằng chứng này.
 
+## Bổ sung sau đánh giá · Buổi 47–49
+
+- Node và Go kiểm tra lỗi kép SecureStore khi khởi động lại, thay đổi phiên, chuyển trang, giới hạn và con trỏ.
+- Smoke so sánh thứ tự và quyền với API cũ. `discard-lab.mjs` kiểm tra hàng đợi và các phiên bản tệp. `recovery.mjs` xem offset Kafka cùng lịch trong Redis. `pagination-load.mjs` kiểm tra chèn giữa trang và đo tải.
+- [Chi tiết và giới hạn trên thiết bị](../PROJECT_STATUS.md#buổi-4649--16122026). Các mục V1–V7 bên dưới là bằng chứng gốc.
+
 ## Nhật ký thực thi
 
 | Mã | Lệnh hoặc phép kiểm | Kết quả |

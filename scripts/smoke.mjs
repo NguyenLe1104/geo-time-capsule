@@ -75,6 +75,28 @@ function assertInboxItem(items, draft, status) {
   });
 }
 
+async function smokePages(alice, bob, charlie) {
+  for (const [name, token] of [['inbox', bob], ['sent', alice], ['invitations', alice], ['journeys', alice]]) {
+    const url = '/v1/' + name;
+    const all = await request(token, url);
+    const identity = item => item.capsule_id ?? item.id;
+    const first = await request(token, url + '?limit=1');
+    assert.deepEqual(first.items.map(identity), all.slice(0, 1).map(identity), name);
+    assert.equal(first.next_cursor === null, all.length <= 1);
+    await request(token, url + '?limit=51', undefined, 400);
+    await request(null, url + '?limit=1', undefined, 401);
+    if (first.next_cursor) {
+      const suffix = '?limit=2&cursor=' + encodeURIComponent(first.next_cursor);
+      const second = await request(token, url + suffix);
+      assert.deepEqual(second.items.map(identity), all.slice(1, 3).map(identity), name);
+      const other = await request(charlie, url + suffix);
+      const authorized = new Set((await request(charlie, url)).map(identity));
+      assert.ok(other.items.every(item => authorized.has(identity(item))));
+      await request(token, (name === 'sent' ? '/v1/inbox' : '/v1/sent') + suffix, undefined, 400);
+    }
+  }
+}
+
 async function smokeInvitations(alice, bob, charlie, profiles, base) {
   const path = '/v1/invitations';
   const claim = (token, code, expected) => request(token, path + '/claim', { code }, expected);
@@ -497,6 +519,7 @@ export async function smoke() {
   await smokeMeetups(alice, bob, charlie, profiles);
   const { smokeJourneys } = await import('./smoke-journeys.mjs');
   await smokeJourneys(request, alice, bob, charlie, profiles);
+  await smokePages(alice, bob, charlie);
   console.log('Smoke passed for Keycloak PKCE, capsule opening, media, reply to sender, Kafka passport, notifications input, invitations, drafts and publish-response loss.');
 }
 
