@@ -32,7 +32,7 @@ func (p Postgres) QueueNotifications(ctx context.Context, event capsule.Event) e
 		INSERT INTO notification_deliveries(event_id,device_id,user_id,capsule_id,kind,expires_at)
 		SELECT $1::uuid,d.id,d.user_id,c.id,$3,$4::timestamptz+interval '24 hours'
 		FROM capsules c JOIN notification_devices d ON d.user_id=c.recipient_id
-		WHERE c.id=$2::uuid AND c.visibility='private' AND c.sealed_at IS NOT NULL
+		WHERE c.id=$2::uuid AND c.visibility='private' AND c.sealed_at IS NOT NULL AND c.removed_at IS NULL AND can_contact(c.owner_id,d.user_id)
 			AND d.registered_at<=$4 AND $4::timestamptz>clock_timestamp()-interval '24 hours'
 			AND (($3='capsule.published' AND d.new_capsules AND c.owner_id<>d.user_id)
 				OR ($3='capsule.time_reached' AND d.due_capsules AND c.unlock_at>c.sealed_at))
@@ -54,7 +54,8 @@ func (p Postgres) DeliverNotification(ctx context.Context, deliver func(capsule.
 		SELECT n.event_id::text,n.device_id::text,n.user_id::text,n.capsule_id::text,n.kind,
 			coalesce(n.ticket,''),n.attempts,d.token,
 			d.user_id=n.user_id AND (CASE WHEN n.kind='capsule.published' THEN d.new_capsules ELSE d.due_capsules END)
-				AND NOT EXISTS(SELECT 1 FROM unlocks u WHERE u.capsule_id=n.capsule_id AND u.user_id=n.user_id)
+				AND EXISTS(SELECT 1 FROM visible_capsules(n.user_id) c WHERE c.id=n.capsule_id)
+                AND NOT EXISTS(SELECT 1 FROM unlocks u WHERE u.capsule_id=n.capsule_id AND u.user_id=n.user_id)
 		FROM notification_deliveries n JOIN notification_devices d ON d.id=n.device_id
 		WHERE n.finished_at IS NULL AND n.available_at<=clock_timestamp() AND n.expires_at>clock_timestamp()
 		ORDER BY n.available_at,n.event_id LIMIT 1 FOR UPDATE OF n,d SKIP LOCKED`).

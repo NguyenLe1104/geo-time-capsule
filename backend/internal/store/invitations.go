@@ -26,6 +26,15 @@ func (p Postgres) CreateInvitation(ctx context.Context, owner string, draft caps
 	if sealed {
 		return capsule.ErrConflict
 	}
+	var exists bool
+	if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM capsule_invitations WHERE capsule_id=$1::uuid)", draft.ID).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		if err = chargeInvite(ctx, tx, owner, expected); err != nil {
+			return err
+		}
+	}
 	var id string
 	err = tx.QueryRow(ctx, `
 		INSERT INTO capsule_invitations(capsule_id,code_hash,expected_username,expires_at)
@@ -93,6 +102,9 @@ func (p Postgres) ClaimInvitation(ctx context.Context, user capsule.User, hash [
 		WHERE i.code_hash=$1 FOR UPDATE OF c`, hash[:]).Scan(&id, &owner, &sealed)
 	if err != nil {
 		return capsule.InviteReceipt{}, translate(err)
+	}
+	if err = checkContact(ctx, tx, owner, user.ID); err != nil {
+		return capsule.InviteReceipt{}, err
 	}
 	discarded, err := draftDiscarded(ctx, tx, owner, id)
 	if err != nil {
@@ -168,10 +180,11 @@ func (p Postgres) RenewInvitation(ctx context.Context, owner, id string, hash [3
 		return capsule.ErrConflict
 	}
 	var current []byte
+	var expected string
 	var claimed, revoked bool
 	err = tx.QueryRow(ctx, `
-		SELECT code_hash,claimant_id IS NOT NULL,revoked_at IS NOT NULL
-		FROM capsule_invitations WHERE capsule_id=$1::uuid`, id).Scan(&current, &claimed, &revoked)
+		SELECT code_hash,claimant_id IS NOT NULL,revoked_at IS NOT NULL,coalesce(expected_username,'')
+		FROM capsule_invitations WHERE capsule_id=$1::uuid`, id).Scan(&current, &claimed, &revoked, &expected)
 	if err != nil {
 		return translate(err)
 	}
@@ -183,6 +196,9 @@ func (p Postgres) RenewInvitation(ctx context.Context, owner, id string, hash [3
 	}
 	if claimed && !revoked {
 		return capsule.ErrConflict
+	}
+	if err = chargeInvite(ctx, tx, owner, expected); err != nil {
+		return err
 	}
 	_, err = tx.Exec(ctx, `
 		UPDATE capsule_invitations SET code_hash=$2,claimant_id=NULL,revoked_at=NULL,

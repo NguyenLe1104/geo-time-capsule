@@ -1,13 +1,16 @@
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
-import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
-import { Platform } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
+import { Alert, AppState, Platform } from 'react-native';
 
 import { env } from '@/core/config/env';
+import { resumeAccountDeletions } from '@/data/account-deletion';
 import { createAPI, type CapsuleAPI } from '@/data/api';
 import { setAlerts } from '@/data/nearby-alerts';
 import { releaseNotificationDevice } from '@/data/push';
 import { acceptSession, accessToken, clearSession, currentIDToken } from '@/data/session';
+import { useDiscovery } from './discovery-state';
+import { SupportLinks } from './support-links';
 import { Action, Copy, Loading, Page, Problem, Title } from './ui';
 
 const context = createContext<{ api: CapsuleAPI; signOut: () => Promise<void> } | null>(null);
@@ -42,7 +45,7 @@ function NativeAuthGate({ children }: PropsWithChildren) {
           setError(null);
         }
       } catch {
-        if (active) setError(new Error('Không thể kết nối Keycloak. Kiểm tra địa chỉ LAN và kết nối Wi-Fi.'));
+        if (active) setError(new Error('Không thể kết nối máy chủ đăng nhập. Hãy kiểm tra mạng và thử lại.'));
       } finally {
         if (active) setReady(true);
       }
@@ -71,28 +74,62 @@ function NativeAuthGate({ children }: PropsWithChildren) {
       }, discovery);
       await acceptSession(token);
       setAuthorized(true);
-    } catch (failure) {
-      setError(failure);
+    } catch {
+      setError(new Error('Chưa đăng nhập được. Sau khi xác minh email hoặc đổi mật khẩu, hãy đăng nhập lại.'));
     } finally {
       setBusy(false);
     }
   }
 
-  async function signOut() {
+  const signOut = useCallback(async () => {
     const id = currentIDToken();
     try {
       if (api) await releaseNotificationDevice(api).catch(() => undefined);
-      if (discovery?.endSessionEndpoint) {
+      if (api && discovery?.endSessionEndpoint) {
         const params = new URLSearchParams({ client_id: env.EXPO_PUBLIC_OIDC_CLIENT_ID, post_logout_redirect_uri: redirectUri });
         if (id) params.set('id_token_hint', id);
         await WebBrowser.openAuthSessionAsync(discovery.endSessionEndpoint + '?' + params, redirectUri);
       }
     } finally {
-      await clearSession();
-      await setAlerts(false).catch(() => undefined);
-      setAuthorized(false);
+      try {
+        await clearSession();
+      } finally {
+        setAuthorized(false);
+        await setAlerts(false).catch(() => undefined);
+      }
     }
-  }
+  }, [api, discovery]);
+
+  useEffect(() => {
+    if (!ready) return;
+    let active = true;
+    let checking = false;
+    const recover = async (foreground = false) => {
+      if (checking || AppState.currentState === 'background') return;
+      checking = true;
+      try {
+        const deleted = await resumeAccountDeletions(api ?? undefined, foreground);
+        if (!active || !deleted) return;
+        if ('unconfirmed' in deleted) {
+          Alert.alert('Chưa xác nhận được yêu cầu xóa',
+            'Bản nháp trên máy vẫn được giữ. Ứng dụng không tự gửi lại yêu cầu. Khi có mạng, vào Hồ sơ và cài đặt, chọn Xóa tài khoản và dữ liệu rồi xác nhận nếu bạn vẫn muốn xóa.');
+          return;
+        }
+        useDiscovery.getState().setPoint(null);
+        await signOut().catch(() => undefined);
+        Alert.alert('Đã nhận yêu cầu xóa', deleted.cleared
+          ? 'Tài khoản đã bị khóa. Bạn đã đăng xuất trên thiết bị này.'
+          : 'Ứng dụng sẽ thử dọn lại dữ liệu còn sót trên thiết bị này.');
+      } finally {
+        checking = false;
+      }
+    };
+    void recover(true);
+    const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') void recover(true); });
+    // No network calls unless there is a persisted receipt to check.
+    const timer = setInterval(() => void recover(), 30_000);
+    return () => { active = false; clearInterval(timer); subscription.remove(); };
+  }, [api, ready, signOut]);
 
   if (api && authorized) return <context.Provider value={{ api, signOut }}>{children}</context.Provider>;
   return <Page>
@@ -101,6 +138,9 @@ function NativeAuthGate({ children }: PropsWithChildren) {
     {ready ? <Action label={discovery ? 'Đăng nhập' : 'Kết nối lại'} disabled={busy}
       onPress={() => discovery ? void signIn() : setAttempt(attempt + 1)} /> : <Loading />}
     <Problem error={error} />
+    <Copy>Trên trang đăng nhập, chọn Đăng ký để tạo tài khoản hoặc Quên mật khẩu để nhận email khôi phục.</Copy>
+    <Copy>Sau khi mở link trong email, quay lại ứng dụng và đăng nhập nếu cần. Lời mời đang chờ sẽ hiện lại để bạn xác nhận.</Copy>
+    <SupportLinks />
   </Page>;
 }
 

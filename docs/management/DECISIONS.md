@@ -52,6 +52,15 @@ Ghi lại các quyết định kiến trúc và quy trình quan trọng của `g
 
 ---
 
+## ADR-008 · Quyền đọc, báo cáo và xóa tài khoản
+
+Ngày 15/12/2026 · TASK-001–003 · Đang review.
+
+- PostgreSQL dùng `visible_capsules` để áp dụng cùng chính sách cho khám phá, radar, Hộp đến, Hộ chiếu, mở, đọc lại và push. Realm role `capsule-moderator` chỉ cho xem metadata báo cáo và quyết định xử lý.
+- Hạn mức 20 mã thành công trong một phút tính chung tạo và đổi mã, khóa theo người gửi. Retry cùng dữ liệu không tiêu thêm lượt.
+- Xóa dữ liệu quan hệ, lưu dấu băm chặn token cũ và ghi hàng đợi dọn tệp trong cùng transaction. Worker thử lại theo object key, kể cả phiên bản cũ và tải trễ. Danh tính Keycloak do công cụ vận hành đối chiếu từng yêu cầu. Không cấp quyền admin cho app.
+- Rollback cần giữ chính sách quyền đọc tương đương. APK cũ thiếu các hành động an toàn. Thử lại trên máy thật trước khi phát hành.
+
 ## Mẫu thêm quyết định mới
 
 ```markdown

@@ -46,7 +46,7 @@ func InvitationStatus(now, expiresAt time.Time, claimed, revoked bool) string {
 	}
 }
 
-func inviteCodeHash(raw string) ([32]byte, error) {
+func randomCodeHash(raw string) ([32]byte, error) {
 	code := strings.ToLower(strings.TrimSpace(raw))
 	value, err := uuid.Parse(code)
 	if err != nil || value.String() != code || value.Version() != 4 || value.Variant() != uuid.RFC4122 {
@@ -82,7 +82,7 @@ func (s Service) CreateInvitation(ctx context.Context, owner string, d Draft, co
 			return "", ErrInvalid
 		}
 	}
-	hash, err := inviteCodeHash(code)
+	hash, err := randomCodeHash(code)
 	if err != nil {
 		return "", err
 	}
@@ -102,7 +102,7 @@ func (s Service) Invitations(ctx context.Context, owner string) ([]Invitation, e
 }
 
 func (s Service) ClaimInvitation(ctx context.Context, user User, code string) (InviteReceipt, error) {
-	hash, err := inviteCodeHash(code)
+	hash, err := randomCodeHash(code)
 	if err != nil {
 		return InviteReceipt{}, err
 	}
@@ -114,7 +114,7 @@ func (s Service) RevokeInvitation(ctx context.Context, owner, id string) error {
 }
 
 func (s Service) RenewInvitation(ctx context.Context, owner, id, code string) error {
-	hash, err := inviteCodeHash(code)
+	hash, err := randomCodeHash(code)
 	if err != nil {
 		return err
 	}

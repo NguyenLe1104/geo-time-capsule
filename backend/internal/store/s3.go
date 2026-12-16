@@ -32,6 +32,41 @@ func (s S3) Initialize(ctx context.Context) error {
 	return err
 }
 
+// RemoveVersions deletes every version, including versions superseded before publish.
+func (s S3) RemoveVersions(ctx context.Context, key string) error {
+	if !strings.HasPrefix(key, "capsules/") {
+		return errors.New("invalid media key")
+	}
+	pages := s3.NewListObjectVersionsPaginator(s.Client, &s3.ListObjectVersionsInput{Bucket: &s.Bucket, Prefix: &key})
+	remove := func(k, v *string) error {
+		if aws.ToString(k) != key {
+			return nil
+		}
+		if aws.ToString(v) == "" {
+			return errors.New("missing media version")
+		}
+		_, err := s.Client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: &s.Bucket, Key: k, VersionId: v})
+		return err
+	}
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(ctx)
+		if err != nil {
+			return err
+		}
+		for _, obj := range page.Versions {
+			if err := remove(obj.Key, obj.VersionId); err != nil {
+				return err
+			}
+		}
+		for _, obj := range page.DeleteMarkers {
+			if err := remove(obj.Key, obj.VersionId); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func mediaSpec(kind string) (string, int64) {
 	if kind == "photo" {
 		return "image/jpeg", 8 * 1024 * 1024

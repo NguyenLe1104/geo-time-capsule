@@ -62,12 +62,23 @@ func translate(err error) error {
 }
 
 func (p Postgres) Account(ctx context.Context, issuer, subject, handle string) (u capsule.User, err error) {
-	err = p.DB.QueryRow(ctx, "SELECT id::text,username FROM users WHERE issuer=$1 AND subject=$2", issuer, subject).Scan(&u.ID, &u.Username)
-	if !errors.Is(err, pgx.ErrNoRows) {
+	var deleted bool
+	err = p.DB.QueryRow(ctx, `SELECT EXISTS (SELECT FROM deleted_accounts
+ WHERE fingerprint=sha256(convert_to($1::text || chr(31) || $2::text,'UTF8'))),
+ coalesce(u.id::text,''),coalesce(u.username,'') FROM (SELECT 1) seed
+ LEFT JOIN users u ON u.issuer=$1 AND u.subject=$2`, issuer, subject).Scan(&deleted, &u.ID, &u.Username)
+	if err != nil {
 		return u, err
 	}
+	if deleted {
+		return u, capsule.ErrAccountDeleted
+	}
+	if u.ID != "" {
+		return u, nil
+	}
 	err = p.DB.QueryRow(ctx, `
-		INSERT INTO users(issuer,subject,username) VALUES($1,$2,$3)
+		INSERT INTO users(issuer,subject,username) SELECT $1,$2,$3 WHERE NOT EXISTS
+ (SELECT FROM deleted_accounts WHERE fingerprint=sha256(convert_to($1::text || chr(31) || $2::text,'UTF8')))
 		ON CONFLICT(issuer,subject) DO UPDATE SET subject=excluded.subject
 		RETURNING id::text,username`, issuer, subject, handle).Scan(&u.ID, &u.Username)
 	return u, translate(err)
@@ -91,6 +102,11 @@ func (p Postgres) SaveDraft(ctx context.Context, owner string, d capsule.Draft) 
 }
 
 func saveDraft(ctx context.Context, tx pgx.Tx, owner string, d capsule.Draft) error {
+	if d.RecipientID != "" && d.RecipientID != owner {
+		if err := checkContact(ctx, tx, owner, d.RecipientID); err != nil {
+			return err
+		}
+	}
 	if err := lockDraftID(ctx, tx, d.ID); err != nil {
 		return err
 	}
@@ -203,6 +219,15 @@ func (p Postgres) Publish(ctx context.Context, owner, id, recipient string, vali
 	if err != nil || sealed {
 		return err
 	}
+	var target string
+	if err := tx.QueryRow(ctx, `SELECT coalesce(NULLIF($2,''),recipient_id::text,'') FROM capsules WHERE id=$1::uuid`, id, recipient).Scan(&target); err != nil {
+		return err
+	}
+	if target != "" && target != owner {
+		if err := checkContact(ctx, tx, owner, target); err != nil {
+			return err
+		}
+	}
 	items, err := attachments(ctx, tx, id)
 	if err != nil {
 		return err
@@ -239,7 +264,7 @@ func (p Postgres) Nearby(ctx context.Context, user string, point capsule.Point, 
 		WITH origin AS (SELECT ST_SetSRID(ST_MakePoint($2,$3),4326)::geography AS loc)
 		SELECT id::text,title,visibility,discovery_mode,radius_m,unlock_at,
 			ST_Y(center::geometry),ST_X(center::geometry),ST_Distance(center,loc)
-		FROM capsules,origin WHERE sealed_at IS NOT NULL AND
+		FROM visible_capsules($1) c,origin WHERE
 			((visibility='public' AND ($4::text[] IS NULL OR id::text=ANY($4::text[]))) OR recipient_id=$1::uuid)
 			AND ST_DWithin(center,loc,2000)
 		ORDER BY ST_Distance(center,loc),id LIMIT 40`, user, point.Longitude, point.Latitude, candidates)
@@ -270,8 +295,8 @@ func (p Postgres) Radar(ctx context.Context, user, id string, point capsule.Poin
 	var distance, bearing float64
 	err := p.DB.QueryRow(ctx, `
 		WITH origin AS (SELECT ST_SetSRID(ST_MakePoint($3,$4),4326)::geography AS loc)
-		SELECT ST_Distance(loc,center),coalesce(degrees(ST_Azimuth(loc,center)),0) FROM capsules,origin
-		WHERE id=$1::uuid AND sealed_at IS NOT NULL AND (visibility='public' OR recipient_id=$2::uuid)
+		SELECT ST_Distance(loc,center),coalesce(degrees(ST_Azimuth(loc,center)),0) FROM visible_capsules($2) c,origin
+		WHERE id=$1::uuid
 			AND ST_DWithin(center,loc,2000)`, id, user, point.Longitude, point.Latitude).Scan(&distance, &bearing)
 	return capsule.Radar{Bearing: int(bearing/10+0.5) * 10 % 360, DistanceM: int(distance/10+0.5) * 10}, translate(err)
 }
@@ -283,7 +308,7 @@ func (p Postgres) Unlock(ctx context.Context, user, id string, sample capsule.Sa
 		return result, err
 	}
 	defer tx.Rollback(ctx)
-	err = tx.QueryRow(ctx, "SELECT unlocked_at FROM unlocks WHERE capsule_id=$1::uuid AND user_id=$2::uuid", id, user).Scan(&result.UnlockedAt)
+	err = tx.QueryRow(ctx, "SELECT unlocked_at FROM unlocks JOIN visible_capsules($2) c ON c.id=capsule_id WHERE capsule_id=$1::uuid AND user_id=$2::uuid", id, user).Scan(&result.UnlockedAt)
 	if err == nil {
 		return result, nil
 	}
@@ -294,8 +319,8 @@ func (p Postgres) Unlock(ctx context.Context, user, id string, sample capsule.Sa
 	var radius int
 	var center capsule.Point
 	err = tx.QueryRow(ctx, `
-		SELECT clock_timestamp(),unlock_at,radius_m,ST_Y(center::geometry),ST_X(center::geometry) FROM capsules
-		WHERE id=$1::uuid AND sealed_at IS NOT NULL AND (visibility='public' OR recipient_id=$2::uuid)`, id, user).Scan(&now, &opens, &radius, &center.Latitude, &center.Longitude)
+		SELECT clock_timestamp(),unlock_at,radius_m,ST_Y(center::geometry),ST_X(center::geometry) FROM visible_capsules($2) c
+		WHERE id=$1::uuid`, id, user).Scan(&now, &opens, &radius, &center.Latitude, &center.Longitude)
 	if err != nil {
 		return result, translate(err)
 	}
@@ -314,7 +339,7 @@ func (p Postgres) Unlock(ctx context.Context, user, id string, sample capsule.Sa
 	err = tx.QueryRow(ctx, `INSERT INTO unlocks(capsule_id,user_id) VALUES($1::uuid,$2::uuid)
 		ON CONFLICT DO NOTHING RETURNING unlocked_at`, id, user).Scan(&result.UnlockedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
-		err = tx.QueryRow(ctx, "SELECT unlocked_at FROM unlocks WHERE capsule_id=$1::uuid AND user_id=$2::uuid", id, user).Scan(&result.UnlockedAt)
+		err = tx.QueryRow(ctx, "SELECT unlocked_at FROM unlocks JOIN visible_capsules($2) c ON c.id=capsule_id WHERE capsule_id=$1::uuid AND user_id=$2::uuid", id, user).Scan(&result.UnlockedAt)
 		return result, err
 	}
 	if err != nil {
@@ -329,7 +354,7 @@ func (p Postgres) Unlock(ctx context.Context, user, id string, sample capsule.Sa
 func (p Postgres) Content(ctx context.Context, user, id string) (body capsule.Content, items []capsule.Attachment, err error) {
 	err = p.DB.QueryRow(ctx, `
 		SELECT c.title,c.message,sender.username,u.unlocked_at
-		FROM capsules c
+		FROM visible_capsules($2) c
 		JOIN users sender ON sender.id=c.owner_id
 		LEFT JOIN unlocks u ON u.capsule_id=c.id AND u.user_id=$2::uuid
 		WHERE c.id=$1::uuid AND c.sealed_at IS NOT NULL AND (c.visibility='public' OR c.recipient_id=$2::uuid)`,
@@ -352,7 +377,7 @@ func (p Postgres) Inbox(ctx context.Context, user string) ([]capsule.InboxItem, 
 				WHEN clock_timestamp() >= c.unlock_at THEN 'due'
 				ELSE 'not_due'
 			END
-		FROM capsules c
+		FROM visible_capsules($1) c
 		LEFT JOIN unlocks u ON u.capsule_id=c.id AND u.user_id=c.recipient_id
 		WHERE c.recipient_id=$1::uuid AND c.visibility='private' AND c.sealed_at IS NOT NULL
 		ORDER BY c.unlock_at, c.id`, user)
@@ -378,7 +403,7 @@ func (p Postgres) Opening(ctx context.Context, user, id string) (item capsule.In
 			CASE WHEN u.capsule_id IS NOT NULL THEN 'opened'
 				WHEN clock_timestamp() >= c.unlock_at THEN 'due'
 				ELSE 'not_due' END
-		FROM capsules c LEFT JOIN unlocks u ON u.capsule_id=c.id AND u.user_id=$2::uuid
+		FROM visible_capsules($2) c LEFT JOIN unlocks u ON u.capsule_id=c.id AND u.user_id=$2::uuid
 		WHERE c.id=$1::uuid AND c.sealed_at IS NOT NULL AND (c.visibility='public' OR c.recipient_id=$2::uuid)`,
 		id, user).Scan(&item.CapsuleID, &item.Title, &item.UnlockAt, &item.Status)
 	return item, translate(err)
@@ -392,7 +417,7 @@ func (p Postgres) Passport(ctx context.Context, user string, cursor *capsule.Unl
 		id = cursor.CapsuleID
 	}
 	rows, err := p.DB.Query(ctx, `
-		SELECT p.capsule_id::text,p.unlocked_at,c.title FROM passport p JOIN capsules c ON c.id=p.capsule_id
+		SELECT p.capsule_id::text,p.unlocked_at,c.title FROM passport p JOIN visible_capsules($1) c ON c.id=p.capsule_id
 		WHERE p.user_id=$1::uuid AND ($2::timestamptz IS NULL OR (p.unlocked_at,p.capsule_id)<($2,NULLIF($3,'')::uuid))
 		ORDER BY p.unlocked_at DESC,p.capsule_id DESC LIMIT 40`, user, timestamp, id)
 	if err != nil {

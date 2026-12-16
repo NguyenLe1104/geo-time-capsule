@@ -77,6 +77,16 @@ export function removeLocalDraft(owner: string, id: string) {
   storage.remove(keyOf(owner, id));
 }
 
+export function removeAccountDrafts(owner: string) {
+  const account = z.uuid().parse(owner);
+  // Include corrupted drafts and files with no remaining MMKV record.
+  for (const key of storage.getAllKeys()) {
+    if (key.startsWith(account + '.')) storage.remove(key);
+  }
+  const directory = new Directory(Paths.document, 'capsule-drafts', account);
+  if (directory.exists) directory.delete();
+}
+
 export async function withDraftOperation<T>(owner: string, id: string, operation: () => Promise<T>): Promise<T> {
   const key = keyOf(owner, id);
   if (activeDrafts.has(key)) throw new Error('Bản nháp đang được xử lý. Hãy thử lại sau.');

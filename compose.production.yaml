@@ -1,0 +1,64 @@
+# Standalone stack. Upstream HTTPS gateway, Keycloak, PostGIS, Redis,
+# Kafka and versioned S3 are dedicated resources provisioned separately.
+name: geo-time-capsule-production
+x-runtime: &runtime
+  image: ${PROD_IMAGE:?set an immutable release image}
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+x-data: &data
+  DATABASE_URL: ${PROD_DATABASE_URL:?}
+  REDIS_GEO_URL: ${PROD_GEO_URL:?}
+  S3_BUCKET: ${PROD_BUCKET:?}
+  S3_ENDPOINT: ${PROD_S3_ENDPOINT:?}
+  S3_PUBLIC_ENDPOINT: ${PROD_MEDIA_ORIGIN:?}
+  AWS_REGION: ${PROD_REGION:?}
+services:
+  migrate:
+    <<: *runtime
+    command: ["migrate"]
+    environment:
+      DATABASE_URL: ${PROD_MIGRATION_URL:?}
+  api:
+    <<: *runtime
+    restart: unless-stopped
+    command: ["api"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    environment:
+      <<: *data
+      AWS_ACCESS_KEY_ID: ${PROD_API_KEY_ID:?}
+      AWS_SECRET_ACCESS_KEY: ${PROD_API_KEY_SECRET:?}
+      DELETION_WEB_ISSUER: ${PROD_ISSUER:?}
+      OIDC_ISSUER: ${PROD_ISSUER:?}
+      OIDC_JWKS_URL: ${PROD_JWKS_URL:?}
+      SUPPORT_EMAIL: ${PROD_SUPPORT_EMAIL:?}
+    ports: ["127.0.0.1:28080:8080"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+  worker:
+    <<: *runtime
+    restart: unless-stopped
+    command: ["worker"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    environment:
+      <<: *data
+      AWS_ACCESS_KEY_ID: ${PROD_WORKER_KEY_ID:?}
+      AWS_SECRET_ACCESS_KEY: ${PROD_WORKER_KEY_SECRET:?}
+      REDIS_JOBS_URL: ${PROD_JOBS_URL:?}
+      KAFKA_BROKERS: ${PROD_KAFKA_BROKERS:?}
+      EXPO_PUSH_ENABLED: ${PROD_ENABLE_PUSH:-false}
+      EXPO_PUSH_ACCESS_TOKEN: ${PROD_PUSH_TOKEN:-}
+  prometheus:
+    image: prom/prometheus:v3.5.1
+    restart: unless-stopped
+    volumes:
+      - ./infra/prometheus/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/prometheus/alerts.yaml:/etc/prometheus/alerts.yaml:ro
+      - metrics:/prometheus
+volumes:
+  metrics:

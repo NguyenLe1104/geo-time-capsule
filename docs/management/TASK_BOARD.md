@@ -34,12 +34,13 @@ Bảng theo dõi tập trung cho quy trình phát triển đa-agent (hoặc 1 ag
 
 | ID | Task | Track | Primary Owner | Reviewer | Dependencies | Status | Ghi chú |
 |---|---|---|---|---|---|---|---|
-| — | *(Chưa có task mới trên board — chốt commit phần code hiện tại trên `feature/sent-drafts` rồi tạo `TASK-001`)* | — | — | — | — | — | Xem mục 2 & 3 bên dưới |
+| [TASK-001](tasks/TASK-001.md) | API tài khoản và an toàn | Backend | Codex | Fresh session | Lab | `REVIEW` | Buổi 37–41, 43 |
+| [TASK-002](tasks/TASK-002.md) | Luồng an toàn trong app | Mobile UI | Mobile | Fresh session | TASK-001 | `REVIEW` | Buổi 36–41, 43–44 |
+| [TASK-003](tasks/TASK-003.md) | Danh tính, vận hành và nghiệm thu Android | Infra | Codex | Fresh session | TASK-001 | `BLOCKED` | Buổi 36, 42–45 |
 
-### Nhánh hiện tại (`feature/sent-drafts`)
+### Nhánh hiện tại (`feat/public-release-prep`)
 
-- Tuần 4–5 (thông báo push/worker, beta HTTPS, mẫu hộp theo dịp, gửi hộp đáp lại, thẻ Polaroid), Tuần 6–7 (**Hẹn mở ở hai nơi**, buổi 26–33), và hệ thống **GitHub PR Autopilot** đã được commit trên `feature/sent-drafts` và mở PR vào `master`.
-- Sau khi PR merge sạch vào `master`, bắt đầu vòng task mới từ `TASK-001` trên nền `master` sạch.
+Tách từ master sau PR #3. [Biên bản](../../PROJECT_STATUS.md) và [checklist thiết bị, store](../STORE_REVIEW.md). Chờ máy thật, phản hồi nhóm beta, dịch vụ production và danh tính Play Reporting cho TASK-003.
 
 ---
 
@@ -56,22 +57,12 @@ Các hạng mục mã nguồn đã triển khai nhưng cần xác nhận trên t
 
 ---
 
-## 3. Backlog (Chuẩn bị phát hành công khai & sau buổi 45)
+## 3. Backlog sau buổi 45
 
 Nguồn gốc từ [IMPLEMENTATION_PLAN.md](../../IMPLEMENTATION_PLAN.md). Khi chọn làm, Tech Lead tách thành cặp `TASK-xxx` (Backend/API trước, Mobile UI sau nếu có thay đổi hợp đồng).
 
 | Tham chiếu buổi | Hạng mục | Track dự kiến | Owner gợi ý (2 agent) | Status |
 |---|---|---|---|---|
-| Buổi 36 | Tự đăng ký, xác minh email và khôi phục mật khẩu qua Keycloak (giữ lời mời sau xác thực) | Infra / Mobile | Codex → Antigravity | `BACKLOG` |
-| Buổi 37 | API xóa tài khoản và dữ liệu (DB + dọn media S3) | Backend / DB | Codex | `BACKLOG` |
-| Buổi 38 | Luồng yêu cầu xóa tài khoản từ app & trang web, trang riêng tư & hỗ trợ | Mobile / Web | Antigravity | `BACKLOG` |
-| Buổi 39 | API & dữ liệu báo cáo hộp và quyền xem báo cáo của người vận hành | Backend / DB | Codex | `BACKLOG` |
-| Buổi 40 | Chặn người gửi và giới hạn tần suất gửi lời mời | Backend + Mobile | Codex → Antigravity | `BACKLOG` |
-| Buổi 41 | Trọn luồng báo cáo từ người dùng đến xử lý vận hành | Fullstack | Codex + Antigravity | `BACKLOG` |
-| Buổi 42 | Hạ tầng Production, tách secret/storage, diễn tập backup & restore | Infra / Backend | Codex | `BACKLOG` |
-| Buổi 43 | Cảnh báo lỗi/crash, diễn tập phát hành và rollback | Infra / Mobile | Codex + Antigravity | `BACKLOG` |
-| Buổi 44 | Kiểm thử Android mở rộng (chữ phóng to, TalkBack, quyền vị trí nền trên nhiều máy) | Mobile / QA | Antigravity + Human | `BACKLOG` |
-| Buổi 45 | Chuẩn bị bản review store và chốt phạm vi refactor UI theo phản hồi beta | Product / Mobile | Human + Antigravity | `BACKLOG` |
 | Sau buổi 45 | Ghi âm & lưu Hộ chiếu cho Hẹn mở ở hai nơi; nhắc kỷ niệm; hộp nhóm; chuỗi 2–3 điểm; QR quán/CLB; iPhone thật; refactor UI | Product | Theo ưu tiên | `BACKLOG` |
 
 ---

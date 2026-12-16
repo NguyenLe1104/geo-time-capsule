@@ -114,9 +114,11 @@ func run(ctx context.Context, mode string) error {
 			ClientID: value("OIDC_AUDIENCE", "capsule-api"), SupportedSigningAlgs: []string{"RS256"},
 		})
 		api := transport.API{
-			UseCases:  capsule.Service{Repo: db, Objects: s, Geo: geo},
-			Verifier:  transport.OIDCVerifier{Verifier: verifier},
-			Readiness: db,
+			UseCases:     capsule.Service{Repo: db, Objects: s, Geo: geo},
+			Verifier:     transport.OIDCVerifier{Verifier: verifier},
+			Readiness:    db,
+			SupportEmail: os.Getenv("SUPPORT_EMAIL"),
+			WebIssuer:    os.Getenv("DELETION_WEB_ISSUER"),
 		}
 		server := serve(ctx, ":8080", api.Handler())
 		<-ctx.Done()
@@ -126,6 +128,11 @@ func run(ctx context.Context, mode string) error {
 		if err != nil {
 			return err
 		}
+		objects, err := storage(ctx)
+		if err != nil {
+			return err
+		}
+		go worker.EraseMedia(ctx, db, objects.RemoveVersions)
 		var push *worker.ExpoPush
 		if value("EXPO_PUSH_ENABLED", "false") == "true" {
 			push = &worker.ExpoPush{

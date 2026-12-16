@@ -118,6 +118,8 @@ func fail(w http.ResponseWriter, err error) {
 		status int
 	}{
 		{capsule.ErrMissing, http.StatusNotFound},
+		{capsule.ErrRateLimited, http.StatusTooManyRequests},
+		{capsule.ErrAccountDeleted, http.StatusForbidden},
 		{capsule.ErrInvalid, http.StatusBadRequest},
 		{capsule.ErrConflict, http.StatusConflict},
 		{capsule.ErrLocked, http.StatusForbidden},

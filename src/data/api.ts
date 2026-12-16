@@ -8,9 +8,12 @@ import { cardSchema, contentSchema, entrySchema, idSchema, inboxItemSchema, rada
 import { invitationSchema, inviteReceiptSchema } from '@/domain/invitation';
 import { meetupDetailSchema, meetupSchema, type MeetupNote, type MeetupRequest } from '@/domain/meetup';
 import type { NotificationDevice } from '@/domain/notifications';
+import { deletionReceiptSchema, deletionSchema, safetyResultSchema, type ReportReason } from '@/domain/safety';
 import { accessToken, sessionRevision } from './session';
 
 const messages: Record<string, string> = {
+  rate_limited: 'Bạn đã gửi nhiều lời mời. Hãy đợi một phút rồi thử lại.',
+  account_deleted: 'Tài khoản đã yêu cầu xóa. Hãy đăng xuất hoặc đổi tài khoản.',
   unauthorized: 'Phiên hết hạn. Hãy đăng nhập lại.',
   not_found: 'Không tìm thấy hộp hoặc người nhận.',
   invalid_request: 'Kiểm tra dữ liệu đã nhập.',
@@ -32,6 +35,19 @@ export class APIError extends Error {
   constructor(readonly code: string) {
     super(messages[code] ?? 'Máy chủ tạm thời gặp lỗi. Hãy thử lại.');
   }
+}
+
+// The session may have expired or already been revoked on another device.
+// Send the random receipt in the body so it never appears in an access log.
+export async function deletionConfirmed(receipt: string) {
+  const response = await fetch(env.EXPO_PUBLIC_API_BASE_URL.replace(/\/$/, '') + '/v1/account/deletion/receipt', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ receipt: z.uuidv4().parse(receipt) }),
+  });
+  if (!response.ok) throw new APIError('unknown');
+  const result: unknown = await response.json();
+  return deletionReceiptSchema.parse(result).confirmed;
 }
 
 export function createAPI(discovery: DiscoveryDocument) {
@@ -68,6 +84,10 @@ export function createAPI(discovery: DiscoveryDocument) {
 
   return {
     me: () => request('/me', userSchema),
+    requestDeletion: (confirm: 'DELETE', receipt?: string) => request('/account/deletion', deletionSchema, { confirm, receipt }),
+    reportCapsule: (id: string, reason: ReportReason) => request('/capsules/' + id + '/report', safetyResultSchema, { reason }),
+    blockSender: (id: string) => request('/capsules/' + id + '/block', safetyResultSchema, {}),
+    reportCrash: () => request('/diagnostics/crash', safetyResultSchema, {}),
     recipient: (username: string) => request('/recipients/' + encodeURIComponent(username), userSchema),
     create: (draft: Draft) => request('/capsules', idSchema, draft),
     discardDraft: (id: string) => request('/capsules/' + id + '/discard', idSchema, {}),

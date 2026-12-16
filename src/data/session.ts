@@ -4,13 +4,18 @@ import * as SecureStore from 'expo-secure-store';
 import { env } from '@/core/config/env';
 
 const storageKey = 'capsules-oidc-refresh';
+const deletionKey = 'capsules-oidc-deletion';
 let session: AuthSession.TokenResponse | null = null;
 let refresh: Promise<string | null> | null = null;
 let revision = 0;
 let writes = Promise.resolve();
 
-function saveRefresh(value?: string) {
-  const update = () => value ? SecureStore.setItemAsync(storageKey, value) : SecureStore.deleteItemAsync(storageKey);
+function saveRefresh(value?: string, changeAccount = false) {
+  const update = async () => {
+    if (changeAccount) await SecureStore.deleteItemAsync(deletionKey);
+    if (value) await SecureStore.setItemAsync(storageKey, value);
+    else await SecureStore.deleteItemAsync(storageKey);
+  };
   writes = writes.then(update, update);
   return writes;
 }
@@ -18,14 +23,27 @@ function saveRefresh(value?: string) {
 export async function acceptSession(token: AuthSession.TokenResponse) {
   revision++;
   session = token;
-  await saveRefresh(token.refreshToken);
+  await saveRefresh(token.refreshToken, true);
 }
 
 export async function clearSession() {
   revision++;
   session = null;
   refresh = null;
-  await saveRefresh();
+  await saveRefresh(undefined, true);
+}
+
+// A receipt stays bound across token refresh and process restart, never across logins.
+export function bindDeletionReceipt(receipt: string, expectedRevision: number) {
+  if (expectedRevision !== revision) throw new Error('Phiên đăng nhập đã thay đổi.');
+  const update = () => SecureStore.setItemAsync(deletionKey, receipt);
+  writes = writes.then(update, update);
+  return writes;
+}
+
+export async function isSessionReceipt(receipt: string) {
+  await writes;
+  return await SecureStore.getItemAsync(deletionKey) === receipt;
 }
 
 export function currentIDToken() {

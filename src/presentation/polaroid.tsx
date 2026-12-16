@@ -15,7 +15,7 @@ export function PolaroidScreen({ id }: { id: string }) {
   const content = useQuery({
     queryKey: ['content', id], queryFn: () => api.content(id), refetchOnMount: 'always',
   });
-  const accessDenied = content.error instanceof APIError && ['locked', 'not_found', 'unauthorized'].includes(content.error.code);
+  const accessDenied = content.error instanceof APIError && ['locked', 'not_found', 'unauthorized', 'account_deleted'].includes(content.error.code);
   if (!content.data || accessDenied) return <Page>
     <Title>Thẻ Polaroid</Title>
     {content.isFetching && <Loading />}

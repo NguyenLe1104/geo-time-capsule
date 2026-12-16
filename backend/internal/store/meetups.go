@@ -9,10 +9,17 @@ import (
 )
 
 func (p Postgres) CreateMeetup(ctx context.Context, user string, req capsule.MeetupRequest) error {
+	var allowed bool
+	if err := p.DB.QueryRow(ctx, "SELECT can_contact($1::uuid,$2::uuid) AND can_contact($2,$1)", user, req.PartnerID).Scan(&allowed); err != nil {
+		return err
+	}
+	if !allowed {
+		return capsule.ErrMissing
+	}
 	result, err := p.DB.Exec(ctx, `
         INSERT INTO meetups(id, creator_id, invitee_id, starts_at, ends_at)
         SELECT $1::uuid, $2::uuid, $3::uuid, $4::timestamptz, $5::timestamptz
-        WHERE clock_timestamp() < $5
+        WHERE clock_timestamp() < $5 AND can_contact($2,$3) AND can_contact($3,$2)
         ON CONFLICT (id) DO NOTHING`, req.ID, user, req.PartnerID, req.StartsAt, req.EndsAt)
 	if err != nil {
 		return translate(err)
@@ -57,6 +64,7 @@ const meetupSQL = `
     LEFT JOIN meetup_notes mine ON mine.meetup_id=m.id AND mine.user_id=$1::uuid
     LEFT JOIN meetup_notes peer ON peer.meetup_id=m.id AND peer.user_id=partner.id
     WHERE (m.creator_id=$1::uuid OR m.invitee_id=$1::uuid)
+        AND can_contact(m.creator_id,m.invitee_id) AND can_contact(m.invitee_id,m.creator_id)
         AND ($2::uuid IS NULL OR m.id=$2::uuid)
     ORDER BY m.created_at DESC, m.id`
 
@@ -116,7 +124,7 @@ func (p Postgres) changeMeetup(ctx context.Context, user, id string, change func
 	var m lockedMeetup
 	err = tx.QueryRow(ctx, `
         SELECT starts_at, ends_at, invitee_id::text, accepted_at IS NOT NULL FROM meetups
-        WHERE id=$1::uuid AND (creator_id=$2::uuid OR invitee_id=$2::uuid) FOR UPDATE`, id, user).
+        WHERE id=$1::uuid AND (creator_id=$2::uuid OR invitee_id=$2::uuid) AND can_contact(creator_id,invitee_id) AND can_contact(invitee_id,creator_id) FOR UPDATE`, id, user).
 		Scan(&m.StartsAt, &m.EndsAt, &m.invitee, &m.accepted)
 	if err != nil {
 		return translate(err)

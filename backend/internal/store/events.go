@@ -81,7 +81,7 @@ func (p Postgres) ProjectPassport(ctx context.Context, e capsule.Event) error {
 
 func (p Postgres) GeoEntries(ctx context.Context, id string) ([]capsule.GeoEntry, error) {
 	rows, err := p.DB.Query(ctx, `SELECT id::text,ST_Y(center::geometry),ST_X(center::geometry)
-		FROM capsules WHERE sealed_at IS NOT NULL AND visibility='public' AND ($1::text='' OR id=NULLIF($1,'')::uuid)`, id)
+		FROM capsules WHERE removed_at IS NULL AND sealed_at IS NOT NULL AND visibility='public' AND ($1::text='' OR id=NULLIF($1,'')::uuid)`, id)
 	if err != nil {
 		return nil, err
 	}

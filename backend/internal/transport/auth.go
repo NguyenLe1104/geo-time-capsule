@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"geotimecapsule/internal/capsule"
@@ -14,6 +15,7 @@ type Identity struct {
 	Issuer   string
 	Subject  string
 	Username string
+	Operator bool
 }
 
 type TokenVerifier interface {
@@ -33,6 +35,9 @@ func (v OIDCVerifier) Verify(ctx context.Context, rawToken string) (Identity, er
 		return Identity{}, errors.New("invalid token")
 	}
 	var claims struct {
+		Realm struct {
+			Roles []string `json:"roles"`
+		} `json:"realm_access"`
 		Username string `json:"preferred_username"`
 		Type     string `json:"typ"`
 	}
@@ -42,6 +47,7 @@ func (v OIDCVerifier) Verify(ctx context.Context, rawToken string) (Identity, er
 	return Identity{
 		Issuer:   token.Issuer,
 		Subject:  token.Subject,
+		Operator: slices.Contains(claims.Realm.Roles, "capsule-moderator"),
 		Username: claims.Username,
 	}, nil
 }
@@ -75,6 +81,6 @@ func (a API) authorize(next func(http.ResponseWriter, *http.Request, capsule.Use
 			fail(w, err)
 			return
 		}
-		next(w, r, user)
+		next(w, r.WithContext(context.WithValue(r.Context(), operatorKey{}, identity.Operator)), user)
 	}
 }

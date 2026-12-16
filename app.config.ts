@@ -20,6 +20,15 @@ if (process.env.APP_VARIANT === 'beta') {
   }
 }
 
+if (process.env.APP_VARIANT === 'production') {
+  for (const value of [process.env.EXPO_PUBLIC_API_BASE_URL, process.env.EXPO_PUBLIC_OIDC_ISSUER, process.env.EXPO_PUBLIC_INVITE_BASE_URL]) {
+    const url = value && new URL(value);
+    if (!url || url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
+      throw new Error('Production requires public HTTPS API, OIDC and invitation URLs.');
+    }
+  }
+}
+
 const config: ExpoConfig = {
   name: 'geo-time-capsule',
   slug: process.env.EXPO_PROJECT_SLUG?.trim() || 'geo-timecapsule',

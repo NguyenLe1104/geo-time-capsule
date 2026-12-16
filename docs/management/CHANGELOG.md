@@ -4,7 +4,11 @@ Ghi lại các thay đổi quan trọng theo mốc hoàn thành hoặc `TASK-xxx
 
 ---
 
-## [Unreleased] — Nhánh `feature/sent-drafts` (chưa merge)
+## [Unreleased] · Chuẩn bị phát hành 15/12/2026
+
+TASK-001–003 bổ sung quản lý tài khoản, báo cáo, chặn, hạn mức lời mời, SMTP lab, khôi phục và cảnh báo. Xem [runbook](../RELEASE_RUNBOOK.md) và [hồ sơ review](../STORE_REVIEW.md).
+
+## Nhánh `feature/sent-drafts` · PR #3
 
 ### Added
 - **Quy trình quản lý task (`docs/management/`)**: bổ sung `TASK_BOARD.md`, `DECISIONS.md`, `CHANGELOG.md`, `ORCHESTRATOR.md`, `tasks/_TEMPLATE.md` và cập nhật quy tắc phối hợp đa-agent / dự phòng 1-agent trong [AGENTS.md](../../AGENTS.md).
