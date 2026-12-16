@@ -1,23 +1,33 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { AppState, Pressable, View } from 'react-native';
 
 import { currentLocation } from '@/data/location';
 import { alertsEnabled, monitor, setAlerts } from '@/data/nearby-alerts';
+import type { Point } from '@/domain/capsule';
 import { useCapsuleSession } from '@/presentation/auth';
 import { CapsuleMap } from '@/presentation/capsule-map';
-import { useDiscovery } from '@/presentation/discovery-state';
 import { Cover, Icon, JournalLink, Spread } from '@/presentation/journal';
 import { Action, Caption, Copy, Group, Heading, Loading, Page, Problem, Title, palette } from '@/presentation/ui';
 
 export default function Home() {
   const { api, signOut } = useCapsuleSession();
-  const { point, setPoint } = useDiscovery();
+  // AuthGate unmounts Home on logout. Late GPS callbacks stay with the old screen.
+  const [point, setPoint] = useState<Point | null>(null);
   const [alerts, setAlertState] = useState(alertsEnabled);
   const [monitorError, setMonitorError] = useState<unknown>(null);
+  const [focused, setFocused] = useState(false);
+  useFocusEffect(useCallback(() => {
+    setFocused(true);
+    return () => setFocused(false);
+  }, []));
   const profile = useQuery({ queryKey: ['profile'], queryFn: api.me });
-  const nearby = useQuery({ queryKey: ['nearby', point], queryFn: () => api.nearby(point!), enabled: !!profile.data && !!point, refetchInterval: 10_000 });
+  const nearby = useQuery({
+    queryKey: ['nearby', point], queryFn: () => api.nearby(point!),
+    enabled: !!profile.data && !!point && (focused || alerts),
+    refetchInterval: 10_000,
+  });
   const location = useMutation({
     mutationFn: currentLocation,
     onSuccess: ({ point: current }) => setPoint(current),
@@ -26,12 +36,7 @@ export default function Home() {
     mutationFn: setAlerts,
     onSuccess: (_, enabled) => { setAlertState(enabled); setMonitorError(null); },
   });
-  const logout = useMutation({
-    mutationFn: async () => {
-      await signOut();
-      setPoint(null);
-    },
-  });
+  const logout = useMutation({ mutationFn: signOut });
 
   useEffect(() => {
     if (alerts && nearby.data) void monitor(nearby.data).catch(setMonitorError);

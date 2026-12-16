@@ -3,7 +3,6 @@ import { Alert, Modal } from 'react-native';
 
 import { requestAccountDeletion } from '@/data/account-deletion';
 import { useCapsuleSession } from '@/presentation/auth';
-import { useDiscovery } from '@/presentation/discovery-state';
 import { Stamp } from '@/presentation/journal';
 import { NotificationSettings } from '@/presentation/notification-settings';
 import { SupportLinks } from '@/presentation/support-links';
@@ -11,16 +10,11 @@ import { Action, Copy, Group, Loading, Page, Problem, Title } from '@/presentati
 
 export default function Profile() {
   const { api, signOut } = useCapsuleSession();
-  const { setPoint } = useDiscovery();
   const profile = useQuery({ queryKey: ['profile'], queryFn: api.me });
-  const logout = useMutation({ mutationFn: async () => {
-    await signOut();
-    setPoint(null);
-  } });
+  const logout = useMutation({ mutationFn: signOut });
   const deletion = useMutation({
     mutationFn: async (owner: string) => {
       const { cleared } = await requestAccountDeletion(api, owner);
-      setPoint(null);
       const signedOut = await signOut().then(() => true, () => false);
       Alert.alert('Đã nhận yêu cầu xóa', cleared && signedOut
         ? 'Tài khoản đã bị khóa. Máy chủ đang xử lý yêu cầu xóa dữ liệu.'

@@ -40,8 +40,9 @@ function InvitationCard({ item, owner }: { item: Invitation; owner?: string }) {
           await api.publishInvitation(id, item.claimant.id);
           break;
         case 'discard': {
-          const local = owner && readDraft(owner, id);
-          if (owner && local) await discardLocalDraft(api, owner, local);
+          if (!owner) throw new Error('Hãy tải lại hồ sơ trước khi bỏ bản nháp.');
+          const local = readDraft(owner, id);
+          if (local) await discardLocalDraft(api, owner, local);
           else await api.discardDraft(id);
           break;
         }
@@ -77,7 +78,7 @@ function InvitationCard({ item, owner }: { item: Invitation; owner?: string }) {
     {(item.status === 'pending' || item.status === 'claimed') &&
       <Action label={item.status === 'claimed' ? 'Từ chối người nhận và thu hồi' : 'Thu hồi lời mời'} subtle
         disabled={action.isPending} onPress={() => action.mutate('revoke')} />}
-    <Action label="Bỏ bản nháp" subtle disabled={action.isPending} onPress={() =>
+    <Action label="Bỏ bản nháp" subtle disabled={!owner || action.isPending} onPress={() =>
       Alert.alert('Bỏ bản nháp?', 'Mã lời mời của hộp này sẽ hết hiệu lực.', [
         { text: 'Giữ lại', style: 'cancel' },
         { text: 'Bỏ bản nháp', style: 'destructive', onPress: () => action.mutate('discard') },
@@ -94,11 +95,11 @@ export default function SentInvitations() {
   const profile = useQuery({ queryKey: ['profile'], queryFn: api.me });
   const invitations = useQuery({ queryKey: ['invitations'], queryFn: api.invitations, refetchOnMount: 'always' });
   const sent = useQuery({ queryKey: ['sent'], queryFn: api.sent, refetchOnMount: 'always' });
-  const loading = invitations.isFetching || sent.isFetching;
-  const error = invitations.error ?? sent.error;
+  const loading = invitations.isFetching || sent.isFetching || profile.isFetching;
+  const error = invitations.error ?? sent.error ?? profile.error;
   return <Page>
     <Action label={error ? 'Thử lại' : 'Cập nhật'} subtle disabled={loading}
-      onPress={() => void Promise.all([invitations.refetch(), sent.refetch()])} />
+      onPress={() => void Promise.all([invitations.refetch(), sent.refetch(), profile.refetch()])} />
     <Action label="Bản nháp trên thiết bị" subtle onPress={() => router.push('/drafts')} />
     <Action label="Hành trình và mã QR" subtle onPress={() => router.push('/journeys')} />
     <Tabs labels={['Hộp đã chôn', 'Lời mời']} selected={tab === 'sent' ? 0 : 1} onSelect={(i) => setTab(i === 0 ? 'sent' : 'invites')} />

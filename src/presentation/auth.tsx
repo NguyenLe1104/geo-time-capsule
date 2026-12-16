@@ -9,7 +9,6 @@ import { createAPI, type CapsuleAPI } from '@/data/api';
 import { setAlerts } from '@/data/nearby-alerts';
 import { releaseNotificationDevice } from '@/data/push';
 import { acceptSession, accessToken, clearSession, currentIDToken } from '@/data/session';
-import { useDiscovery } from './discovery-state';
 import { Cover } from './journal';
 import { SupportLinks } from './support-links';
 import { Action, Caption, Copy, Heading, Loading, Page, Problem, Title } from './ui';
@@ -116,7 +115,6 @@ function NativeAuthGate({ children }: PropsWithChildren) {
             'Bản nháp trên máy vẫn được giữ. Ứng dụng không tự gửi lại yêu cầu. Khi có mạng, vào Hồ sơ và cài đặt, chọn Xóa tài khoản và dữ liệu rồi xác nhận nếu bạn vẫn muốn xóa.');
           return;
         }
-        useDiscovery.getState().setPoint(null);
         await signOut().catch(() => undefined);
         Alert.alert('Đã nhận yêu cầu xóa', deleted.cleared
           ? 'Tài khoản đã bị khóa. Bạn đã đăng xuất trên thiết bị này.'

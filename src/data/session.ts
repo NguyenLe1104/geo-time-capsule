@@ -11,11 +11,27 @@ let refresh: Promise<string | null> | null = null;
 let revision = 0;
 let writes = Promise.resolve();
 
+async function removeRefresh() {
+  try {
+    await SecureStore.deleteItemAsync(storageKey);
+  } catch (error) {
+    // If deletion alone failed, leave no usable credential for a cold start.
+    await SecureStore.setItemAsync(storageKey, '');
+    throw error;
+  }
+}
+
 function saveRefresh(value?: string, changeAccount = false) {
   const update = async () => {
-    if (changeAccount) await SecureStore.deleteItemAsync(deletionKey);
+    if (changeAccount) {
+      try {
+        await removeRefresh();
+      } finally {
+        await SecureStore.deleteItemAsync(deletionKey);
+      }
+    }
     if (value) await SecureStore.setItemAsync(storageKey, value);
-    else await SecureStore.deleteItemAsync(storageKey);
+    else if (!changeAccount) await removeRefresh();
   };
   writes = writes.then(update, update);
   return writes;
@@ -32,9 +48,12 @@ async function retireReminders() {
 }
 
 export async function acceptSession(token: AuthSession.TokenResponse) {
-  revision++;
-  session = token;
+  const started = ++revision;
+  session = null;
+  refresh = null;
   await Promise.all([saveRefresh(token.refreshToken, true), retireReminders()]);
+  if (started !== revision) throw new Error('Phiên đăng nhập đã thay đổi.');
+  session = token;
 }
 
 export async function clearSession() {
@@ -81,7 +100,7 @@ export async function accessToken(discovery: AuthSession.DiscoveryDocument, forc
       if (revision !== started) return null;
       session = token;
       await saveRefresh(token.refreshToken ?? stored);
-      return token.accessToken;
+      return revision === started ? token.accessToken : null;
     } catch (error) {
       if (revision === started && error instanceof AuthSession.TokenError && error.code === 'invalid_grant') {
         await clearSession();

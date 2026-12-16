@@ -234,6 +234,10 @@ func (w Worker) handleTimerEvent(ctx context.Context, scheduler Scheduler, e cap
 		return nil
 	}
 	at, err := w.Store.Timetable(ctx, e.CapsuleID)
+	// Account deletion can remove the capsule after Kafka received its publication.
+	if errors.Is(err, capsule.ErrMissing) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
