@@ -113,9 +113,26 @@ execFileSync('docker', ['compose', ...kafka('console-producer'), '--topic', topi
 const scheduled = box => compose('exec', '-T', 'redis-jobs', 'redis-cli', 'EXISTS', 'asynq:{default}:t:time-' + box);
 await until(() => scheduled(next) === '1', 'the next valid timer after a missing capsule');
 assert.equal(scheduled(missing), '0');
+// Identify the exact offsets by the unique producer key. Other partitions
+// can advance independently while the timer consumer is still retrying.
+const matches = [];
+for (const row of timerOffsets()) {
+  const start = before.find(old => old.partition === row.partition)?.end;
+  if (start === undefined || row.end - start < 2) continue;
+  const records = compose(...kafka('console-consumer'), '--topic', topic,
+    '--partition', row.partition, '--offset', String(start), '--max-messages', String(row.end - start),
+    '--timeout-ms', '10000', '--formatter-property', 'print.offset=true',
+    '--formatter-property', 'print.key=true', '--formatter-property', 'print.value=false');
+  for (const line of records.split(/\r?\n/)) {
+    const [offset, key] = line.split('\t');
+    if (key === next) matches.push({ partition: row.partition, offset: Number(offset.slice('Offset:'.length)) });
+  }
+}
+assert.equal(matches.length, 2);
+assert.equal(matches[0].partition, matches[1].partition);
+assert.ok(matches[0].offset < matches[1].offset);
 await until(() => {
-  const after = timerOffsets();
-  return before.some(old => after.some(row => row.partition === old.partition &&
-    row.end >= old.end + 2 && row.current === row.end));
+  const row = timerOffsets().find(item => item.partition === matches[1].partition);
+  return row && row.current > matches[1].offset;
 }, 'timer offsets committed through both events');
 console.log('Timer passed: missing publication skipped, next job scheduled and Kafka offsets committed.');

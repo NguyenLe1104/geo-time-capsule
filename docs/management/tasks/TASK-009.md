@@ -26,4 +26,4 @@ REVIEW
 - Trước sửa, test Go nhận HTTP 200 cho limit sai, lab chưa có hạn dọn, module đăng nhập khôi phục A khi cả hai thao tác SecureStore lỗi. Sau sửa, Node qua 62/62 và verify.ps1 -Smoke -Export qua 9/9. Đã chạy lại migration trên DB có dữ liệu. OpenAPI đọc được 44 đường dẫn.
 - discard-lab, recovery, pagination-load --check và đo tải đủ hai quy mô đều đạt trong Compose riêng. [Số đo, lệnh và phạm vi xác minh](../../../PROJECT_STATUS.md#buổi-4649--16122026).
 - Còn nghiệm thu Android thật, thao tác APK mới và tải nhiều người đồng thời. Giả lập lỗi SecureStore chưa bao phủ trường hợp cả MMKV và SecureStore đều mất khả năng ghi.
-- Chờ kết luận reviewer độc lập và Checks trên PR.
+- PR #7, vòng 1 tại 3472ea4 được reviewer độc lập duyệt, không có P0/P1. Đã xử lý hai góp ý P2 về khóa khi dọn nháp và đối chiếu phân vùng Kafka. Cần review lại bản cập nhật và chờ Checks.

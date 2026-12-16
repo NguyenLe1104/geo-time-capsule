@@ -1,6 +1,7 @@
 // Only run on an isolated Compose lab. Age only the tombstone created here.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { login, request } from './smoke.mjs';
@@ -51,7 +52,20 @@ assert.ok(present());
 assert.equal(sql(`SELECT count(*) FROM capsule_draft_discards d JOIN capsules c
   ON c.id=d.capsule_id AND c.owner_id=d.owner_id
   WHERE c.id='${id}' AND d.purge_after BETWEEN now()+interval '23 hours' AND now()+interval '24 hours'`), '1');
-sql(`UPDATE capsule_draft_discards SET purge_after=now()-interval '1 second' WHERE capsule_id IN ('${id}','${otherID}')`);
+// Hold the same first row lock as account deletion. A cleanup pass must skip
+// this draft without blocking the other tombstone or losing the deadline.
+const locker = spawn('docker', ['compose', 'exec', '-T', 'postgres', 'psql',
+  '-U', 'capsule', '-d', 'capsule', '-XqAt', '-v', 'ON_ERROR_STOP=1'], { windowsHide: true });
+try {
+  const locked = once(locker.stdout, 'data', { signal: AbortSignal.timeout(15000) });
+  locker.stdin.write(`BEGIN; SELECT 1 FROM capsules WHERE id='${id}' FOR UPDATE;\n`);
+  assert.equal(String((await locked)[0]).trim(), '1');
+  sql(`UPDATE capsule_draft_discards SET purge_after=now()-interval '1 second' WHERE capsule_id IN ('${id}','${otherID}')`);
+  await until(() => sql(`SELECT count(*) FROM capsule_draft_discards WHERE capsule_id='${otherID}' AND purge_after IS NULL`) === '1');
+  assert.equal(sql(`SELECT count(*) FROM capsule_draft_discards WHERE capsule_id='${id}' AND purge_after IS NOT NULL`), '1');
+} finally {
+  locker.stdin.end('ROLLBACK;\n');
+}
 await until(() => sql(`SELECT count(*) FROM media_erasure WHERE object_key='${key}' AND retry_at>requested_at+interval '9 minutes'`) === '1');
 assert.equal(sql(`SELECT (SELECT count(*) FROM capsules WHERE id='${id}') +
   (SELECT count(*) FROM capsule_invitations WHERE capsule_id='${id}') +

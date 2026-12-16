@@ -16,20 +16,26 @@ func (p Postgres) purgeDiscards(ctx context.Context) error {
 	defer tx.Rollback(ctx)
 
 	// Discard may win the race with the first save, leaving no capsule at all.
-	// Complete those queue entries too. Never match another owner using that ID.
+	// Complete those queue entries too. Account deletion locks capsules before
+	// tombstones, so never wait on a capsule while holding its tombstone.
 	rows, err := tx.Query(ctx, `
 		WITH due AS (
 			SELECT capsule_id,owner_id FROM capsule_draft_discards
 			WHERE purge_after<=statement_timestamp()
 			ORDER BY purge_after LIMIT 25 FOR UPDATE SKIP LOCKED
-		), claimed AS (
+		), locked AS (
+			SELECT c.id,c.owner_id FROM due d JOIN capsules c
+				ON c.id=d.capsule_id AND c.owner_id=d.owner_id
+			WHERE c.sealed_at IS NULL FOR UPDATE OF c SKIP LOCKED
+		), finished AS (
 			UPDATE capsule_draft_discards d SET purge_after=NULL
 			FROM due WHERE (d.capsule_id,d.owner_id)=(due.capsule_id,due.owner_id)
-			RETURNING d.capsule_id,d.owner_id
+			AND (
+				EXISTS (SELECT FROM locked l WHERE l.id=d.capsule_id AND l.owner_id=d.owner_id)
+				OR NOT EXISTS (SELECT FROM capsules c WHERE c.id=d.capsule_id AND c.owner_id=d.owner_id)
+			)
 		)
-		SELECT c.id::text FROM claimed d JOIN capsules c
-			ON c.id=d.capsule_id AND c.owner_id=d.owner_id
-		WHERE c.sealed_at IS NULL ORDER BY c.id FOR UPDATE OF c`)
+		SELECT id::text FROM locked`)
 	if err != nil {
 		return err
 	}
