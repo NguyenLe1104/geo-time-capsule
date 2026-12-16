@@ -30,6 +30,7 @@ type JourneyRequest struct {
 }
 
 type JourneySummary struct {
+	CreatedAt time.Time  `json:"-"`
 	ID        string     `json:"id"`
 	Kind      string     `json:"kind"`
 	Title     string     `json:"title"`
@@ -96,8 +97,8 @@ func (s Service) CreateJourney(ctx context.Context, user string, req JourneyRequ
 	return s.Repo.CreateJourney(ctx, user, req, sha256.Sum256(data), codeHash)
 }
 
-func (s Service) Journeys(ctx context.Context, user string) ([]JourneySummary, error) {
-	items, err := s.Repo.Journeys(ctx, user)
+func (s Service) Journeys(ctx context.Context, user string, page *ListPage) ([]JourneySummary, error) {
+	items, err := s.Repo.Journeys(ctx, user, page)
 	if items == nil && err == nil {
 		return []JourneySummary{}, nil
 	}

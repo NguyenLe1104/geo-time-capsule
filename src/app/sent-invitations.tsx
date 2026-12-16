@@ -8,6 +8,7 @@ import { clearSentInvite, renewSentInvite, shareSentInvite } from '@/data/invita
 import type { Invitation } from '@/domain/invitation';
 import { useCapsuleSession } from '@/presentation/auth';
 import { capsuleReviewText } from '@/presentation/draft-editor';
+import { PageControls, useListPage } from '@/presentation/list-pages';
 import { Action, Copy, Group, Heading, Loading, Page, Problem, Tabs } from '@/presentation/ui';
 
 const statusLabels = {
@@ -92,30 +93,35 @@ export default function SentInvitations() {
   const { api } = useCapsuleSession();
   const { view } = useLocalSearchParams();
   const [tab, setTab] = useState<'sent' | 'invites'>(view === 'invites' ? 'invites' : 'sent');
-  const profile = useQuery({ queryKey: ['profile'], queryFn: api.me });
-  const invitations = useQuery({ queryKey: ['invitations'], queryFn: api.invitations, refetchOnMount: 'always' });
-  const sent = useQuery({ queryKey: ['sent'], queryFn: api.sent, refetchOnMount: 'always' });
-  const loading = invitations.isFetching || sent.isFetching || profile.isFetching;
-  const error = invitations.error ?? sent.error ?? profile.error;
-  return <Page>
-    <Action label={error ? 'Thử lại' : 'Cập nhật'} subtle disabled={loading}
-      onPress={() => void Promise.all([invitations.refetch(), sent.refetch(), profile.refetch()])} />
+  const profile = useQuery({ queryKey: ['profile'], queryFn: api.me, enabled: tab === 'invites' });
+  const invitations = useListPage('invitations', api.invitationsPage, tab === 'invites');
+  const sent = useListPage('sent', api.sentPage, tab === 'sent');
+  const current = tab === 'sent' ? sent : invitations;
+  const loading = current.query.isFetching || (tab === 'invites' && profile.isFetching);
+  const error = current.query.error ?? (tab === 'invites' ? profile.error : null);
+  const update = current.update('Cập nhật', error);
+  return <Page key={tab + current.page.number}>
+    <Action label={update.label} subtle disabled={loading} onPress={() => {
+      update.onPress();
+      if (tab === 'invites') void profile.refetch();
+    }} />
     <Action label="Bản nháp trên thiết bị" subtle onPress={() => router.push('/drafts')} />
     <Action label="Hành trình và mã QR" subtle onPress={() => router.push('/journeys')} />
     <Tabs labels={['Hộp đã chôn', 'Lời mời']} selected={tab === 'sent' ? 0 : 1} onSelect={(i) => setTab(i === 0 ? 'sent' : 'invites')} />
     {loading && <Loading />}
     <Problem error={error} />
+    {current.items?.length === 0 && <Copy>{current.page.previous ? 'Trang này không còn mục nào.' :
+      tab === 'sent' ? 'Bạn chưa chôn hộp nào.' : 'Bạn chưa có bản nháp nào gửi qua lời mời.'}</Copy>}
     {tab === 'sent' ? <>
-      {sent.isSuccess && sent.data.length === 0 && <Copy>Bạn chưa chôn hộp nào.</Copy>}
-      {sent.data?.map((item) => <Group key={item.capsule_id}>
+      {sent.items?.map((item) => <Group key={item.capsule_id}>
         <Heading>{item.title}</Heading>
         <Copy>{item.visibility === 'private' ? 'Riêng tư' + (item.recipient_username ? ' · @' + item.recipient_username : '') : 'Công khai'}</Copy>
         <Copy>Giờ mở {new Date(item.unlock_at).toLocaleString('vi-VN')}</Copy>
         {item.invitation_status === 'claimed' && <Copy>Đã nhận lời mời</Copy>}
       </Group>)}
     </> : <>
-      {invitations.isSuccess && invitations.data.length === 0 && <Copy>Bạn chưa có bản nháp nào gửi qua lời mời.</Copy>}
-      {invitations.data?.map((item) => <InvitationCard key={item.capsule_id} item={item} owner={profile.data?.id} />)}
+      {invitations.items?.map((item) => <InvitationCard key={item.capsule_id} item={item} owner={profile.data?.id} />)}
     </>}
+    <PageControls {...current.page} />
   </Page>;
 }

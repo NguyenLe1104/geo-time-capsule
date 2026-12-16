@@ -63,7 +63,7 @@ func (f *fakeRepo) Content(ctx context.Context, user, id string) (Content, []Att
 	return f.contentFn(ctx, user, id)
 }
 
-func (f *fakeRepo) Inbox(context.Context, string) ([]InboxItem, error) {
+func (f *fakeRepo) Inbox(context.Context, string, *ListPage) ([]InboxItem, error) {
 	return nil, nil
 }
 

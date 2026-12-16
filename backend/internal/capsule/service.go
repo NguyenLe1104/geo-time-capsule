@@ -144,8 +144,8 @@ func (s Service) Opening(ctx context.Context, user, id string) (InboxItem, error
 	return s.Repo.Opening(ctx, user, id)
 }
 
-func (s Service) Inbox(ctx context.Context, user string) ([]InboxItem, error) {
-	items, err := s.Repo.Inbox(ctx, user)
+func (s Service) Inbox(ctx context.Context, user string, page *ListPage) ([]InboxItem, error) {
+	items, err := s.Repo.Inbox(ctx, user, page)
 	if err != nil {
 		return nil, err
 	}

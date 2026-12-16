@@ -85,7 +85,7 @@ func (s *stubRepo) Content(ctx context.Context, user, id string) (capsule.Conten
 	return s.contentFn(ctx, user, id)
 }
 
-func (s *stubRepo) Inbox(ctx context.Context, user string) ([]capsule.InboxItem, error) {
+func (s *stubRepo) Inbox(ctx context.Context, user string, _ *capsule.ListPage) ([]capsule.InboxItem, error) {
 	return s.inboxFn(ctx, user)
 }
 

@@ -4,6 +4,10 @@ Ghi lại các thay đổi quan trọng theo mốc hoàn thành hoặc `TASK-xxx
 
 ---
 
+## [Unreleased] · 16/12/2026
+
+[TASK-009](tasks/TASK-009.md) · Dọn nháp đã bỏ, chống khôi phục nhầm khi lưu trữ lỗi, phân trang bốn danh sách, kiểm thử Node và diễn tập MinIO, Redis, Kafka trong Checks. [Số đo và cách chạy lại](../../PROJECT_STATUS.md#buổi-4649--16122026).
+
 ## [Unreleased] · Sổ hành trình 15/12/2026
 
 TASK-004–006 bổ sung hộp nhóm, chuỗi địa điểm, mã QR và thống kê, ghi âm cho cuộc hẹn, Hộ chiếu cặp đôi, hẹn lại, nhắc kỷ niệm, giao diện mới và cấu hình build iOS Simulator. Xem [kết quả](../../PROJECT_STATUS.md) và [ca thực địa còn mở](../MEMORY_TRAILS.md).

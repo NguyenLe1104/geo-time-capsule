@@ -382,7 +382,7 @@ func (p Postgres) Content(ctx context.Context, user, id string) (body capsule.Co
 	return body, items, err
 }
 
-func (p Postgres) Inbox(ctx context.Context, user string) ([]capsule.InboxItem, error) {
+func (p Postgres) Inbox(ctx context.Context, user string, page *capsule.ListPage) ([]capsule.InboxItem, error) {
 	rows, err := p.DB.Query(ctx, `
 		SELECT c.id::text, c.title, c.unlock_at,
 			CASE
@@ -393,7 +393,8 @@ func (p Postgres) Inbox(ctx context.Context, user string) ([]capsule.InboxItem, 
 		FROM visible_capsules($1) c
 		LEFT JOIN unlocks u ON u.capsule_id=c.id AND u.user_id=c.recipient_id
 		WHERE c.recipient_id=$1::uuid AND c.visibility='private' AND c.sealed_at IS NOT NULL
-		ORDER BY c.unlock_at, c.id`, user)
+		    AND ($2::timestamptz IS NULL OR (c.unlock_at,c.id)>($2,$3::uuid))
+		ORDER BY c.unlock_at, c.id LIMIT $4::int`, listArgs(user, page)...)
 	if err != nil {
 		return nil, err
 	}

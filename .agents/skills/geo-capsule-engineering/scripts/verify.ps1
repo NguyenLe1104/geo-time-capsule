@@ -101,7 +101,8 @@ if ($Scope -in 'all', 'mobile') {
 
 if ($Smoke) {
   Invoke-Step 'smoke (Compose stack)' {
-    try { Invoke-WebRequest 'http://127.0.0.1:18080/readyz' -UseBasicParsing -TimeoutSec 5 | Out-Null }
+    $api = if ($env:CAPSULE_SMOKE_API) { $env:CAPSULE_SMOKE_API.TrimEnd('/') } else { 'http://127.0.0.1:18080' }
+    try { Invoke-WebRequest "$api/readyz" -UseBasicParsing -TimeoutSec 5 | Out-Null }
     catch { Write-Host 'API is not ready. Run: docker compose up -d --wait' -ForegroundColor Red; $global:LASTEXITCODE = 1; return }
     Push-Location $repo
     try { & node scripts/smoke.mjs } finally { Pop-Location }

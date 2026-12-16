@@ -438,15 +438,26 @@ paths:
   /v1/inbox:
     get:
       operationId: inbox
+      parameters:
+        - { $ref: '#/components/parameters/PageLimit' }
+        - { $ref: '#/components/parameters/PageCursor' }
       responses:
         '200':
-          description: Published private capsules addressed to the authenticated user, ordered by unlock date and capsule ID. An empty inbox is an empty array.
+          description: Published private capsules addressed to the authenticated user, ordered by unlock date and capsule ID.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/InboxItem'
+                oneOf:
+                  - type: array
+                    items: { $ref: '#/components/schemas/InboxItem' }
+                  - type: object
+                    required: [items, next_cursor]
+                    properties:
+                      items:
+                        type: array
+                        maxItems: 50
+                        items: { $ref: '#/components/schemas/InboxItem' }
+                      next_cursor: { type: [string, 'null'], description: Null at the end of the list. }
         default: { $ref: '#/components/responses/Error' }
   /v1/notification-device:
     post:
@@ -480,26 +491,50 @@ paths:
   /v1/sent:
     get:
       operationId: sentCapsules
+      parameters:
+        - { $ref: '#/components/parameters/PageLimit' }
+        - { $ref: '#/components/parameters/PageCursor' }
       responses:
         '200':
           description: Published capsules owned by the authenticated sender, most recently published first
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: '#/components/schemas/SentItem' }
+                oneOf:
+                  - type: array
+                    items: { $ref: '#/components/schemas/SentItem' }
+                  - type: object
+                    required: [items, next_cursor]
+                    properties:
+                      items:
+                        type: array
+                        maxItems: 50
+                        items: { $ref: '#/components/schemas/SentItem' }
+                      next_cursor: { type: [string, 'null'], description: Null at the end of the list. }
         default: { $ref: '#/components/responses/Error' }
   /v1/invitations:
     get:
       operationId: listInvitations
+      parameters:
+        - { $ref: '#/components/parameters/PageLimit' }
+        - { $ref: '#/components/parameters/PageCursor' }
       responses:
         '200':
           description: Invitations for the authenticated sender's unsealed drafts, newest first
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: '#/components/schemas/Invitation' }
+                oneOf:
+                  - type: array
+                    items: { $ref: '#/components/schemas/Invitation' }
+                  - type: object
+                    required: [items, next_cursor]
+                    properties:
+                      items:
+                        type: array
+                        maxItems: 50
+                        items: { $ref: '#/components/schemas/Invitation' }
+                      next_cursor: { type: [string, 'null'], description: Null at the end of the list. }
         default: { $ref: '#/components/responses/Error' }
     post:
       operationId: createInvitation
@@ -590,27 +625,26 @@ paths:
   /v1/journeys:
     get:
       operationId: listJourneys
+      parameters:
+        - { $ref: '#/components/parameters/PageLimit' }
+        - { $ref: '#/components/parameters/PageCursor' }
       responses:
         '200':
           description: Owned journeys only. Distinct recipients, first discovery within 2 km or unlock, and last stop unlocked. Guest identities are omitted.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  type: object
-                  required: [id, kind, title, unlock_at, steps, claimed, found, opened, revoked]
-                  properties:
-                    id: { type: string, format: uuid }
-                    kind: { enum: [group, trail, venue] }
-                    title: { type: string }
-                    unlock_at: { type: string, format: date-time }
-                    steps: { type: integer, minimum: 1, maximum: 3 }
-                    claimed: { type: integer, minimum: 0 }
-                    found: { type: integer, minimum: 0 }
-                    opened: { type: integer, minimum: 0 }
-                    expires_at: { type: string, format: date-time }
-                    revoked: { type: boolean }
+                oneOf:
+                  - type: array
+                    items: { $ref: '#/components/schemas/JourneySummary' }
+                  - type: object
+                    required: [items, next_cursor]
+                    properties:
+                      items:
+                        type: array
+                        maxItems: 50
+                        items: { $ref: '#/components/schemas/JourneySummary' }
+                      next_cursor: { type: [string, 'null'], description: Null at the end of the list. }
         default: { $ref: '#/components/responses/Error' }
     post:
       operationId: createJourney
@@ -897,6 +931,16 @@ components:
             properties:
               code: { $ref: '#/components/schemas/InvitationCode' }
   parameters:
+    PageLimit:
+      in: query
+      name: limit
+      description: Opt into a page object. Omit both parameters for the full legacy array.
+      schema: { type: integer, minimum: 1, maximum: 50 }
+    PageCursor:
+      in: query
+      name: cursor
+      description: Supply next_cursor from this same list together with limit to resume after the last row. Invalid cursors return 400.
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]+$', maxLength: 128 }
     ID:
       in: path
       name: id
@@ -931,6 +975,20 @@ components:
             properties:
               error: { type: string }
   schemas:
+    JourneySummary:
+      type: object
+      required: [id, kind, title, unlock_at, steps, claimed, found, opened, revoked]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { enum: [group, trail, venue] }
+        title: { type: string }
+        unlock_at: { type: string, format: date-time }
+        steps: { type: integer, minimum: 1, maximum: 3 }
+        claimed: { type: integer, minimum: 0 }
+        found: { type: integer, minimum: 0 }
+        opened: { type: integer, minimum: 0 }
+        expires_at: { type: string, format: date-time }
+        revoked: { type: boolean }
     Meetup:
       type: object
       required: [id, partner_username, is_creator, starts_at, ends_at, state, sealed, partner_sealed, visited, partner_visited]

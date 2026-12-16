@@ -5,6 +5,7 @@ import QRCode from 'react-native-qrcode-svg';
 
 import { forgetVenues, shareVenue, venueLink } from '@/data/venue-codes';
 import type { JourneySummary } from '@/domain/journey';
+import type { ListPage } from '@/domain/pagination';
 import { useCapsuleSession } from './auth';
 import { Stamp } from './journal';
 import { Action, Caption, Copy, Group, Heading, Problem } from './ui';
@@ -22,8 +23,9 @@ export function JourneyCard({ item, owner, updatedAt }: { item: JourneySummary; 
       if (task === 'share') return shareVenue(owner, item.id);
       await api.revokeJourney(item.id);
       setQR(undefined);
-      client.setQueryData<JourneySummary[]>(['journeys'], (list) =>
-        list?.map((entry) => entry.id === item.id ? { ...entry, revoked: true } : entry));
+      await client.cancelQueries({ queryKey: ['journeys'] });
+      client.setQueriesData<ListPage<JourneySummary>>({ queryKey: ['journeys'] }, (page) =>
+        page && { ...page, items: page.items.map((entry) => entry.id === item.id ? { ...entry, revoked: true } : entry) });
       void client.invalidateQueries({ queryKey: ['journeys'] });
       await forgetVenues(owner, item.id);
     },

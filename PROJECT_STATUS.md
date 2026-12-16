@@ -1,5 +1,44 @@
 # Geo-fenced Time Capsule — bàn giao để làm tiếp
 
+## Buổi 46–49 · 16/12/2026
+
+PR #6 đã xử lý 6/8 vấn đề của [buổi 46](docs/BUG_BACKLOG.md). [TASK-009](docs/management/tasks/TASK-009.md) xử lý hai mục còn lại và bổ sung nghiệm thu phiên cùng worker.
+
+| Kiểm tra | Bằng chứng trong lab riêng |
+| --- | --- |
+| Phiên đăng nhập | Test module từng khôi phục tài khoản A sau khi cả xóa lẫn ghi đè SecureStore thất bại. Sau sửa, khởi động lại không gọi refresh của A, biên nhận cũ không được nhận là của phiên hiện tại. Đăng nhập B rồi khởi động lại chỉ khôi phục B. |
+| Dọn nháp | MinIO có nhiều phiên bản ảnh. Bỏ hai lần, kiểm tra hạn 24 giờ, đẩy riêng hạn của dữ liệu mẫu tới quá khứ, kiểm tra PostgreSQL, lời mời và tệp biến mất. Tái tạo bị từ chối. Tải trễ bằng vé cũ rồi đẩy mốc quét lần hai, xác nhận hết tệp. Không dọn nháp cùng ID của chủ khác. |
+| Phục hồi | Dừng worker qua giờ mở, mở bằng PostGIS, khởi động lại và kiểm tra Hộ chiếu cùng ba loại sự kiện. Tắt Redis GEO rồi tìm bằng PostGIS. Tắt Kafka rồi xác nhận outbox gửi lại. Gửi hai sự kiện cùng khóa vào Kafka với ID thứ nhất không tồn tại. Kiểm tra offset nhóm capsule-timer tiến, không còn độ trễ trên phân vùng và chỉ ID thứ hai có lịch Asynq. |
+| Phân trang | Bốn danh sách giữ thứ tự khi 100 và 10.000 mục có cùng thời gian và có bản ghi mới ở trước trang đã đọc. Smoke kiểm tra quyền, con trỏ sai danh sách, giới hạn và mảng cũ. App hiển thị 25 mục mỗi trang, chuyển qua lại, thử lại và cập nhật từ đầu. |
+
+### Số đo một người dùng trong lab
+
+Mỗi ô p95 tính bằng mili giây từ 20 lần tải liên tiếp, gồm đọc và phân tích JSON qua relay trên máy. Cột bộ nhớ đo chênh lệch heap Node khi đọc JSON một lần, chỉ mang tính tham khảo. Hộp đến có thêm 3 mục của smoke. Các cột so sánh API trả toàn bộ với trang đầu 25 mục trên cùng bản backend.
+
+| Danh sách | p95 với 100 mục | p95 với 10.000 mục | Byte với 10.000 mục | Heap Node tăng thêm, byte |
+| --- | ---: | ---: | ---: | ---: |
+| Hộp đến | 14,2 → 7,1 | 324,5 → 6,8 | 1.560.456 → 4.019 | 2.284.840 → 6.056 |
+| Đã gửi | 8,2 → 13,1 | 183,5 → 8,2 | 2.300.002 → 5.867 | 2.802.288 → 7.448 |
+| Lời mời | 57,6 → 9,9 | 455,0 → 10,0 | 2.720.002 → 6.927 | 3.364.424 → 8.864 |
+| Hành trình | 27,6 → 46,6 | 193,4 → 8,6 | 2.070.002 → 5.298 | 2.701.328 → 7.056 |
+
+Ở 100 mục, p95 Đã gửi và Hành trình tăng trong lần đo này. Ở 10.000 mục, tất cả trang đầu dưới 7 KB. Chưa đo tải đồng thời, trang sâu, bộ nhớ APK hay mạng di động.
+
+### Chạy lại trên Compose biệt lập
+
+Chỉ dùng lab có tài khoản mẫu, chưa có dữ liệu thật. Cấu hình project Compose, API và issuer trỏ cùng lab. Các lệnh dưới đây có tạo dữ liệu, thay đổi hạn dọn của nháp mẫu và dừng từng dịch vụ để kiểm tra phục hồi.
+
+```powershell
+node --test scripts/*.test.mjs
+powershell -ExecutionPolicy Bypass -File .agents/skills/geo-capsule-engineering/scripts/verify.ps1 -Smoke -Export
+node scripts/discard-lab.mjs
+node scripts/pagination-load.mjs --isolated-lab --check
+node --expose-gc scripts/pagination-load.mjs --isolated-lab
+node scripts/recovery.mjs
+```
+
+Windows thiếu cgo và Docker CLI có thể đợi sau khi container đã hoàn tất. Lượt này chạy lệnh Go và lint bằng docker exec trong hai container cùng image, mount và cache của verify. Relay loopback trỏ tới lab riêng. Migration đã chạy lại trên cơ sở dữ liệu có sẵn. Android mới chỉ xuất bundle. Cần máy thật để xác nhận lỗi lưu trữ, GPS, geofence, tải media và thao tác trên APK mới.
+
 ## Sổ hành trình · 15/12/2026
 
 Nhánh `feat/memory-trails` kế thừa `feat/public-release-prep` tại `ef78010`. [Hướng dẫn nghiệm thu và phiếu thử ngoài quán](docs/MEMORY_TRAILS.md).

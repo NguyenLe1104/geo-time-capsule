@@ -36,8 +36,9 @@ func (a API) handleCreateJourney(w http.ResponseWriter, r *http.Request, user ca
 }
 
 func (a API) handleJourneys(w http.ResponseWriter, r *http.Request, user capsule.User) {
-	items, err := a.UseCases.Journeys(r.Context(), user.ID)
-	send(w, http.StatusOK, items, err)
+	sendList(w, r, user.ID, a.UseCases.Journeys, func(item capsule.JourneySummary) (time.Time, string) {
+		return item.CreatedAt, item.ID
+	})
 }
 
 func (a API) handleRevokeJourney(w http.ResponseWriter, r *http.Request, user, id string) {

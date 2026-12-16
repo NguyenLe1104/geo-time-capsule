@@ -4,13 +4,19 @@ import { test } from 'node:test';
 import * as jsx from 'react/jsx-runtime';
 import ts from 'typescript';
 
-// Capture screen callbacks without starting Metro. Each mount owns a new set of hooks.
-function screen(name, adapters) {
-  const source = readFileSync(new URL('../src/app/' + name + '.tsx', import.meta.url), 'utf8');
+function load(name, modules) {
+  const source = readFileSync(new URL('../src/' + name + '.tsx', import.meta.url), 'utf8');
   const { outputText } = ts.transpileModule(source, {
     fileName: name + '.tsx',
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   });
+  const exports = {};
+  new Function('exports', 'require', outputText)(exports, key => modules[key] ?? {});
+  return exports;
+}
+
+// Capture screen callbacks without starting Metro. Each mount owns a new set of hooks.
+function screen(name, adapters) {
   let state, index;
   const modules = {
     'react/jsx-runtime': jsx,
@@ -27,15 +33,17 @@ function screen(name, adapters) {
     '@/presentation/ui': { palette: {} },
     ...adapters,
   };
-  const exports = {};
-  new Function('exports', 'require', outputText)(exports, key => modules[key] ?? {});
+  const pages = load('presentation/list-pages', modules);
+  modules['@/presentation/list-pages'] = pages;
+  const exports = load('app/' + name, modules);
   return () => {
     const slots = [];
     return () => {
       state = slots;
       index = 0;
       return exports.default().props.children.flatMap(node => node?.type === jsx.Fragment
-        ? node.props.children.flat() : [node]).filter(Boolean);
+        ? node.props.children.flat() : [node]).filter(Boolean).flatMap(node =>
+        node.type === pages.PageControls ? node.type(node.props)?.props.children.filter(Boolean) ?? [] : node);
     };
   };
 }
@@ -108,7 +116,7 @@ test('a missing profile blocks discard until retry identifies the local draft ow
     'expo-router': { useLocalSearchParams: () => ({ view: 'invites' }) },
     '@tanstack/react-query': {
       useQueryClient: () => ({}),
-      useQuery: ({ queryKey: [key] }) => key === 'profile' ? profile : { data: [item], refetch() {} },
+      useQuery: ({ queryKey: [key] }) => key === 'profile' ? profile : { data: { items: [item], next_cursor: null }, refetch() {} },
       useMutation: options => { mutation = options.mutationFn; return { isPending: false }; },
     },
     '@/data/drafts': {
@@ -133,4 +141,95 @@ test('a missing profile blocks discard until retry identifies the local draft ow
   assert.ok(!discardButton(render()).props.disabled);
   await mutation('discard');
   assert.deepEqual(calls, ['profile', ['alice', 'draft']]);
+});
+
+test('inbox follows opaque cursors, retries the same page and restarts at the first page on refresh', () => {
+  const first = { capsule_id: 'a', title: 'First' };
+  const last = { capsule_id: 'b', title: 'Last' };
+  const requests = [];
+  let failed = true;
+  const inboxPage = cursor => {
+    requests.push(cursor);
+    if (!cursor) return { items: [first], next_cursor: 'after-A' };
+    if (failed) throw new Error('offline');
+    return { items: [last], next_cursor: null };
+  };
+  const render = screen('inbox', {
+    '@/presentation/auth': { useCapsuleSession: () => ({ api: { inboxPage } }) },
+    '@tanstack/react-query': { useQuery({ queryKey, queryFn }) {
+      const refetch = () => queryFn();
+      try { return { data: queryFn(), refetch }; }
+      catch (error) {
+        assert.deepEqual(queryKey, ['inbox', 'after-A']);
+        return { error, refetch };
+      }
+    } },
+  })();
+  const action = (nodes, label) => nodes.find(node => node.props.label === label)?.props;
+  const page1 = render();
+  assert.equal(action(page1, 'Trang trước'), undefined);
+  action(page1, 'Trang tiếp').onPress();
+  const offline = render();
+  assert.ok(action(offline, 'Trang trước'));
+  failed = false;
+  action(offline, 'Thử lại').onPress();
+  const page2 = render();
+  assert.equal(action(page2, 'Trang tiếp'), undefined);
+  assert.deepEqual(page2.filter(node => node.key).map(node => node.key), [last.capsule_id]);
+  action(page2, 'Trang trước').onPress();
+  action(render(), 'Trang tiếp').onPress();
+  action(render(), 'Cập nhật từ đầu').onPress();
+  render();
+  assert.deepEqual(requests, [undefined, 'after-A', 'after-A', 'after-A', undefined, 'after-A', undefined]);
+});
+
+test('only the selected sent tab loads, with separate cursor history and profile on invitations', () => {
+  const requests = [];
+  const api = { sentPage() {}, invitationsPage() {} };
+  const render = screen('sent-invitations', {
+    '@/presentation/auth': { useCapsuleSession: () => ({ api }) },
+    'expo-router': { useLocalSearchParams: () => ({}) },
+    '@tanstack/react-query': { useQuery({ queryKey, enabled }) {
+      if (enabled === false) return {};
+      requests.push(queryKey);
+      return { data: { items: [], next_cursor: queryKey[0] + '-2' } };
+    } },
+  })();
+  render().find(node => node.props.label === 'Trang tiếp').props.onPress();
+  render().find(node => node.props.labels).props.onSelect(1);
+  render().find(node => node.props.labels).props.onSelect(0);
+  render();
+  assert.deepEqual(requests, [
+    ['sent', null], ['sent', 'sent-2'], ['profile'], ['invitations', null], ['sent', 'sent-2'],
+  ]);
+});
+
+test('journeys wait for the profile before showing owner controls and disable pagination during fetch', () => {
+  let fetching = true;
+  const owner = 'alice';
+  const item = { id: 'qr', kind: 'venue' };
+  const requests = [];
+  const api = { journeysPage(cursor) {
+    requests.push(cursor);
+    return { items: cursor ? [] : [item], next_cursor: cursor ? null : 'next' };
+  } };
+  const render = screen('journeys/index', {
+    '@/presentation/auth': { useCapsuleSession: () => ({ api }) },
+    'expo-router': { useFocusEffect() {} },
+    '@tanstack/react-query': { useQuery({ queryKey, queryFn }) {
+      if (queryKey[0] === 'profile') return fetching ? { isFetching: true } : { data: { id: owner } };
+      return { data: queryFn(), dataUpdatedAt: 12, isFetching: fetching };
+    } },
+  })();
+  const loading = render();
+  assert.equal(loading.find(node => node.props.label === 'Trang tiếp').props.disabled, true);
+  assert.ok(!loading.some(node => node.props.item));
+  fetching = false;
+  const first = render();
+  assert.deepEqual(first.find(node => node.props.item).props, { item, owner, updatedAt: 12 });
+  first.find(node => node.props.label === 'Trang tiếp').props.onPress();
+  const empty = render();
+  assert.ok(empty.some(node => node.props.label === 'Trang trước'));
+  assert.ok(!empty.some(node => node.props.item || node.props.label === 'Trang tiếp'));
+  assert.deepEqual(requests, [undefined, undefined, 'next']);
 });

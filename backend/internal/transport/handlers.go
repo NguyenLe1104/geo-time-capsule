@@ -97,8 +97,9 @@ func (a API) handleOpening(w http.ResponseWriter, r *http.Request, user, id stri
 }
 
 func (a API) handleInbox(w http.ResponseWriter, r *http.Request, user capsule.User) {
-	items, err := a.UseCases.Inbox(r.Context(), user.ID)
-	send(w, http.StatusOK, items, err)
+	sendList(w, r, user.ID, a.UseCases.Inbox, func(item capsule.InboxItem) (time.Time, string) {
+		return item.UnlockAt, item.CapsuleID
+	})
 }
 
 func (a API) handlePassport(w http.ResponseWriter, r *http.Request, user capsule.User) {

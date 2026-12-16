@@ -63,7 +63,7 @@ func (p Postgres) SendState(ctx context.Context, owner, id string) (state capsul
 	return state, translate(err)
 }
 
-func (p Postgres) Sent(ctx context.Context, owner string) ([]capsule.SentItem, error) {
+func (p Postgres) Sent(ctx context.Context, owner string, page *capsule.ListPage) ([]capsule.SentItem, error) {
 	rows, err := p.DB.Query(ctx, `
 		SELECT c.id::text,c.title,c.unlock_at,c.sealed_at,c.visibility,coalesce(u.username,''),i.capsule_id IS NOT NULL
 		FROM capsules c LEFT JOIN users u ON c.recipient_id=u.id
@@ -71,7 +71,8 @@ func (p Postgres) Sent(ctx context.Context, owner string) ([]capsule.SentItem, e
 		WHERE c.owner_id=$1::uuid AND c.sealed_at IS NOT NULL
             AND NOT EXISTS(SELECT FROM journey_entries e JOIN journeys j ON j.id=e.journey_id
                 WHERE e.capsule_id=c.id AND j.kind='venue')
-		ORDER BY c.sealed_at DESC,c.id`, owner)
+		    AND ($2::timestamptz IS NULL OR c.sealed_at<$2 OR (c.sealed_at=$2 AND c.id>$3::uuid))
+		ORDER BY c.sealed_at DESC,c.id LIMIT $4::int`, listArgs(owner, page)...)
 	if err != nil {
 		return nil, err
 	}
