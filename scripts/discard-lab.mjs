@@ -32,6 +32,9 @@ await request(bob, path + '/discard', {}, 404);
 const otherID = randomUUID();
 await request(bob, '/v1/capsules/' + otherID + '/discard', {});
 await request(alice, '/v1/invitations', { ...draft, id: otherID, code: randomUUID() }, 201);
+const invitedID = randomUUID();
+await request(alice, '/v1/invitations', { ...draft, id: invitedID, code: randomUUID(), expected_username: 'bob' }, 201);
+await request(alice, '/v1/capsules/' + invitedID + '/discard', {});
 const ticket = await request(alice, path + '/uploads', { kind: 'photo' });
 const key = sql("SELECT object_key FROM media WHERE capsule_id='" + id + "'");
 assert.match(key, /^capsules\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/);
@@ -52,22 +55,25 @@ assert.ok(present());
 assert.equal(sql(`SELECT count(*) FROM capsule_draft_discards d JOIN capsules c
   ON c.id=d.capsule_id AND c.owner_id=d.owner_id
   WHERE c.id='${id}' AND d.purge_after BETWEEN now()+interval '23 hours' AND now()+interval '24 hours'`), '1');
-// Hold the same first row lock as account deletion. A cleanup pass must skip
-// this draft without blocking the other tombstone or losing the deadline.
+// Also simulate Bob's account deletion updating an invitation from Alice.
+// Cleanup must not wait on either lock while holding Bob's tombstone.
 const locker = spawn('docker', ['compose', 'exec', '-T', 'postgres', 'psql',
   '-U', 'capsule', '-d', 'capsule', '-XqAt', '-v', 'ON_ERROR_STOP=1'], { windowsHide: true });
 try {
   const locked = once(locker.stdout, 'data', { signal: AbortSignal.timeout(15000) });
-  locker.stdin.write(`BEGIN; SELECT 1 FROM capsules WHERE id='${id}' FOR UPDATE;\n`);
+  locker.stdin.write(`BEGIN;
+    UPDATE capsule_invitations SET revoked_at=clock_timestamp() WHERE capsule_id='${invitedID}';
+    SELECT 1 FROM capsules WHERE id='${id}' FOR UPDATE;\n`);
   assert.equal(String((await locked)[0]).trim(), '1');
-  sql(`UPDATE capsule_draft_discards SET purge_after=now()-interval '1 second' WHERE capsule_id IN ('${id}','${otherID}')`);
+  sql(`UPDATE capsule_draft_discards SET purge_after=now()-interval '1 second' WHERE capsule_id IN ('${id}','${otherID}','${invitedID}')`);
   await until(() => sql(`SELECT count(*) FROM capsule_draft_discards WHERE capsule_id='${otherID}' AND purge_after IS NULL`) === '1');
-  assert.equal(sql(`SELECT count(*) FROM capsule_draft_discards WHERE capsule_id='${id}' AND purge_after IS NOT NULL`), '1');
+  assert.equal(sql(`SELECT count(*) FROM capsule_draft_discards WHERE capsule_id IN ('${id}','${invitedID}') AND purge_after IS NOT NULL`), '2');
 } finally {
   locker.stdin.end('ROLLBACK;\n');
 }
 await until(() => sql(`SELECT count(*) FROM media_erasure WHERE object_key='${key}' AND retry_at>requested_at+interval '9 minutes'`) === '1');
 assert.equal(sql(`SELECT (SELECT count(*) FROM capsules WHERE id='${id}') +
+  (SELECT count(*) FROM capsules WHERE id='${invitedID}') +
   (SELECT count(*) FROM capsule_invitations WHERE capsule_id='${id}') +
   (SELECT count(*) FROM media WHERE capsule_id='${id}')`), '0');
 assert.ok(!present());

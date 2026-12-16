@@ -16,17 +16,22 @@ func (p Postgres) purgeDiscards(ctx context.Context) error {
 	defer tx.Rollback(ctx)
 
 	// Discard may win the race with the first save, leaving no capsule at all.
-	// Complete those queue entries too. Account deletion locks capsules before
-	// tombstones, so never wait on a capsule while holding its tombstone.
+	// Account deletion can lock both outgoing capsules and invitations from
+	// other owners before their tombstones. Skip either busy row and keep its
+	// deadline. A missing capsule, unlike a locked one, needs no later sweep.
 	rows, err := tx.Query(ctx, `
 		WITH due AS (
 			SELECT capsule_id,owner_id FROM capsule_draft_discards
 			WHERE purge_after<=statement_timestamp()
 			ORDER BY purge_after LIMIT 25 FOR UPDATE SKIP LOCKED
-		), locked AS (
+		), boxes AS (
 			SELECT c.id,c.owner_id FROM due d JOIN capsules c
 				ON c.id=d.capsule_id AND c.owner_id=d.owner_id
 			WHERE c.sealed_at IS NULL FOR UPDATE OF c SKIP LOCKED
+		), locked AS (
+			SELECT b.id,b.owner_id FROM boxes b
+			WHERE NOT EXISTS (SELECT FROM capsule_invitations i WHERE i.capsule_id=b.id)
+			   OR EXISTS (SELECT FROM capsule_invitations i WHERE i.capsule_id=b.id FOR UPDATE SKIP LOCKED)
 		), finished AS (
 			UPDATE capsule_draft_discards d SET purge_after=NULL
 			FROM due WHERE (d.capsule_id,d.owner_id)=(due.capsule_id,due.owner_id)
