@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { countActivities } from './android-e2e/alerts.mjs';
-import { checkReverse, checkTarget, controls } from './android-e2e/device.mjs';
+import { checkFlags, checkReverse, checkTarget, controls } from './android-e2e/device.mjs';
 
 const emulator = { GEO_QA_SHA256: 'a'.repeat(64), GEO_QA_DEVICE: 'disposable', ANDROID_SERIAL: 'emulator-5556' };
 
@@ -35,4 +35,11 @@ test('all three reverse ports must map to the selected lab', () => {
   checkReverse(mappings);
   assert.throws(() => checkReverse(mappings.replace('tcp:18081 tcp:18081', 'tcp:18081 tcp:5555')));
   assert.throws(() => checkReverse(mappings, '20000'));
+});
+
+test('a passing Android invocation cannot silently skip a requested suite', () => {
+  for (const flags of [[], ['--permissions'], ['--geofence'], ['--geofence', '--sample-gps']]) checkFlags(flags);
+  for (const flags of [['--permissions', '--geofence'], ['--sample-gps'], ['--geo']]) {
+    assert.throws(() => checkFlags(flags));
+  }
 });

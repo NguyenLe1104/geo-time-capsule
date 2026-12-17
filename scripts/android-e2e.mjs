@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { exerciseAlerts } from './android-e2e/alerts.mjs';
-import { android } from './android-e2e/device.mjs';
+import { android, checkFlags } from './android-e2e/device.mjs';
 import { login, request } from './smoke.mjs';
 import { smokeJourneys } from './smoke-journeys.mjs';
 
@@ -80,8 +80,8 @@ async function claim(code, expected) {
 
 async function run() {
   await step('lab', async () => {
+    checkFlags(process.argv.slice(2));
     ui = android(dir);
-    if (process.argv.includes('--sample-gps')) assert.ok(process.argv.includes('--geofence'));
     await request(null, '/readyz');
     await request(null, '/v1/inbox', undefined, 401);
     report.apk = ui.preflight();

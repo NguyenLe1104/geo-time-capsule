@@ -7,6 +7,13 @@ import { setTimeout as delay } from 'node:timers/promises';
 const app = 'com.geotimecapsule.app';
 const env = process.env;
 
+export function checkFlags(flags) {
+  const allowed = ['--permissions', '--geofence', '--sample-gps'];
+  assert.ok(flags.every(flag => allowed.includes(flag)), 'unknown option');
+  assert.ok(!flags.includes('--permissions') || flags.length === 1, 'run --permissions separately');
+  assert.ok(!flags.includes('--sample-gps') || flags.includes('--geofence'), 'use --sample-gps with --geofence');
+}
+
 export function checkTarget(config) {
   assert.equal(config.GEO_QA_DEVICE, 'disposable', 'Use a dedicated lab emulator');
   assert.match(config.ANDROID_SERIAL ?? '', /^emulator-\d{4,5}$/);
