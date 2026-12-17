@@ -2,6 +2,10 @@
 
 16/12/2026 · master 160097f · Chỉ ghi kết quả của buổi này. “Lab” là kiểm thử backend qua HTTP, “Node” dùng module hoặc adapter giả, “tĩnh” là đọc mã. Không suy ra nghiệm thu APK từ ba loại bằng chứng này.
 
+## Buổi 50 · Android tự động
+
+Xem [cách chạy lại](ANDROID_E2E.md) và [kết quả trên APK](../PROJECT_STATUS.md#buổi-50--17122026). Các ca mô phỏng và API được ghi riêng.
+
 ## Bổ sung sau đánh giá · Buổi 47–49
 
 - Node và Go kiểm tra lỗi kép SecureStore khi khởi động lại, thay đổi phiên, chuyển trang, giới hạn và con trỏ.

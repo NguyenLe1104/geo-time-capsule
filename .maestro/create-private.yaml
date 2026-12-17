@@ -1,0 +1,39 @@
+appId: com.geotimecapsule.app
+name: Restore Alice and send a private capsule
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "@alice"
+    timeout: 30000
+- tapOn: "Chôn hộp mới"
+- tapOn: "Tiêu đề"
+- inputText: "${MAESTRO_TITLE}"
+- tapOn: "Lời nhắn"
+- inputText: "${MAESTRO_NOTE}"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Dùng vị trí hiện tại"
+- tapOn: "Dùng vị trí hiện tại"
+- extendedWaitUntil:
+    visible: "Vị trí đã chọn.*"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Riêng tư theo tên người dùng"
+- tapOn: "Riêng tư theo tên người dùng"
+- scrollUntilVisible:
+    element: "Tên người.*"
+- tapOn: "Tên người.*"
+- inputText: "bob"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Xem lại trước khi chôn"
+- tapOn: "Xem lại trước khi chôn"
+- assertVisible: "Riêng tư.*@bob"
+- assertVisible: "${MAESTRO_TITLE}"
+- tapOn: "Xác nhận chôn hộp"
+- extendedWaitUntil:
+    visible: "Bản nháp trên thiết bị"
+    timeout: 15000
+- assertVisible: "${MAESTRO_TITLE}"
+- assertNotVisible: "Xác nhận chôn hộp"

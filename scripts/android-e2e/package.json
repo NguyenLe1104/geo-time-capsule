@@ -1,0 +1,9 @@
+{
+  "name": "geo-android-lab",
+  "private": true,
+  "description": "Decode QR pixels from an emulator screenshot without adding native or runtime app dependencies.",
+  "devDependencies": {
+    "jsqr": "1.4.0",
+    "pngjs": "7.0.0"
+  }
+}

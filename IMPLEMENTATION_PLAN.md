@@ -117,12 +117,14 @@ Ngày 15/12/2026 · [Bằng chứng kiểm thử lab](PROJECT_STATUS.md) · [Cá
 - [ ] **45 · Chuẩn bị bản review.** Chuẩn bị bản build, thông tin store và tài khoản thử. Dùng kết quả beta để chốt phạm vi refactor UI.
   - 15/12 · Có [hồ sơ store](docs/STORE_REVIEW.md), tài khoản thử và APK lab. Còn chờ người dùng beta và bản cấu hình production.
 
-## Buổi 46–49 · Kiểm tra trước phát hành
+## Buổi 46–50 · Kiểm tra trước phát hành
 
 - [x] **46 · Đánh giá dự án.** Ghi [8 vấn đề](docs/BUG_BACKLOG.md) và [ma trận kiểm thử](docs/TEST_MATRIX.md).
 - [x] **47 · Sửa lỗi ưu tiên.** Cô lập phiên, vị trí và phản hồi API, kiểm tra chủ bản nháp, dừng polling không cần thiết, xử lý sự kiện bị xóa. Kiểm tra thêm trường hợp SecureStore lỗi kép.
 - [x] **48 · Kiểm thử tự động.** Chạy Node, smoke, dọn media, phân trang và phục hồi worker, Redis, Kafka trong Checks.
 - [x] **49 · Dữ liệu và hiệu năng.** Dọn nội dung nháp đã bỏ, phân trang bốn danh sách, đo 100 và 10.000 bản ghi. Xem [bảng số đo](PROJECT_STATUS.md#buổi-4649--16122026).
+- [x] **50 · Kiểm thử Android tự động.** Chạy [Maestro và ADB](docs/ANDROID_E2E.md) trên APK `026a07b`, sửa vòng lặp xin quyền. [16/16 bước chính, 7/7 bước quyền và kết quả geofence](PROJECT_STATUS.md#buổi-50--17122026).
+- [ ] **Thông báo nền khi không có nguồn GPS khác.** Kiểm tra trên Android thật. LDPlayer ngừng cập nhật mẫu GPS khi chỉ còn launcher.
 - [ ] **Nghiệm thu thiết bị.** Kiểm tra GPS, geofence, media, lỗi lưu trữ và đổi tài khoản trên APK thật. Việc xuất bundle chưa xác nhận các ca này.
 
 ## Backlog sau buổi 45

@@ -3,7 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Pressable, View } from 'react-native';
 
-import { currentLocation } from '@/data/location';
+import { currentLocation, refreshLocation } from '@/data/location';
 import { alertsEnabled, monitor, setAlerts } from '@/data/nearby-alerts';
 import type { Point } from '@/domain/capsule';
 import { useCapsuleSession } from '@/presentation/auth';
@@ -16,6 +16,7 @@ export default function Home() {
   // AuthGate unmounts Home on logout. Late GPS callbacks stay with the old screen.
   const [point, setPoint] = useState<Point | null>(null);
   const [alerts, setAlertState] = useState(alertsEnabled);
+  const [refreshError, setRefreshError] = useState<unknown>(null);
   const [monitorError, setMonitorError] = useState<unknown>(null);
   const [focused, setFocused] = useState(false);
   useFocusEffect(useCallback(() => {
@@ -30,26 +31,43 @@ export default function Home() {
   });
   const location = useMutation({
     mutationFn: currentLocation,
-    onSuccess: ({ point: current }) => setPoint(current),
+    onSuccess: ({ point: current }) => { setPoint(current); setRefreshError(null); },
   });
   const alertsMutation = useMutation({
     mutationFn: setAlerts,
-    onSuccess: (_, enabled) => { setAlertState(enabled); setMonitorError(null); },
+    onSuccess: (_, enabled) => { setAlertState(enabled); setMonitorError(null); setRefreshError(null); },
   });
   const logout = useMutation({ mutationFn: signOut });
 
   useEffect(() => {
-    if (alerts && nearby.data) void monitor(nearby.data).catch(setMonitorError);
+    if (!alerts || !nearby.data) return;
+    let active = true;
+    void monitor(nearby.data).then(() => {
+      if (active) setMonitorError(null);
+    }).catch(error => {
+      if (active) setMonitorError(error);
+    });
+    return () => { active = false; };
   }, [alerts, nearby.data]);
 
   useEffect(() => {
+    if (!point || !alerts) return;
+    let active = true;
+    let refreshing = false;
     const subscription = AppState.addEventListener('change', (status) => {
-      if (status === 'active' && point && alertsEnabled()) {
-        void currentLocation().then(({ point }) => setPoint(point)).catch(setMonitorError);
-      }
+      if (status !== 'active' || refreshing || !alertsEnabled()) return;
+      refreshing = true;
+      void refreshLocation().then(({ point: current }) => {
+        if (active && alertsEnabled()) {
+          setPoint(current);
+          setRefreshError(null);
+        }
+      }).catch(error => {
+        if (active) setRefreshError(error);
+      }).finally(() => { refreshing = false; });
     });
-    return () => subscription.remove();
-  }, [point, setPoint]);
+    return () => { active = false; subscription.remove(); };
+  }, [point, alerts]);
 
   const open = (id: string) => router.push({ pathname: '/capsule/[id]', params: { id } });
 
@@ -94,6 +112,7 @@ export default function Home() {
     </>}
     <Action label={alerts ? 'Tắt báo hộp gần đây' : 'Bật báo hộp gần đây'} subtle onPress={() => alertsMutation.mutate(!alerts)} disabled={alertsMutation.isPending} />
     <Problem error={alertsMutation.error ?? monitorError} />
+    <Problem error={refreshError} />
     <JournalLink icon="user" label="Hồ sơ và cài đặt" onPress={() => router.push('/profile')} />
     <Action label="Đăng xuất" subtle disabled={logout.isPending} onPress={() => logout.mutate()} />
   </Page>;

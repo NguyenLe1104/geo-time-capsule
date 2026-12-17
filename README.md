@@ -96,6 +96,7 @@ Trong Keycloak Admin Console, chọn realm `capsules`, vào **Users → Add user
 - Alice đăng nhập, tạo hộp công khai có ghim và một hộp riêng tư radar cho Bob. Đăng nhập Bob để tra radar và đăng nhập Charlie để kiểm tra quyền.
 - Dùng bán kính 100 m và chọn giờ mở cách hiện tại vài phút. Thử mở trước giờ, sau đó thử từ ngoài vùng và ở gần tâm với GPS tốt. Kiểm tra ảnh, audio và danh sách Hộ chiếu sau khi worker đồng bộ.
 - Bật báo hộp gần đây khi còn ngoài vùng, cấp quyền vị trí nền và thông báo, rồi để app ở nền và đi vào vùng đã đăng ký. Nghiệm thu thêm trường hợp từ chối quyền và mở lại app sau force-stop.
+- [Bộ kiểm thử Android buổi 50](docs/ANDROID_E2E.md) hướng dẫn cài APK `review-lab`, cấu hình máy ảo riêng và chạy `npm run test:android` bằng Maestro và ADB.
 - `node scripts/smoke.mjs` kiểm tra backend bằng Authorization Code + PKCE thật, từ tạo hộp đến version media, xác thực người nhận và Hộ chiếu. `go test ./...` trong `backend` kiểm tra khóa kép. Chạy `npx.cmd tsc --noEmit` và `npx.cmd expo lint` cho mobile.
 
 ## Beta HTTPS

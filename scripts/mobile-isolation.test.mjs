@@ -16,12 +16,12 @@ function load(name, modules) {
 }
 
 // Capture screen callbacks without starting Metro. Each mount owns a new set of hooks.
-function screen(name, adapters) {
+function screen(name, adapters, effect = () => {}) {
   let state, index;
   const modules = {
     'react/jsx-runtime': jsx,
     react: {
-      useEffect() {},
+      useEffect: effect,
       useCallback: fn => fn,
       useState(initial) {
         const slots = state;
@@ -48,12 +48,14 @@ function screen(name, adapters) {
   };
 }
 
-function home(alerts = false) {
+function home(alerts = false, lifecycle = {}) {
   const failedLogout = async () => { throw new Error('browser unavailable'); };
   let nearby, gps, focus;
   const mount = screen('index', {
+    'react-native': { AppState: lifecycle.appState },
+    '@/data/location': lifecycle.location,
     'expo-router': { useFocusEffect: callback => { focus = callback; } },
-    '@/data/nearby-alerts': { alertsEnabled: () => alerts },
+    '@/data/nearby-alerts': { alertsEnabled: () => alerts, monitor: lifecycle.monitor },
     '@/presentation/auth': { useCapsuleSession: () => ({ api: {}, signOut: failedLogout }) },
     '@tanstack/react-query': {
       useMutation(options) {
@@ -61,11 +63,14 @@ function home(alerts = false) {
         return { mutate: options.mutationFn };
       },
       useQuery(options) {
-        if (options.queryKey[0] === 'nearby') nearby = options;
+        if (options.queryKey[0] === 'nearby') {
+          nearby = options;
+          return { data: lifecycle.cards };
+        }
         return options.queryKey[0] === 'profile' ? { data: {} } : {};
       },
     },
-  });
+  }, lifecycle.effect);
   const first = mount();
   first();
   const blur = focus();
@@ -88,6 +93,69 @@ test('fresh Home never starts nearby with the last account’s location, even af
   second();
   assert.equal(nearby().enabled, false);
   assert.equal(nearby().queryKey[1], null);
+});
+
+test('home resumes silently, coalesces active events and discards late locations after cleanup', async () => {
+  let resume, finish, cleanup;
+  let reads = 0;
+  const { first, nearby } = home(true, {
+    effect: fn => { cleanup = fn() ?? cleanup; },
+    appState: { addEventListener: (_, listener) => {
+      resume = listener;
+      return { remove() {} };
+    } },
+    location: {
+      currentLocation: () => assert.fail('automatic refresh must not ask for permission'),
+      refreshLocation: () => {
+        reads++;
+        return new Promise(resolve => { finish = resolve; });
+      },
+    },
+  });
+  first();
+  resume('background');
+  assert.equal(reads, 0);
+  resume('active');
+  resume('active');
+  assert.equal(reads, 1);
+  cleanup();
+  finish({ point: { latitude: 1, longitude: 1 } });
+  await new Promise(resolve => setImmediate(resolve));
+  first();
+  assert.deepEqual(nearby().queryKey[1], { latitude: 0, longitude: 0 });
+});
+
+test('GPS refresh does not hide a registration failure when the nearby cards stay unchanged', async () => {
+  const failure = new Error('registration failed');
+  const lifecycle = {
+    cards: [{}],
+    monitor: async () => { if (!recovered) throw failure; },
+    location: { refreshLocation: async () => ({ point: { latitude: 0, longitude: 0 } }) },
+    appState: { addEventListener: (_, listener) => {
+      resume = listener;
+      return { remove() {} };
+    } },
+    effect: (fn, dependencies) => {
+      if (dependencies[1] === lifecycle.cards) {
+        if (registered === lifecycle.cards) return;
+        registered = lifecycle.cards;
+      }
+      fn();
+    },
+  };
+  let resume, registered, recovered = false;
+  const { first } = home(true, lifecycle);
+  await new Promise(resolve => setImmediate(resolve));
+  const warning = () => first().some(node => node.props?.error === failure);
+  assert.ok(warning());
+  resume('active');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(warning());
+  recovered = true;
+  lifecycle.cards = [{}];
+  first();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(warning(), false);
 });
 
 test('nearby polling pauses behind other screens unless geofence updates are enabled', () => {
