@@ -7,7 +7,7 @@ Bảng theo dõi tập trung cho quy trình phát triển đa-agent (hoặc 1 ag
 - **Quy tắc bắt buộc & phân quyền:** [AGENTS.md](../../AGENTS.md) · [geo-capsule-engineering](../../.agents/skills/geo-capsule-engineering/SKILL.md) · [github-pr-autopilot](../../.agents/skills/github-pr-autopilot/SKILL.md)
 - **Prompt điều phối (AI Tech Lead):** [ORCHESTRATOR.md](ORCHESTRATOR.md)
 - **PRD, kiến trúc & roadmap tổng:** [PROJECT_PLAN.md](../../PROJECT_PLAN.md) · [architecture.md](../../.agents/skills/geo-capsule-engineering/references/architecture.md)
-- **Lịch buổi chi tiết (01–49 + backlog):** [IMPLEMENTATION_PLAN.md](../../IMPLEMENTATION_PLAN.md)
+- **Lịch buổi chi tiết (01–50 + backlog):** [IMPLEMENTATION_PLAN.md](../../IMPLEMENTATION_PLAN.md)
 - **Nhật ký build APK & nghiệm thu thiết bị:** [PROJECT_STATUS.md](../../PROJECT_STATUS.md)
 - **Hợp đồng sống:** [openapi.yaml](../../backend/openapi.yaml) · [schema.sql](../../backend/internal/store/schema.sql)
 - **Quyết định & lịch sử:** [DECISIONS.md](DECISIONS.md) · [CHANGELOG.md](CHANGELOG.md)
@@ -42,7 +42,8 @@ Bảng theo dõi tập trung cho quy trình phát triển đa-agent (hoặc 1 ag
 | [TASK-006](tasks/TASK-006.md) | Nghiệm thu đa nền tảng và QR | QA | Codex | Fresh session | TASK-004, TASK-005 | `BLOCKED` | Thiết bị và buổi thử QR |
 | [TASK-007](tasks/TASK-007.md) | Buổi 46 · Audit toàn dự án | QA | Codex | Independent Reviewer | master 160097f | `DONE` | [Báo cáo](../AUDIT_REPORT.md) · PR #6 |
 | [TASK-008](tasks/TASK-008.md) | Buổi 47 · Phiên, GPS, bản nháp và worker | Fullstack | Codex | Independent Reviewer | TASK-007 | `DONE` | PR #6 · Kiểm thử bổ sung tại TASK-009, còn nghiệm thu Android thật |
-| [TASK-009](tasks/TASK-009.md) | Buổi 46–49 · Dọn nháp, phục hồi và phân trang | Fullstack | Codex | Fresh session | PR #6 | `REVIEW` | A46-05, A46-07, Kafka và CI |
+| [TASK-009](tasks/TASK-009.md) | Buổi 46–49 · Dọn nháp, phục hồi và phân trang | Fullstack | Codex | Fresh session | PR #6 | `DONE` | PR #7 · A46-05, A46-07, Kafka và CI |
+| [TASK-010](tasks/TASK-010.md) | Buổi 50 · Android E2E | QA | Codex | Fresh session | PR #7 | `IN PROGRESS` | APK review-lab, Maestro, ADB |
 
 ### Nghiệm thu còn mở
 

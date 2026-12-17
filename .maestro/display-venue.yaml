@@ -1,0 +1,30 @@
+appId: com.geotimecapsule.app
+name: Generate a venue QR on Alice's phone
+---
+- assertVisible: "@alice"
+- tapOn: "Hành trình của tôi.*"
+- tapOn: "Mã QR cho quán hoặc CLB.*"
+- tapOn: ".*tên hành trình|Tên hành trình"
+- inputText: "${MAESTRO_TITLE}"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Viết lời nhắn|Lời nhắn chặng 1"
+- tapOn: "Viết lời nhắn|Lời nhắn chặng 1"
+- inputText: "${MAESTRO_NOTE}"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Dùng vị trí hiện tại"
+- tapOn: "Dùng vị trí hiện tại"
+- scrollUntilVisible:
+    element: "Xem lại hành trình"
+- tapOn: "Xem lại hành trình"
+- tapOn: "Xác nhận tạo hành trình"
+- scrollUntilVisible:
+    element: "${MAESTRO_TITLE}"
+- scrollUntilVisible:
+    element: "Hiện mã QR"
+- tapOn: "Hiện mã QR"
+- scrollUntilVisible:
+    element: "Mã QR nhận hộp"
+    visibilityPercentage: 100
+    centerElement: true

@@ -3,7 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Pressable, View } from 'react-native';
 
-import { currentLocation } from '@/data/location';
+import { currentLocation, refreshLocation } from '@/data/location';
 import { alertsEnabled, monitor, setAlerts } from '@/data/nearby-alerts';
 import type { Point } from '@/domain/capsule';
 import { useCapsuleSession } from '@/presentation/auth';
@@ -43,13 +43,23 @@ export default function Home() {
   }, [alerts, nearby.data]);
 
   useEffect(() => {
+    if (!point || !alerts) return;
+    let active = true;
+    let refreshing = false;
     const subscription = AppState.addEventListener('change', (status) => {
-      if (status === 'active' && point && alertsEnabled()) {
-        void currentLocation().then(({ point }) => setPoint(point)).catch(setMonitorError);
-      }
+      if (status !== 'active' || refreshing || !alertsEnabled()) return;
+      refreshing = true;
+      void refreshLocation().then(({ point: current }) => {
+        if (active && alertsEnabled()) {
+          setPoint(current);
+          setMonitorError(null);
+        }
+      }).catch(error => {
+        if (active) setMonitorError(error);
+      }).finally(() => { refreshing = false; });
     });
-    return () => subscription.remove();
-  }, [point, setPoint]);
+    return () => { active = false; subscription.remove(); };
+  }, [point, alerts]);
 
   const open = (id: string) => router.push({ pathname: '/capsule/[id]', params: { id } });
 
