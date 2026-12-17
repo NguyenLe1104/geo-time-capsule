@@ -20,19 +20,21 @@ func (p Postgres) SaveProfile(ctx context.Context, user string, profile capsule.
 	return translate(err)
 }
 
-func (p Postgres) Blocks(ctx context.Context, user string) ([]capsule.User, error) {
-	rows, err := p.DB.Query(ctx, `SELECT u.id::text,u.username FROM sender_blocks b JOIN users u ON u.id=b.sender_id WHERE b.recipient_id=$1::uuid ORDER BY u.username`, user)
+func (p Postgres) Blocks(ctx context.Context, user string) ([]capsule.Block, error) {
+	rows, err := p.DB.Query(ctx, `SELECT b.block_id::text,CASE WHEN b.disclose_name THEN u.username ELSE '' END,b.blocked_at
+ FROM sender_blocks b JOIN users u ON u.id=b.sender_id
+ WHERE b.recipient_id=$1::uuid ORDER BY b.blocked_at DESC NULLS LAST,b.block_id`, user)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (u capsule.User, err error) {
-		err = r.Scan(&u.ID, &u.Username)
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (u capsule.Block, err error) {
+		err = r.Scan(&u.ID, &u.Username, &u.BlockedAt)
 		return
 	})
 }
 
-func (p Postgres) Unblock(ctx context.Context, user, target string) error {
-	_, err := p.DB.Exec(ctx, `DELETE FROM sender_blocks WHERE recipient_id=$1::uuid AND sender_id=$2::uuid`, user, target)
+func (p Postgres) Unblock(ctx context.Context, user, blockID string) error {
+	_, err := p.DB.Exec(ctx, `DELETE FROM sender_blocks WHERE recipient_id=$1::uuid AND block_id=$2::uuid`, user, blockID)
 	return err
 }
 
@@ -45,11 +47,12 @@ func lockPair(ctx context.Context, tx pgx.Tx, a, b string) error {
 
 const pairCondition = "(requester=$1::uuid AND recipient=$2::uuid OR requester=$2::uuid AND recipient=$1::uuid)"
 
-func blockContact(ctx context.Context, tx pgx.Tx, user, target string) error {
+func blockContact(ctx context.Context, tx pgx.Tx, user, target string, discloseName bool) error {
 	if _, err := tx.Exec(ctx, "DELETE FROM friendships WHERE "+pairCondition, user, target); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO sender_blocks(recipient_id,sender_id) VALUES($1::uuid,$2::uuid) ON CONFLICT DO NOTHING`, user, target)
+	_, err := tx.Exec(ctx, `INSERT INTO sender_blocks(recipient_id,sender_id,disclose_name,blocked_at)
+ VALUES($1::uuid,$2::uuid,$3,clock_timestamp()) ON CONFLICT DO NOTHING`, user, target, discloseName)
 	return translate(err)
 }
 
@@ -60,15 +63,17 @@ func (p Postgres) BlockSender(ctx context.Context, user, id string) error {
 	}
 	defer tx.Rollback(ctx)
 	var sender string
-	err = tx.QueryRow(ctx, `SELECT owner_id::text FROM capsules WHERE id=$2::uuid AND owner_id<>$1::uuid
- AND sealed_at IS NOT NULL AND removed_at IS NULL AND (recipient_id=$1 OR visibility='public')`, user, id).Scan(&sender)
+	var opened bool
+	err = tx.QueryRow(ctx, `SELECT owner_id::text,EXISTS(SELECT FROM unlocks WHERE capsule_id=$2 AND user_id=$1)
+ FROM capsules WHERE id=$2::uuid AND owner_id<>$1::uuid
+ AND sealed_at IS NOT NULL AND removed_at IS NULL AND (recipient_id=$1 OR visibility='public')`, user, id).Scan(&sender, &opened)
 	if err != nil {
 		return translate(err)
 	}
 	if err = lockPair(ctx, tx, user, sender); err != nil {
 		return err
 	}
-	if err = blockContact(ctx, tx, user, sender); err != nil {
+	if err = blockContact(ctx, tx, user, sender, opened); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
@@ -151,7 +156,7 @@ func (p Postgres) FriendAction(ctx context.Context, user, target, action string)
 	}
 	switch action {
 	case "block":
-		err = blockContact(ctx, tx, user, target)
+		err = blockContact(ctx, tx, user, target, true)
 	case "accept":
 		if requester == user {
 			return capsule.ErrMissing

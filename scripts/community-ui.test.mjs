@@ -50,7 +50,9 @@ function view(file, component, props, api = {}, query = () => ({})) {
       },
     },
     'react/jsx-runtime': jsx,
-    'react-native': { Alert: { alert: (_, __, buttons) => { confirmation = buttons.at(-1); } } },
+    'react-native': { Alert: { alert: (title, message, buttons) => {
+      confirmation = { title, message, onPress: buttons.at(-1).onPress };
+    } } },
     'expo-router': { router: {
       push: path => events.push(['push', path]), dismissTo: path => events.push(['back', path]),
     } },
@@ -80,7 +82,7 @@ function view(file, component, props, api = {}, query = () => ({})) {
     return propsOf(render(props));
   }
   return {
-    nodes, events, confirm: () => confirmation.onPress(),
+    nodes, events, confirm: () => confirmation.onPress(), dialog: () => confirmation,
     button: label => nodes().find(item => item.label === label),
     input: label => nodes().find(item => item.accessibilityLabel === label),
     tabs: index => nodes().filter(item => item.labels)[index],
@@ -131,7 +133,9 @@ test('friend controls follow relationship status and confirm a block before clea
 
 test('blocked users render in batches and only the confirmed target is unblocked', async () => {
   const calls = [];
-  const data = Array.from({ length: 45 }, (_, i) => ({ id: String(i), username: 'user' + i }));
+  const data = Array.from({ length: 45 }, (_, i) => ({
+    id: String(i), username: 'user' + i, blocked_at: '2026-10-07T19:45:00Z',
+  }));
   const blocks = view('app/blocks', 'Blocks', {}, { unblock: id => calls.push(id) }, () => ({ data }));
   const list = blocks.nodes().find(node => node.items === data);
   const batch = view('community', 'ExpandableList', list);
@@ -140,10 +144,43 @@ test('blocked users render in batches and only the confirmed target is unblocked
   batch.button('Xem thêm').onPress();
   assert.equal(actions().length, 40);
   actions().at(-1).onPress();
+  assert.match(blocks.dialog().title, /@user39/);
   assert.deepEqual(calls, []);
   await blocks.confirm();
   assert.deepEqual(calls, ['39']);
   assert.deepEqual(blocks.events, [['reset']]);
+});
+
+test('anonymous blocks use a local date for identification and the selected block id for removal', async () => {
+  const calls = [];
+  const data = domain.blockSchema.array().parse([
+    { id: '9ea5e11b-3c1d-43f1-829f-eb512aa3b350', username: '', blocked_at: '2026-10-07T19:45:00Z' },
+    { id: '1e012344-55d4-447f-b575-ad64140e3685', username: '', blocked_at: '2026-10-09T12:34:00Z' },
+  ]);
+  const blocks = view('app/blocks', 'Blocks', {}, { unblock: id => calls.push(id) }, () => ({ data }));
+  const list = blocks.nodes().find(node => node.items === data);
+  const card = propsOf(list.render(data[1]));
+  const labels = card.flatMap(node => node.children).filter(value => typeof value === 'string').join(' ');
+  const when = new Date(data[1].blocked_at).toLocaleString('vi-VN');
+  assert.match(labels, /Người gửi ẩn danh/);
+  assert.ok(labels.includes(when));
+  assert.doesNotMatch(labels, /@|1e012344/);
+  card.find(node => node.label === 'Bỏ chặn').onPress();
+  const { title, message } = blocks.dialog();
+  assert.doesNotMatch(title + message, /@|1e012344/);
+  assert.ok((title + message).includes(when));
+  assert.deepEqual(calls, []);
+  await blocks.confirm();
+  assert.deepEqual(calls, [data[1].id]);
+  const legacy = propsOf(list.render(domain.blockSchema.parse({ ...data[0], blocked_at: null })));
+  const shortId = data[0].id.slice(0, 8);
+  assert.ok(legacy.flatMap(node => node.children).some(label => typeof label === 'string' && label.includes(shortId)));
+  legacy.find(node => node.label === 'Bỏ chặn').onPress();
+  const dialog = blocks.dialog().title + blocks.dialog().message;
+  assert.ok(dialog.includes(shortId));
+  assert.doesNotMatch(dialog, /@|1970|Invalid Date/);
+  await blocks.confirm();
+  assert.deepEqual(calls, [data[1].id, data[0].id]);
 });
 
 test('notices mark the right kind on a shared capsule and never navigate on a failed read', async () => {
@@ -195,6 +232,24 @@ test('library uses exact normalized handles and preserves filters across server 
   assert.deepEqual(offsets, [0, 25, 25, 0]);
   form.button('Xóa bộ lọc').onPress();
   assert.deepEqual(filters, { folder: 'sent', order: 'newest' });
+});
+
+test('unopened inbox cards hide sender identity and only sent cards can be labeled public', () => {
+  const form = view('library', 'LibrarySearch', { filters: { folder: 'inbox', order: 'newest' } });
+  assert.ok(form.nodes().some(item => typeof item.children === 'string' && item.children.includes('hộp đã mở')));
+  const item = { title: 'Hẹn gặp', status: 'due', username: '', unlock_at: '2026-10-07T19:45:00Z' };
+  const inbox = view('library', 'LibraryCard', { item, inbox: true });
+  const labels = () => inbox.nodes().map(node => node.children);
+  assert.ok(labels().includes('Mở hộp để xem người gửi.'));
+  assert.ok(!labels().includes('Công khai'));
+  item.status = 'not_due';
+  assert.ok(!labels().includes('Công khai'));
+  const sent = view('library', 'LibraryCard', { item, inbox: false });
+  assert.ok(sent.nodes().some(node => node.children === 'Công khai'));
+  item.username = 'alice';
+  assert.ok(!labels().includes('Từ @alice'));
+  item.status = 'opened';
+  assert.ok(labels().includes('Từ @alice'));
 });
 
 test('sent cards cannot open recipient content and senders have no reaction form on self-addressed capsules', () => {

@@ -26,6 +26,13 @@ type Profile struct {
 	Restricted bool `json:"restricted"`
 }
 
+// Block IDs identify the caller's block record, never a sender account.
+type Block struct {
+	ID        string     `json:"id"`
+	Username  string     `json:"username"`
+	BlockedAt *time.Time `json:"blocked_at"`
+}
+
 type Friend struct {
 	User
 	Status      string `json:"status"`
@@ -98,15 +105,12 @@ func (s Service) SaveProfile(ctx context.Context, user string, p ProfileInput) e
 	return s.Repo.SaveProfile(ctx, user, p)
 }
 
-func (s Service) Blocks(ctx context.Context, user string) ([]User, error) {
+func (s Service) Blocks(ctx context.Context, user string) ([]Block, error) {
 	return s.Repo.Blocks(ctx, user)
 }
 
-func (s Service) Unblock(ctx context.Context, user, target string) error {
-	if user == target {
-		return ErrInvalid
-	}
-	return s.Repo.Unblock(ctx, user, target)
+func (s Service) Unblock(ctx context.Context, user, blockID string) error {
+	return s.Repo.Unblock(ctx, user, blockID)
 }
 
 func (s Service) Friends(ctx context.Context, user string) ([]Friend, error) {

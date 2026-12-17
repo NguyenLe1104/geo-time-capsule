@@ -8,8 +8,8 @@ import (
 type Repository interface {
 	Profile(ctx context.Context, user string) (Profile, error)
 	SaveProfile(ctx context.Context, user string, profile ProfileInput) error
-	Blocks(ctx context.Context, user string) ([]User, error)
-	Unblock(ctx context.Context, user, target string) error
+	Blocks(ctx context.Context, user string) ([]Block, error)
+	Unblock(ctx context.Context, user, blockID string) error
 	Friends(ctx context.Context, user string) ([]Friend, error)
 	RequestFriend(ctx context.Context, user, username string) error
 	FriendAction(ctx context.Context, user, target, action string) error

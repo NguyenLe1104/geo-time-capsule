@@ -8,10 +8,10 @@ Dùng Alice làm người gửi, Bob làm người nhận và Charlie làm ngư�
 
 | Buổi | Cách thử | Kết quả cần thấy |
 |---|---|---|
-| 52 | Bob chặn Alice, vào Hồ sơ → Đã chặn rồi bỏ chặn. | Chặn cắt quan hệ bạn bè và ngăn liên hệ. Sau bỏ chặn cần kết bạn lại. Xóa tài khoản có biên nhận riêng trên máy chủ. |
+| 52 | Bob chặn Alice, vào Hồ sơ → Đã chặn rồi bỏ chặn. | Chặn cắt quan hệ bạn bè và ngăn liên hệ. Lượt chặn từ hộp chưa mở chỉ hiện thời gian chặn. Lượt chặn cũ thiếu thời gian sẽ hiện một phần mã chặn. Sau bỏ chặn cần kết bạn lại. Xóa tài khoản có biên nhận riêng trên máy chủ. |
 | 53 | Khi có mạng, chọn Bob và xem lại hộp có ảnh và audio. Ngắt mạng, xác nhận gửi, mở Bản nháp rồi kết nối lại. | Thử lại bằng cùng ID. Tạm dừng giữ bản nháp. Đổi sang Charlie không được tiếp tục hộp của Alice. |
 | 54 | Bob vào Thông báo trước và sau giờ mở. Chọn hộp rồi mở lại danh sách. | Hộp mới và đến giờ có dấu đọc riêng. Lịch sử vẫn dùng được khi tắt push. Đến giờ vẫn phải thỏa điều kiện vị trí. |
-| 55 | Tìm trong Hộp đến và Hộp đã gửi theo một phần tiêu đề hoặc tên tài khoản chính xác. Lọc trạng thái, đảo thứ tự giờ mở. | Mỗi trang tối đa 25 mục. Charlie không tìm được hộp riêng của Bob. Chủ điểm QR không thể tìm danh tính người tham gia qua đây. |
+| 55 | Tìm trong Hộp đến và Hộp đã gửi theo một phần tiêu đề hoặc tên tài khoản chính xác. Lọc trạng thái, đảo thứ tự giờ mở. | Mỗi trang tối đa 25 mục. Chỉ hộp đã mở mới hiện và cho lọc theo tên người gửi. Charlie không tìm được hộp riêng của Bob. Chủ điểm QR không thể tìm danh tính người tham gia qua đây. |
 | 56 | Alice gửi yêu cầu từ Bạn bè. Bob chấp nhận rồi tạo hộp cho Alice. Thử hủy yêu cầu, từ chối và xóa bạn. | Chỉ một quan hệ giữa hai người. Tạo hộp từ danh sách điền sẵn người nhận. |
 | 57 | Trong Hồ sơ → Chỉnh sửa hồ sơ, đổi tên hiển thị, biểu tượng, phạm vi chia sẻ và quyền nhận yêu cầu. | Sáu biểu tượng có sẵn. Tên đăng nhập giữ nguyên. Hồ sơ mặc định riêng tư, có thể chia sẻ với bạn bè. |
 | 58 | Bob mở hộp, chọn cảm xúc, thêm lời nhắn, thử sửa và xóa. Alice kiểm tra Hộp đã gửi. | Có bốn cảm xúc, lời nhắn tối đa 500 ký tự. Người cùng mở hộp công khai chỉ thấy phản hồi của mình. Hộp QR địa điểm không nhận phản hồi. |

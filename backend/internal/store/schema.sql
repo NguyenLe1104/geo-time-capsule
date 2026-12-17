@@ -148,6 +148,12 @@ CREATE TABLE IF NOT EXISTS sender_blocks (
     CHECK (recipient_id <> sender_id)
 );
 
+-- Old blocks carry no proof of a disclosed identity or an original timestamp.
+ALTER TABLE sender_blocks ADD COLUMN IF NOT EXISTS block_id uuid NOT NULL DEFAULT gen_random_uuid();
+ALTER TABLE sender_blocks ADD COLUMN IF NOT EXISTS disclose_name boolean NOT NULL DEFAULT false;
+ALTER TABLE sender_blocks ADD COLUMN IF NOT EXISTS blocked_at timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS sender_blocks_record_idx ON sender_blocks(block_id);
+
 CREATE TABLE IF NOT EXISTS capsule_reports (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     capsule_id uuid NOT NULL REFERENCES capsules(id) ON DELETE CASCADE,

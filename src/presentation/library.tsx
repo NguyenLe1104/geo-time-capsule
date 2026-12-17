@@ -40,7 +40,9 @@ export function LibrarySearch({ filters, apply }: {
     {longTitle && <Caption>Từ khóa tối đa 100 ký tự.</Caption>}
     <UsernameField label={folder === 'inbox' ? 'Tên tài khoản người gửi' : 'Tên tài khoản người nhận'}
       value={name} onChange={setName} />
-    <Caption>{invalidName ? 'Tên tài khoản không hợp lệ.' : 'Nhập đúng tên tài khoản hoặc để trống.'}</Caption>
+    <Caption>{invalidName ? 'Tên tài khoản không hợp lệ.' : folder === 'inbox'
+      ? 'Nhập đúng tên tài khoản người gửi để tìm trong các hộp đã mở.'
+      : 'Nhập đúng tên tài khoản hoặc để trống.'}</Caption>
     <Tabs labels={statuses.map(key => key ? statusLabel[key] : 'Tất cả')} selected={statuses.indexOf(status)}
       onSelect={index => setStatus(statuses[index])} />
     <Tabs labels={['Giờ mở giảm dần', 'Giờ mở tăng dần']} selected={order === 'newest' ? 0 : 1}
@@ -51,7 +53,11 @@ export function LibrarySearch({ filters, apply }: {
 }
 
 function LibraryCard({ item, inbox }: { item: LibraryItem; inbox: boolean }) {
-  const person = item.username ? (inbox ? 'Từ @' : 'Gửi @') + item.username : 'Công khai';
+  let person = item.username ? 'Gửi @' + item.username : 'Công khai';
+  if (inbox) {
+    person = item.status !== 'opened' ? 'Mở hộp để xem người gửi.'
+      : item.username ? 'Từ @' + item.username : 'Người gửi ẩn danh';
+  }
   return <Group>
     <Stamp>{statusLabel[item.status]}</Stamp>
     <Heading>{item.title}</Heading>

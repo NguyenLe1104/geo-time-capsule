@@ -64,8 +64,10 @@ func (p Postgres) Library(ctx context.Context, user string, f capsule.LibraryFil
  SELECT c.id,c.title,c.unlock_at,coalesce(other.username,'') AS username,
  CASE WHEN u.capsule_id IS NOT NULL THEN 'opened' WHEN clock_timestamp()>=c.unlock_at THEN 'due' ELSE 'not_due' END AS status
  FROM capsules c
- LEFT JOIN users other ON other.id=CASE WHEN $2='inbox' THEN c.owner_id ELSE c.recipient_id END
  LEFT JOIN unlocks u ON u.capsule_id=c.id AND u.user_id=c.recipient_id
+ -- Gate the join itself so a username filter cannot identify a locked sender.
+ LEFT JOIN users other ON other.id=CASE WHEN $2='sent' THEN c.recipient_id
+     WHEN u.capsule_id IS NOT NULL THEN c.owner_id END
  WHERE c.sealed_at IS NOT NULL AND c.removed_at IS NULL
  AND (($2='sent' AND c.owner_id=$1::uuid AND NOT venue_capsule(c.id)) OR
       ($2='inbox' AND c.recipient_id=$1::uuid AND c.visibility='private' AND can_contact(c.owner_id,$1)))

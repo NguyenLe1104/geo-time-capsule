@@ -80,11 +80,13 @@ export async function releaseCommunity(send, sender, receiver, moderator, path) 
   await invite();
   await action(sender, receiver, 'block');
   assert.deepEqual(await contacts(receiver), []);
-  assert.equal((await send(sender, '/v1/blocks'))[0].id, receiver.id);
+  const [directBlock] = await send(sender, '/v1/blocks');
+  assert.notEqual(directBlock.id, receiver.id);
+  assert.equal(directBlock.username, receiver.username);
   await send(receiver, '/v1/friends', { username: sender.username }, 404);
-  await send(moderator, '/v1/blocks/' + receiver.id + '/remove', {});
+  await send(moderator, '/v1/blocks/' + directBlock.id + '/remove', {});
   assert.equal((await send(sender, '/v1/blocks')).length, 1);
-  await send(sender, '/v1/blocks/' + receiver.id + '/remove', {});
+  await send(sender, '/v1/blocks/' + directBlock.id + '/remove', {});
   assert.deepEqual(await contacts(sender), []);
   await invite();
   await action(sender, receiver, 'accept');
@@ -105,7 +107,10 @@ export async function releaseCommunity(send, sender, receiver, moderator, path) 
   assert.deepEqual(await send(sender, path + '/feedback'), []);
   await send(receiver, path + '/feedback', undefined, 404);
   assert.equal((await send(receiver, '/v1/notices')).unread, 0);
-  await send(receiver, '/v1/blocks/' + sender.id + '/remove', {});
+  const [openedBlock] = await send(receiver, '/v1/blocks');
+  assert.notEqual(openedBlock.id, sender.id);
+  assert.equal(openedBlock.username, sender.username);
+  await send(receiver, '/v1/blocks/' + openedBlock.id + '/remove', {});
   assert.deepEqual(await contacts(receiver), []);
   assert.equal((await send(receiver, path + '/feedback')).length, 1);
   console.log('Profiles, friendships, block/unblock, restricted sends and moderator checks passed.');

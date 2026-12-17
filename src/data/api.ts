@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { env } from '@/core/config/env';
 import { cardSchema, contentSchema, entrySchema, idSchema, inboxItemSchema, radarSchema, sendStateSchema, sentItemSchema, unlockSchema, uploadSchema, userSchema, type Draft, type Point } from '@/domain/capsule';
 import {
-  feedbackSchema, friendSchema, libraryFiltersSchema, librarySchema, noticesSchema, operatorUserSchema,
+  blockSchema, feedbackSchema, friendSchema, libraryFiltersSchema, librarySchema, noticesSchema, operatorUserSchema,
   profileInputSchema, profileSchema, type FriendAction, type LibraryFilters, type Notice, type ProfileInput, type Reaction,
 } from '@/domain/community';
 import { invitationSchema, inviteReceiptSchema } from '@/domain/invitation';
@@ -105,6 +105,7 @@ export function createAPI(discovery: DiscoveryDocument) {
     Object.entries(ticket.fields).forEach(([key, value]) => form.append(key, value));
     form.append('file', file, kind === 'photo' ? 'photo.jpg' : 'audio.m4a');
     assertSession();
+    if (signal?.aborted) throw new Error('Yêu cầu đã bị hủy.');
     const uploaded = await expoFetch(ticket.url, { method: 'POST', body: form, signal });
     assertSession();
     if (!uploaded.ok) throw new Error('Tải tệp lên thất bại. Hãy thử lại.');
@@ -114,7 +115,7 @@ export function createAPI(discovery: DiscoveryDocument) {
     me: (options?: { signal?: AbortSignal }) => request('/me', userSchema, undefined, options?.signal),
     profile: () => request('/profile', profileSchema),
     saveProfile: (profile: ProfileInput) => request('/profile', safetyResultSchema, profileInputSchema.parse(profile)),
-    blocks: () => request('/blocks', z.array(userSchema)),
+    blocks: () => request('/blocks', z.array(blockSchema)),
     unblock: (id: string) => request('/blocks/' + id + '/remove', safetyResultSchema, {}),
     friends: () => request('/friends', z.array(friendSchema)),
     requestFriend: (username: string) => request('/friends', safetyResultSchema, { username }),

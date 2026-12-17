@@ -15,6 +15,9 @@ export const profileInputSchema = z.strictObject({
 export const profileSchema = userSchema.extend({
   ...profileInputSchema.shape, operator: z.boolean(), restricted: z.boolean(),
 });
+export const blockSchema = z.strictObject({
+  id: z.uuid(), username: z.string(), blocked_at: timestamp.nullable(),
+});
 export const friendSchema = userSchema.extend({
   status: z.enum(['incoming', 'outgoing', 'friends']),
   display_name: displayName.optional(), avatar: avatarSchema.optional(),

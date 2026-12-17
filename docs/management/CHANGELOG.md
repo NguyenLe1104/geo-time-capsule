@@ -6,7 +6,7 @@ Ghi lại các thay đổi quan trọng theo mốc hoàn thành hoặc `TASK-xxx
 
 ## [Unreleased] · 17/12/2026
 
-[TASK-012 đến TASK-015](../COMMUNITY.md) · Thêm hàng đợi gửi lại theo tài khoản, lịch sử thông báo, tìm hộp, bạn bè, hồ sơ riêng tư, bỏ chặn, phản hồi sau khi mở, kiểm duyệt và worker xóa danh tính. Sửa lỗi lộ danh tính người tham gia QR qua tìm kiếm khi thử tích hợp.
+[TASK-012 đến TASK-015](../COMMUNITY.md) · Thêm hàng đợi gửi lại theo tài khoản, lịch sử thông báo, tìm hộp, bạn bè, hồ sơ riêng tư, bỏ chặn, phản hồi sau khi mở, kiểm duyệt và worker xóa danh tính. Đã sửa lỗi lộ danh tính người tham gia QR qua tìm kiếm, lộ tên người gửi trước khi mở và kẹt hàng đợi khi làm mới phiên hoặc lưu mã lời mời quá lâu.
 
 [TASK-011](tasks/TASK-011.md) · API chuyển sang PostGIS khi Redis GEO chậm hoặc từ chối kết nối. Worker chuyển tiếp liên tục khi còn sự kiện chờ. Thêm [lab nhiều tài khoản](../LOAD_TEST.md) và [số đo buổi 51](../../PROJECT_STATUS.md#buổi-51--17122026).
 

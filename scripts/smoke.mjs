@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -473,6 +474,11 @@ export async function smoke() {
   assert.equal(charlieInbox.some((item) => item.capsule_id === id), false);
   await request(alice, '/v1/capsules/' + bobDraft.id + '/publish', {});
   assertInboxItem(await request(bob, '/v1/inbox'), bobDraft, 'not_due');
+  const lockedFilters = { folder: 'inbox', order: 'newest', query: bobDraft.title, status: 'not_due' };
+  const lockedBoxes = await request(bob, '/v1/library/search', lockedFilters);
+  assert.ok(lockedBoxes.items.some(item => item.capsule_id === bobDraft.id && item.username === ''));
+  const bySender = await request(bob, '/v1/library/search', { ...lockedFilters, username: 'alice' });
+  assert.deepEqual(bySender.items, []);
 
   await delay(Math.max(0, Date.parse(draft.unlock_at) - Date.now() + 200));
   assertInboxItem(await request(bob, '/v1/inbox'), draft, 'due');

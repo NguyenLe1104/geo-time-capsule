@@ -11,24 +11,30 @@ export default function Blocks() {
   const client = useQueryClient();
   const blocks = useQuery({ queryKey: ['blocks'], queryFn: api.blocks, staleTime: 0 });
   const unblock = useMutation({
-    mutationFn: (id: string) => api.unblock(id),
+    mutationFn: (blockId: string) => api.unblock(blockId),
     onSuccess: () => resetVisibility(client),
   });
   return <Page>
     <Caption>Bỏ chặn cho phép người này liên hệ lại. Nếu muốn kết bạn, hai bạn cần gửi lời mời mới.</Caption>
     <QueryStatus query={blocks} refresh="Cập nhật danh sách" />
     {blocks.data?.length === 0 && <Copy>Bạn chưa chặn tài khoản nào.</Copy>}
-    {blocks.data && <ExpandableList items={blocks.data} render={({ id, username }) => <Group key={id}>
-      <Heading>@{username}</Heading>
-      <Action label="Bỏ chặn" subtle disabled={unblock.isPending} onPress={() =>
-        Alert.alert('Bỏ chặn @' + username + '?', 'Các hộp của họ có thể xuất hiện trở lại.', [
-          { text: 'Hủy', style: 'cancel' },
-          { text: 'Bỏ chặn', onPress: () => unblock.mutate(id) },
-        ])} />
-      {unblock.variables === id && <>
-        {unblock.isPending && <Loading />}
-        <Problem error={unblock.error} />
-      </>}
-    </Group>} />}
+    {blocks.data && <ExpandableList items={blocks.data} render={({ id, username, blocked_at }) => {
+      const detail = blocked_at ? 'Đã chặn lúc ' + new Date(blocked_at).toLocaleString('vi-VN')
+        : 'Mã lượt chặn · ' + id.slice(0, 8);
+      return <Group key={id}>
+        <Heading>{username ? '@' + username : 'Người gửi ẩn danh'}</Heading>
+        <Caption>{detail}</Caption>
+        <Action label="Bỏ chặn" subtle disabled={unblock.isPending} onPress={() =>
+          Alert.alert(username ? 'Bỏ chặn @' + username + '?' : 'Bỏ chặn người gửi này?',
+            detail + '\nCác hộp của họ có thể xuất hiện trở lại.', [
+              { text: 'Hủy', style: 'cancel' },
+              { text: 'Bỏ chặn', onPress: () => unblock.mutate(id) },
+            ])} />
+        {unblock.variables === id && <>
+          {unblock.isPending && <Loading />}
+          <Problem error={unblock.error} />
+        </>}
+      </Group>;
+    }} />}
   </Page>;
 }

@@ -6,6 +6,21 @@ import { clearSentInvite, saveSentInvite } from './invitations';
 import { sessionRevision } from './session';
 
 const sending = new Map<string, AbortController>();
+const inviteWrites = new Map<string, Promise<void>>();
+
+// SecureStore cannot cancel an in-flight write. Reuse it on a retry so an
+// older completion cannot erase the code that a newer attempt just saved.
+function persistInvite(owner: string, id: string, code: string) {
+  const key = owner + '.' + id;
+  const pending = inviteWrites.get(key);
+  if (pending) return pending;
+  const write = saveSentInvite(id, code).then(async () => {
+    // Discard or account erasure may have run after the worker stopped waiting.
+    if (!readDraft(owner, id)) await clearSentInvite(id);
+  }).finally(() => inviteWrites.delete(key));
+  inviteWrites.set(key, write);
+  return write;
+}
 
 export function confirmDelivery(owner: string, draft: LocalDraft, submission: Submission) {
   assertDraftIdle(owner, draft.id);
@@ -55,6 +70,12 @@ export function sendQueuedDraft(api: CapsuleAPI, owner: string, id: string, fore
     foreground.addEventListener('abort', stop);
     let timeout = false;
     const timer = setTimeout(() => { timeout = true; stop(); }, 120_000);
+    // A shared token refresh or native write may outlive cancellation. Stop
+    // awaiting each operation here so its late result cannot resume this send.
+    const cancelled = new Promise<never>((_, reject) => {
+      signal.addEventListener('abort', () => reject(new Error('Đã dừng gửi.')), { once: true });
+    });
+    const wait = <T>(operation: Promise<T>) => Promise.race([cancelled, operation]);
     let delivery: Delivery = draft.delivery;
     function current() {
       return !foreground.aborted && revision === sessionRevision()
@@ -70,10 +91,11 @@ export function sendQueuedDraft(api: CapsuleAPI, owner: string, id: string, fore
     };
     try {
       // A profile from a different session must never send this draft.
-      if ((await api.me({ signal })).id !== owner) return 'owner-changed';
+      const profile = await wait(api.me({ signal }));
       check();
+      if (profile.id !== owner) return 'owner-changed';
       if (delivery.nextAt) checkpoint(delivery.uploaded);
-      const state = await sendState(api, id, signal);
+      const state = await wait(sendState(api, id, signal));
       check();
       if (state?.published) {
         removeLocalDraft(owner, id, 'published');
@@ -82,35 +104,33 @@ export function sendQueuedDraft(api: CapsuleAPI, owner: string, id: string, fore
       if (state?.invited && !invitationCode) throw new APIError('conflict');
       if (!state?.invited) {
         if (!state && (delivery.uploaded.photo || delivery.uploaded.audio)) checkpoint({});
-        check(await api.create(invitationCode ? { ...capsule, recipient_id: owner } : capsule, signal));
+        check(await wait(api.create(invitationCode ? { ...capsule, recipient_id: owner } : capsule, signal)));
         for (const kind of ['photo', 'audio'] satisfies DraftMedia[]) {
           const name = draft[kind];
           if (!name || delivery.uploaded[kind] === name) continue;
           const uri = mediaURI(owner, id, name);
           if (!uri) throw new APIError('invalid_media');
-          await api.upload(id, kind, uri, signal);
+          await wait(api.upload(id, kind, uri, signal));
           check();
           checkpoint({ ...delivery.uploaded, [kind]: name });
         }
       }
       if (invitationCode) {
-        check(await api.createInvitation(capsule, invitationCode, username || undefined, signal));
-        await saveSentInvite(id, invitationCode);
-        // A confirmed account deletion may have cleaned this draft during the SecureStore write.
-        if (!readDraft(owner, id)) await clearSentInvite(id);
+        check(await wait(api.createInvitation(capsule, invitationCode, username || undefined, signal)));
+        await wait(persistInvite(owner, id, invitationCode));
         check();
         removeLocalDraft(owner, id, 'invited');
         return 'invited';
       }
-      check(await api.publish(id, signal));
+      check(await wait(api.publish(id, signal)));
       removeLocalDraft(owner, id, 'published');
       return 'published';
     } catch (error) {
       if (!current() || (signal.aborted && !timeout)) return;
-      if (error instanceof APIError && error.code === 'conflict') {
-        const state = await sendState(api, id, signal).catch(() => undefined);
+      if (!signal.aborted && error instanceof APIError && error.code === 'conflict') {
+        const state = await wait(sendState(api, id, signal)).catch(() => undefined);
         if (!current() || (signal.aborted && !timeout)) return;
-        if (state?.published) {
+        if (!signal.aborted && state?.published) {
           removeLocalDraft(owner, id, 'published');
           return 'published';
         }

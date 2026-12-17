@@ -57,7 +57,11 @@ function device(store = new Map()) {
     './api': { APIError }, '@/data/api': { APIError },
     './session': { sessionRevision: () => state.revision },
     './invitations': {
-      saveSentInvite: async (...args) => { state.invite = args; state.afterInvite?.(); },
+      saveSentInvite: async (...args) => {
+        await state.beforeInvite?.();
+        state.invite = args;
+        state.afterInvite?.();
+      },
       clearSentInvite: async () => { state.invite = undefined; },
     },
     'expo-crypto': {},
@@ -247,6 +251,79 @@ test('account cleanup during a late invitation write does not restore the invita
   await send();
   assert.equal(state.invite, undefined);
   assert.equal(read(), undefined);
+});
+
+test('a stalled profile request releases the worker at 120 seconds and its late reply cannot send anything', { timeout: 3000 }, async () => {
+  const { queue, mount, api, tick, read, state } = device();
+  const stalled = Promise.withResolvers();
+  const me = api.me;
+  api.me = () => stalled.promise;
+  mount();
+  queue();
+  const attempt = tick();
+  await tick(120_000);
+  await attempt;
+  assert.equal(read().delivery.failures, 1);
+  assert.equal(read().delivery.nextAt, state.now + 5000);
+  api.me = me;
+  await tick(5000);
+  assert.equal(read(), undefined);
+  stalled.resolve({ id: bob });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(state.calls, ['check', 'create', 'publish']);
+  assert.equal(state.invalidated.includes('profile'), false);
+  state.unmount();
+});
+
+test('a late publish reply after pause cannot finish the draft or block its retry', { timeout: 3000 }, async () => {
+  const { queue, api, send, read, state, outbox, retry } = device();
+  queue();
+  const started = Promise.withResolvers();
+  const stalled = Promise.withResolvers();
+  api.publish = () => { started.resolve(); return stalled.promise; };
+  const attempt = send();
+  await started.promise;
+  outbox.pauseDelivery(alice, id);
+  await attempt;
+  const queued = retry();
+  stalled.resolve({ id });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(read(), queued);
+  assert.equal(state.removed, undefined);
+  state.published = true;
+  assert.equal(await send(), 'published');
+});
+
+test('a stalled SecureStore write is shared on retry and cleaned up if the owner was erased', { timeout: 3000 }, async () => {
+  for (const erase of [false, true]) {
+    const { drafts, queue, api, send, read, tick, state } = device();
+    const started = Promise.withResolvers();
+    const stalled = Promise.withResolvers();
+    let writes = 0;
+    state.beforeInvite = () => { writes++; started.resolve(); return stalled.promise; };
+    api.createInvitation = async () => { state.invited = true; return { id }; };
+    queue({ audience: 'invitation' });
+    const attempt = send();
+    await started.promise;
+    await tick(120_000);
+    await attempt;
+    assert.equal(read().delivery.failures, 1);
+    if (erase) {
+      drafts.removeAccountDrafts(alice);
+      stalled.resolve();
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(state.invite, undefined);
+    } else {
+      await tick(5000);
+      const retry = send();
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(writes, 1);
+      stalled.resolve();
+      assert.equal(await retry, 'invited');
+      assert.deepEqual(state.invite, [id, code]);
+    }
+    assert.equal(read(), undefined);
+  }
 });
 
 test('pause aborts active upload, prevents concurrent sends and survives restart until explicit retry', async () => {

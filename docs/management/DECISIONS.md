@@ -82,7 +82,7 @@ Ngày 15/12/2026 · TASK-001–003 · Đang review.
 ## ADR-012 · Danh tính, tương tác và gửi lại
 
 - TASK-012 đến TASK-015, 17/12/2026. Giữ tên đăng nhập ổn định. Hồ sơ mặc định riêng tư, bạn bè chỉ thấy phần được chia sẻ. Mỗi cặp chỉ có một quan hệ. Chặn xóa quan hệ và bỏ chặn không khôi phục quan hệ cũ.
-- Lịch sử thông báo dựa trên hộp còn được phép xem và đồng hồ máy chủ. Chỉ lưu dấu đã đọc. Phản hồi yêu cầu lượt mở, giới hạn giữa người mở và chủ hộp. Loại hộp QR địa điểm khỏi tìm kiếm của chủ địa điểm và luồng phản hồi để giữ ẩn danh.
+- Chỉ hiện hoặc lọc theo người gửi trong Hộp đến sau khi người nhận mở hộp. Mã lượt chặn là UUID ngẫu nhiên, tách khỏi ID người gửi. Lượt chặn cũ và lượt chặn từ hộp chưa mở không có tên hiển thị. Lịch sử thông báo dựa trên hộp còn được phép xem và đồng hồ máy chủ. Chỉ lưu dấu đã đọc. Phản hồi yêu cầu lượt mở, giới hạn giữa người mở và chủ hộp. Loại hộp QR địa điểm khỏi tìm kiếm của chủ địa điểm và luồng phản hồi để giữ ẩn danh.
 - Hàng đợi lưu bản đã xác nhận theo chủ hộp, dùng lại ID và đối chiếu trạng thái máy chủ. Chỉ đồng bộ khi ứng dụng ở phía trước. Ghi tiến độ theo tệp hoàn tất nên tệp đang dở phải tải lại từ đầu.
 - API kiểm tra quyền kiểm duyệt trên máy chủ. Tách thông tin đăng nhập quản trị Keycloak sang worker riêng, chỉ xử lý yêu cầu xóa đã commit và khớp danh tính. Xem [quy trình vận hành](../RELEASE_RUNBOOK.md#xóa-danh-tính-keycloak).
 
