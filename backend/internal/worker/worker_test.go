@@ -166,3 +166,54 @@ func TestWorkerEventHandlers(t *testing.T) {
 		t.Fatalf("markDue err = %v", err)
 	}
 }
+
+type relayStore struct {
+	Store
+	pending int
+	calls   int
+}
+
+func (s *relayStore) Relay(_ context.Context, publish func(capsule.Event) error) (bool, error) {
+	s.calls++
+	if s.pending == 0 {
+		return false, nil
+	}
+	if err := publish(capsule.Event{}); err != nil {
+		return false, err
+	}
+	s.pending--
+	return true, nil
+}
+
+func TestRelayPending(t *testing.T) {
+	offline := errors.New("broker unavailable")
+	for _, tc := range []struct {
+		name               string
+		pending, wantCalls int
+		cancel             bool
+		err                error
+	}{
+		{"idle", 0, 1, false, nil},
+		{"burst", 250, 251, false, nil},
+		{"broker error", 250, 1, false, offline},
+		{"shutdown", 250, 1, true, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &relayStore{pending: tc.pending}
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			err := (Worker{Store: store}).relayPending(ctx, func(attempt context.Context, _ capsule.Event) error {
+				if _, ok := attempt.Deadline(); !ok {
+					t.Fatal("publication has no deadline")
+				}
+				if tc.cancel {
+					cancel()
+				}
+				return tc.err
+			})
+			if !errors.Is(err, tc.err) || store.calls != tc.wantCalls {
+				t.Fatalf("got %d relay attempts and %v, want %d and %v", store.calls, err, tc.wantCalls, tc.err)
+			}
+		})
+	}
+}

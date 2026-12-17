@@ -1,0 +1,47 @@
+# Disposable lab for scripts/load. Use together with compose.yaml under -p geo-load51.
+name: geo-load51
+x-load-image: &image geo-load51-backend:local
+
+services:
+  api:
+    image: *image
+    environment:
+      OIDC_ISSUER: http://127.0.0.1:28081/realms/capsules
+      DELETION_WEB_ISSUER: http://127.0.0.1:28081/realms/capsules
+      REDIS_GEO_URL: redis://redis-geo:${LOAD_GEO_PORT:-6379}/0
+      S3_PUBLIC_ENDPOINT: http://127.0.0.1:29000
+    ports: !override ["127.0.0.1:28082:8080"]
+  worker:
+    image: *image
+    environment:
+      EXPO_PUSH_ENABLED: "false"
+      EXPO_PUSH_ACCESS_TOKEN: ""
+      EXPO_PUSH_ENDPOINT: ""
+  migrate:
+    image: *image
+  storage-init:
+    image: *image
+  seed:
+    image: *image
+    environment:
+      OIDC_ISSUER: http://127.0.0.1:28081/realms/capsules
+      DEMO_COUNT: "100"
+      DEMO_LAT: "16.061"
+      DEMO_LNG: "108.227"
+  keycloak:
+    environment:
+      KC_HOSTNAME: http://127.0.0.1:28081
+    ports: !override ["127.0.0.1:28081:8080"]
+    volumes: !override
+      - type: bind
+        source: ./.artifacts/load/realm.json
+        target: /opt/keycloak/data/import/realm.json
+        read_only: true
+        bind:
+          create_host_path: false
+  minio:
+    ports: !override ["127.0.0.1:29000:9000"]
+  mailpit:
+    ports: !reset []
+  grafana:
+    ports: !reset []

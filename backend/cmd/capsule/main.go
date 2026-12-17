@@ -94,6 +94,13 @@ func run(ctx context.Context, mode string) error {
 	if err != nil {
 		return err
 	}
+	if mode == "api" {
+		// Honor the GEO lookup budget on socket I/O so PostGIS can take over promptly.
+		redisOptions.ContextTimeoutEnabled = true
+		// Each request can fall back to the database instead of retrying an optional cache.
+		redisOptions.DialerRetries = 1
+		redisOptions.MaxRetries = -1
+	}
 	cache := redis.NewClient(redisOptions)
 	defer func() { _ = cache.Close() }()
 	geo := store.RedisGeo{Redis: cache}

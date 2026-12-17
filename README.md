@@ -174,6 +174,7 @@ Go API ghi trạng thái nghiệp vụ và outbox trong cùng transaction. Worke
 | Kafka dừng | Dùng Grafana xem tuổi outbox khi chôn hoặc mở hộp. Khởi động Kafka để relay phát lại và kiểm tra Hộ chiếu. |
 | Worker dừng qua giờ hẹn | Thử mở sau giờ hẹn. Bật lại worker và kiểm tra `capsule_schedule_delay_seconds` cùng sự kiện báo đến hạn. |
 | Upload lỗi | Kiểm tra URL ký dùng host của thiết bị và cho phép cổng 19000. Tải lại tệp rồi thử chôn lại. |
+| Tải đồng thời | Dùng [lab buổi 51](docs/LOAD_TEST.md) để đo 5–100 tài khoản riêng, thử Redis treo hoặc mất kết nối, đối soát lượt mở và Hộ chiếu. |
 | Đo discovery | Đặt `DEMO_COUNT=100` trước khi seed, chạy `node scripts/discovery-load.mjs`. Chạy lại khi Redis GEO dừng, đối chiếu p95 và số lỗi. |
 
 `node scripts/recovery.mjs` tự diễn tập dừng và khởi động lại worker, Redis GEO và Kafka trên stack Compose cục bộ.
