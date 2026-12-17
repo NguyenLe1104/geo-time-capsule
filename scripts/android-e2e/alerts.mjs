@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomInt, randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 
+const sampler = 'lab.geoqa.sampling';
 const app = 'com.geotimecapsule.app';
 
 export function countActivities(log, since) {
@@ -65,7 +66,13 @@ export async function exerciseAlerts({ ui, alice, bob, recipient, request, step,
 
   await step('background-entry', async () => {
     await background();
+    const sampleGPS = process.argv.includes('--sample-gps');
     try {
+      if (sampleGPS) {
+        ui.shell('monkey', '-p', sampler, '1');
+        await ui.see(item => item.package === sampler);
+        report.sampler = 'Foreground GPS listener on dedicated emulator';
+      }
       const initial = notifications();
       for (let i = 0; i < 30; i++) {
         await ui.move({ ...center, latitude: center.latitude + (i % 3) * 0.00001 });
@@ -75,6 +82,11 @@ export async function exerciseAlerts({ ui, alice, bob, recipient, request, step,
         const resumed = ui.shell('dumpsys', 'activity', 'activities').split('\n')
           .find(line => line.includes('mResumedActivity'));
         assert.ok(resumed && !resumed.includes(app));
+        if (sampleGPS) {
+          assert.ok(resumed.includes(sampler));
+          const counter = await ui.see(item => item.package === sampler && /^GPS samples [1-9]\d*$/.test(item.label));
+          report.samples = Number(counter.label.split(' ').at(-1));
+        }
         assert.equal(count, initial + 1);
         return;
       }

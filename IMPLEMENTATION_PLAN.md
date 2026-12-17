@@ -123,7 +123,8 @@ Ngày 15/12/2026 · [Bằng chứng kiểm thử lab](PROJECT_STATUS.md) · [Cá
 - [x] **47 · Sửa lỗi ưu tiên.** Cô lập phiên, vị trí và phản hồi API, kiểm tra chủ bản nháp, dừng polling không cần thiết, xử lý sự kiện bị xóa. Kiểm tra thêm trường hợp SecureStore lỗi kép.
 - [x] **48 · Kiểm thử tự động.** Chạy Node, smoke, dọn media, phân trang và phục hồi worker, Redis, Kafka trong Checks.
 - [x] **49 · Dữ liệu và hiệu năng.** Dọn nội dung nháp đã bỏ, phân trang bốn danh sách, đo 100 và 10.000 bản ghi. Xem [bảng số đo](PROJECT_STATUS.md#buổi-4649--16122026).
-- [ ] **50 · Kiểm thử Android tự động.** Build `review-lab`, chạy [Maestro và ADB](docs/ANDROID_E2E.md) trên máy ảo riêng. Đối chiếu với API và lưu kết quả từng bước.
+- [x] **50 · Kiểm thử Android tự động.** Chạy [Maestro và ADB](docs/ANDROID_E2E.md) trên APK `026a07b`, sửa vòng lặp xin quyền. [16/16 bước chính, 7/7 bước quyền và kết quả geofence](PROJECT_STATUS.md#buổi-50--17122026).
+- [ ] **Thông báo nền khi không có nguồn GPS khác.** Kiểm tra trên Android thật. LDPlayer ngừng cập nhật mẫu GPS khi chỉ còn launcher.
 - [ ] **Nghiệm thu thiết bị.** Kiểm tra GPS, geofence, media, lỗi lưu trữ và đổi tài khoản trên APK thật. Việc xuất bundle chưa xác nhận các ca này.
 
 ## Backlog sau buổi 45

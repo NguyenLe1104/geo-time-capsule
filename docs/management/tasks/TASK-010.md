@@ -20,6 +20,10 @@ PR #7 đã merge. Maestro, JDK, Android platform-tools, máy ảo hỗ trợ ADB
 ## 7. Testing
 Kiểm thử Node và Go, verify.ps1, Maestro và ADB, smoke trên lab. Chạy kiểm thử thất bại có kiểm soát và chạy lại ca đã sửa.
 ## 8. Status
-IN PROGRESS
+REVIEW
 ## 9. Completion Report
-Đang triển khai.
+- File thay đổi theo mục 4. Hai file app xử lý GPS khi quay lại màn hình và lỗi đăng ký vùng. Bộ thử độc lập trong scripts/android-e2e giải mã QR bằng jsQR và pngjs, không thêm thư viện cho ứng dụng.
+- Node 24 qua 74/74 test. verify.ps1 -Export qua 8 bước, gồm kiểm tra Go bằng công cụ cùng phiên bản trong container, TypeScript, lint và export. Smoke qua stack Compose riêng, kể cả media, phân trang, Kafka, chuỗi và các lượt mở đồng thời.
+- Lượt đầu tái hiện vòng lặp cấp quyền. Tách đọc quyền tự động với xin quyền chủ động và giữ lỗi đăng ký vùng khi đọc GPS thành công. Tái hiện lỗi thứ hai bằng test trước khi sửa. Reviewer độc lập kiểm tra lại cả hai điểm cùng kiểm tra hash APK, mapping cổng và khoảng cách sau khi trở về.
+- Android 9 LDPlayer, APK 026a07b. Qua 16/16 bước chính và 7/7 bước quyền. Ca thông báo chỉ có launcher hết thời gian chờ, có bộ đếm GPS ngoài app thì nhận được thông báo khi Geo ở nền. Giữ mục nghiệm thu Android thật mở.
+- Không thay đổi DB, API, dữ liệu lưu hay yêu cầu nâng cấp bắt buộc. Cài APK mới để nhận phần sửa. [Nhật ký kiểm chứng và giới hạn](../../../PROJECT_STATUS.md#buổi-50--17122026).

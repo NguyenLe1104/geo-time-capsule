@@ -43,7 +43,7 @@ Bảng theo dõi tập trung cho quy trình phát triển đa-agent (hoặc 1 ag
 | [TASK-007](tasks/TASK-007.md) | Buổi 46 · Audit toàn dự án | QA | Codex | Independent Reviewer | master 160097f | `DONE` | [Báo cáo](../AUDIT_REPORT.md) · PR #6 |
 | [TASK-008](tasks/TASK-008.md) | Buổi 47 · Phiên, GPS, bản nháp và worker | Fullstack | Codex | Independent Reviewer | TASK-007 | `DONE` | PR #6 · Kiểm thử bổ sung tại TASK-009, còn nghiệm thu Android thật |
 | [TASK-009](tasks/TASK-009.md) | Buổi 46–49 · Dọn nháp, phục hồi và phân trang | Fullstack | Codex | Fresh session | PR #6 | `DONE` | PR #7 · A46-05, A46-07, Kafka và CI |
-| [TASK-010](tasks/TASK-010.md) | Buổi 50 · Android E2E | QA | Codex | Fresh session | PR #7 | `IN PROGRESS` | APK review-lab, Maestro, ADB |
+| [TASK-010](tasks/TASK-010.md) | Buổi 50 · Android E2E | QA | Codex | Fresh session | PR #7 | `REVIEW` | [Kết quả APK](../../PROJECT_STATUS.md#buổi-50--17122026) · geofence độc lập chờ Android thật |
 
 ### Nghiệm thu còn mở
 

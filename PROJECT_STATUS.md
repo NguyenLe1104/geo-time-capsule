@@ -1,5 +1,33 @@
 # Geo-fenced Time Capsule — bàn giao để làm tiếp
 
+## Buổi 50 · 17/12/2026
+
+Máy ảo LDPlayer 9 riêng GeoQA50, Android 9, 720 × 1280. Maestro 2.14.0, Java 21, ADB, Keycloak và Docker Compose từ cùng nguồn backend. Lab chạy song song với stack cũ qua ADB reverse và cổng chuyển tiếp riêng, không dùng máy chủ beta. Xem [kịch bản và cách chạy lại](docs/ANDROID_E2E.md).
+
+### Tái hiện
+
+[APK gốc d1864b9](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/8fcc51e0-a5ea-419d-84c6-256b35f81447) có SHA-256 `e493a7268066f5e9691ebe81ae42e9247fe3f974586356b3e188dcd96b067995`.
+
+- Lượt `9ff59dfe` qua 16/16 bước trong 298 giây. Lượt `aff221a0` qua 7/7 bước từ chối và cấp lại quyền vị trí trên hộp thoại Android.
+- Lượt `7d6e6f32` lỗi khi bật báo gần hộp, tải một ghim ngoài vùng, về màn hình chính Android rồi mở lại app. Trong 10 giây có 24 lượt khôi phục màn hình app và 23 lượt rời màn hình quyền. App nhận sự kiện trở lại rồi lại gọi API xin quyền.
+- Bản sửa chỉ đọc quyền khi tự cập nhật, không mở cài đặt, bỏ qua sự kiện trùng trong khi lấy GPS và kết quả về trễ sau khi rời màn hình. Lỗi đăng ký vùng được giữ độc lập với lỗi đọc GPS. Kiểm thử hồi quy đã bắt được trường hợp một lần đọc GPS thành công làm mất cảnh báo đăng ký thất bại.
+
+### Kiểm tra lại
+
+[APK review-lab 026a07b](https://expo.dev/accounts/nguyenle114s-team/projects/geo-timecapsule/builds/ceb20fb3-2f0c-48e5-a75d-1c1e5309622a) có SHA-256 `a2bcf9081769385d88941a37fdac93acd1e4a165e09e328132070932e02745d0`. Bộ thử đối chiếu trực tiếp với tệp `base.apk` đã cài.
+
+- Lượt `8853d84b` chỉ có một lần khôi phục app và không có lần rời màn hình cấp quyền trong 10 giây. Khoảng cách hiển thị tăng từ khoảng 665 m lên hơn 1 km sau khi mô phỏng di chuyển khi app ở nền.
+- Cũng trong lượt này, đồng hồ GPS của Android dừng cập nhật khi LDPlayer chỉ còn launcher ở phía trước. Sau 30 lượt đưa vị trí vào vùng, không có thông báo mới trong thời gian chờ. Khi mở lại app, khoảng cách còn 2 m và kênh `nearby-capsules` có thông báo. Ca tự nhận thông báo trong nền khi không có nguồn GPS khác vẫn mở.
+- Hai lần đối chứng `05ca28f3` và `5d4cdf37` dùng [bộ đếm GPS](docs/ANDROID_E2E.md#đối-chứng-khi-ldplayer-ngừng-phát-mẫu-gps) làm ứng dụng ở phía trước. Android ghi nhận thêm đúng một thông báo trên kênh `nearby-capsules` khi Geo vẫn ở nền mỗi lượt. Lượt sau dùng lệnh `--geofence --sample-gps` trong repo.
+- Lượt `7edad0a4` qua 7/7 bước. Bob từ chối quyền vị trí trên hộp thoại Android, thấy hướng dẫn, bấm thử lại, cấp quyền và tải được danh sách gần đây.
+
+- Lượt `28df5e80` qua 16/16 bước trong 353 giây. Hai tệp JUnit Maestro đều báo 0 lỗi. Alice đăng nhập, mở lại app, chôn hộp riêng và tạo QR. Bob đăng nhập sau khi Alice đăng xuất, tìm hộp ở trang hai, nhận mã giải từ QR và nhận một lời mời riêng khác. Alice xác nhận lời mời qua API. Bob bị chặn ngoài vùng, mở được khi ở gần, đọc lại từ Hộ chiếu, mở hộp nhóm và hai chặng tuần tự trên APK. API xác nhận cô lập dữ liệu với Charlie và hoàn tất chuỗi ba điểm.
+- Các báo cáo JSON nằm tại `.artifacts/android-e2e/<mã lượt>/report.json` trên máy chạy. Ảnh và chẩn đoán chi tiết chỉ lưu cục bộ.
+
+### Giới hạn
+
+GPS giả lập và thông báo trên máy ảo chưa xác nhận độ chính xác ngoài trời, giao thông báo khi khóa màn hình, tiết kiệm pin hoặc quyền nền Android đời mới. QR được đọc từ pixel và nhập mã, chưa thử camera quét trực tiếp. Smoke media dùng tệp mẫu. Còn thiếu kiểm tra camera, micro, thư viện, lỗi lưu trữ trên máy thật, tải đồng thời nhiều người dùng và iPhone.
+
 ## Buổi 46–49 · 16/12/2026
 
 PR #6 đã xử lý 6/8 vấn đề của [buổi 46](docs/BUG_BACKLOG.md). [TASK-009](docs/management/tasks/TASK-009.md) xử lý hai mục còn lại và bổ sung nghiệm thu phiên cùng worker.

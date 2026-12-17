@@ -4,6 +4,10 @@ Ghi lại các thay đổi quan trọng theo mốc hoàn thành hoặc `TASK-xxx
 
 ---
 
+## [Unreleased] · 17/12/2026
+
+[TASK-010](tasks/TASK-010.md) · Sửa vòng lặp xin quyền GPS và giữ cảnh báo đăng ký geofence khi cập nhật vị trí. Thêm [bộ thử Android](../ANDROID_E2E.md) với Maestro, ADB, đọc QR từ màn hình và đối chiếu API. [Kết quả buổi 50](../../PROJECT_STATUS.md#buổi-50--17122026).
+
 ## [Unreleased] · 16/12/2026
 
 [TASK-009](tasks/TASK-009.md) · Dọn nháp đã bỏ, chống khôi phục nhầm khi lưu trữ lỗi, phân trang bốn danh sách, kiểm thử Node và diễn tập MinIO, Redis, Kafka trong Checks. [Số đo và cách chạy lại](../../PROJECT_STATUS.md#buổi-4649--16122026).

@@ -49,3 +49,31 @@ Lần xuống nền tiếp theo, bộ thử đưa vị trí vào vùng và đợ
 Chạy `node --test scripts/android-geofence.test.mjs` để kiểm tra callback cùng các quyền, giới hạn vùng và chống báo trùng với hệ điều hành giả lập bằng mock.
 
 Để kiểm tra việc nhận thông báo, dùng một hộp ghim chưa mở, chỉ có một hộp gần đó. Đứng ngoài vùng nhưng trong 2 km, bật báo gần hộp và tìm quanh đây. Đưa app xuống nền, đi vào vùng, kiểm tra thông báo trên máy rồi rời và quay lại. Ghi thời gian, quyền vị trí nền, tiết kiệm pin và model. Xác minh không báo lần hai trong 24 giờ, không báo sau khi tắt. Giữ ca này mở nếu chưa nhận được sự kiện hệ điều hành trên máy thật.
+
+### Đối chứng khi LDPlayer ngừng phát mẫu GPS
+
+Trên máy ảo, so sánh `adb shell cat /proc/uptime` với thời điểm cập nhật cuối của GPS trong `adb shell dumpsys location`. Không chép tọa độ vào báo cáo. Nếu đồng hồ GPS đứng yên khi app ở nền, hãy giữ nguyên kết quả lỗi và chạy thêm một lượt có nguồn GPS hoạt động.
+
+[Sampler](../scripts/android-e2e/sampler/Sampler.java) là ứng dụng thử riêng cho máy ảo Android 9. Nó yêu cầu cập nhật GPS khi ở trước màn hình, đếm số mẫu và ngừng nghe khi rời màn hình. Nó không có quyền mạng, không lưu tọa độ và không gửi sự kiện geofence cho Geo. Chỉ dùng trên máy ảo QA. Bản Geo vẫn do EAS ký. Các lệnh dưới đây dùng Android SDK với `aapt2`, `d8`, `apksigner` và Java trên PATH. Điều chỉnh phiên bản thư mục platform cho khớp SDK đã có.
+
+```powershell
+$src = (Resolve-Path scripts/android-e2e/sampler).Path
+$jar = Join-Path $env:ANDROID_HOME 'platforms/android-35/android.jar'
+$work = New-Item -ItemType Directory (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+Push-Location $work
+try {
+  aapt2 link --manifest "$src/AndroidManifest.xml" -I $jar -o unsigned.apk
+  javac --release 8 -classpath $jar -d . "$src/Sampler.java"
+  d8 --min-api 21 --lib $jar --output . lab/geoqa/sampling/Sampler.class
+  jar uf unsigned.apk classes.dex
+  keytool -genkeypair -alias lab -keyalg RSA -keystore lab.jks -validity 2 -dname 'CN=Emulator QA'
+  apksigner sign --ks lab.jks --out sampler.apk unsigned.apk
+  adb -s $env:ANDROID_SERIAL install -g sampler.apk
+} finally {
+  Pop-Location
+}
+npm.cmd run test:android -- --geofence --sample-gps
+adb -s $env:ANDROID_SERIAL uninstall lab.geoqa.sampling
+```
+
+Dùng khóa thử tạm cho Sampler. Chỉ kết luận đã nhận thông báo **khi một ứng dụng khác đang dùng GPS** nếu báo cáo có số mẫu dương và bước `background-entry` đạt. Lượt này không chứng minh hệ điều hành tự đánh thức app khi điện thoại nằm yên trong túi.

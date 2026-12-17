@@ -81,6 +81,7 @@ async function claim(code, expected) {
 async function run() {
   await step('lab', async () => {
     ui = android(dir);
+    if (process.argv.includes('--sample-gps')) assert.ok(process.argv.includes('--geofence'));
     await request(null, '/readyz');
     await request(null, '/v1/inbox', undefined, 401);
     report.apk = ui.preflight();
