@@ -5,19 +5,26 @@ import { writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { login, request } from './smoke.mjs';
 
+const isolated = process.env.COMPOSE_PROJECT_NAME === 'geo-load51';
+const project = isolated ? 'geo-load51' : 'geo-time-capsule';
+const apiURL = isolated ? 'http://127.0.0.1:28082' : 'http://127.0.0.1:18080';
 export function compose(...args) {
-  return execFileSync('docker', ['compose', '-p', 'geo-time-capsule', ...args], { encoding: 'utf8' }).trim();
+  return execFileSync('docker', ['compose', '-p', project, ...(isolated ? ['-f', 'compose.yaml', '-f', 'compose.load.yaml'] : []), ...args], { encoding: 'utf8', stdio: 'pipe', timeout: 30000 }).trim();
 }
 
 export function sql(query) {
   return compose('exec', '-T', 'postgres', 'psql', '-U', 'capsule', '-d', 'capsule', '-XAt', '-v', 'ON_ERROR_STOP=1', '-c', query);
 }
 
-export const issuer = 'http://localhost:18081/realms/capsules';
-export const labURL = 'http://127.0.0.1:18081';
+export const labURL = isolated ? 'http://127.0.0.1:28081' : 'http://127.0.0.1:18081';
+export const issuer = isolated ? labURL + '/realms/capsules' : 'http://localhost:18081/realms/capsules';
 export async function adminAPI() {
-  assert.equal(process.env.CAPSULE_SMOKE_API ?? 'http://127.0.0.1:18080', 'http://127.0.0.1:18080');
-  assert.equal(process.env.CAPSULE_SMOKE_ISSUER ?? issuer, issuer);
+  assert.equal(process.env.CAPSULE_SMOKE_API ?? 'http://127.0.0.1:18080', apiURL);
+  assert.equal(process.env.CAPSULE_SMOKE_ISSUER ?? 'http://localhost:18081/realms/capsules', issuer);
+  if (isolated) {
+    assert.equal(compose('port', 'keycloak', '8080'), '127.0.0.1:28081');
+    assert.equal(compose('port', 'api', '8080'), '127.0.0.1:28082');
+  }
   const password = compose('exec', '-T', 'keycloak', 'printenv', 'KC_BOOTSTRAP_ADMIN_PASSWORD');
   const auth = await fetch(labURL + '/realms/master/protocol/openid-connect/token', {
     method: 'POST', redirect: 'error',
@@ -32,11 +39,15 @@ export async function adminAPI() {
       body: JSON.stringify(data),
     });
     assert.ok(expected.includes(result.status), 'local realm operation returned ' + result.status);
+    if (result.status === 404 && method === 'GET' && /^\/users\/[a-f0-9-]{36}$/.test(path)) {
+      assert.ok((await result.json()).error === 'User not found', 'Unconfirmed identity status');
+    }
     return result.status === 200 ? result.json() : result.status;
   };
 }
 
 export async function setupLab() {
+  assert.ok(!isolated, 'Use the disposable realm as imported');
   const admin = await adminAPI();
   await admin('', 'PUT', {
     registrationAllowed: true, verifyEmail: true, resetPasswordAllowed: true, bruteForceProtected: true,

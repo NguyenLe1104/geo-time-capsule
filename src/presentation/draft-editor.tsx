@@ -1,5 +1,5 @@
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as Crypto from 'expo-crypto';
 import { Image } from 'expo-image';
@@ -8,12 +8,14 @@ import { useCallback, useRef, useState } from 'react';
 import { Alert, Platform } from 'react-native';
 
 import { selectDraftPhoto, useDraftRecorder } from '@/data/draft-media';
-import { copyDraftMedia, mediaURI, removeDraftMedia, removeLocalDraft, saveDraft, sendDraft, withDraftOperation } from '@/data/drafts';
+import { copyDraftMedia, mediaURI, readDraft, removeDraftMedia, saveDraft, watchDrafts, withDraftOperation } from '@/data/drafts';
 import { currentLocation } from '@/data/location';
+import { confirmDelivery } from '@/data/outbox';
 import type { Draft } from '@/domain/capsule';
 import { draftTemplates, draftTemplateValues, type DraftTemplate } from '@/domain/draft-templates';
 import { draftDetails, selectUnlockDate, type DraftMedia, type LocalDraft, type Submission } from '@/domain/local-draft';
 import { useCapsuleSession } from './auth';
+import { DeliveryControls } from './outbox';
 import { Action, Copy, Field, Group, Loading, Page, Problem, Title } from './ui';
 
 export function capsuleReviewText(draft: Pick<Draft, 'unlock_at' | 'center' | 'radius_m' | 'discovery_mode'>) {
@@ -25,22 +27,34 @@ export function capsuleReviewText(draft: Pick<Draft, 'unlock_at' | 'center' | 'r
 
 export function DraftEditor({ owner, username, initial, replyTo }: { owner: string; username: string; initial: LocalDraft; replyTo?: string }) {
   const { api } = useCapsuleSession();
-  const query = useQueryClient();
   const [draft, setDraft] = useState(initial);
   const latest = useRef(initial);
-  const focused = useRef(false);
+  const [removed, setRemoved] = useState(false);
   const [localError, setLocalError] = useState<unknown>(null);
-  const [review, setReview] = useState<Submission>();
+  const [review, setReview] = useState<{ submission: Submission; draft: LocalDraft }>();
   const [templatesVisible, setTemplatesVisible] = useState(false);
   const [coordinates, setCoordinates] = useState(false);
   const [picker, setPicker] = useState<'date' | 'time'>();
 
   useFocusEffect(useCallback(() => {
-    focused.current = true;
-    return () => { focused.current = false; };
-  }, []));
+    const refresh = () => {
+      const current = readDraft(owner, initial.id);
+      if (current?.submission) {
+        latest.current = current;
+        setDraft(current);
+        setLocalError(null);
+      } else if (latest.current.submission) setRemoved(true);
+    };
+    refresh();
+    return watchDrafts(owner, (id, sent) => {
+      if (id !== initial.id) return;
+      if (sent) router.replace({ pathname: '/sent-invitations', params: { view: sent === 'invited' ? 'invites' : 'sent' } });
+      else refresh();
+    });
+  }, [initial.id, owner]));
 
   function update(patch: Partial<LocalDraft>) {
+    if (latest.current.submission) throw new Error('Hộp đã được xác nhận.');
     const current = saveDraft(owner, { ...latest.current, ...patch });
     latest.current = current;
     setDraft(current);
@@ -120,30 +134,24 @@ export function DraftEditor({ owner, username, initial, replyTo }: { owner: stri
         throw new Error('Ảnh hoặc audio của bản nháp không còn. Hãy chọn tệp khác hoặc xóa tệp khỏi bản nháp.');
       }
       const recipient = form.audience === 'recipient' ? await api.recipient(username) : undefined;
+      if (latest.current !== form) throw new Error('Bản nháp đã thay đổi. Hãy xem lại.');
       return {
-        capsule: { ...capsule, recipient_id: recipient?.id },
-        username: recipient?.username ?? username,
-        invitationCode: form.audience === 'invitation' ? Crypto.randomUUID() : undefined,
+        draft: form,
+        submission: {
+          capsule: { ...capsule, recipient_id: recipient?.id },
+          username: recipient?.username ?? username,
+          invitationCode: form.audience === 'invitation' ? Crypto.randomUUID() : undefined,
+        },
       };
     },
     onSuccess: setReview,
   });
-  const send = useMutation({
-    mutationFn: async (submission: Submission) => {
-      const current = latest.current.submission ? latest.current : update({ submission });
-      const result = await sendDraft(api, owner, current);
-      removeLocalDraft(owner, current.id);
-      return result;
-    },
-    onSuccess: (result) => {
-      void query.invalidateQueries({ queryKey: ['nearby'] });
-      void query.invalidateQueries({ queryKey: ['invitations'] });
-      void query.invalidateQueries({ queryKey: ['sent'] });
-      if (focused.current) router.replace({ pathname: '/sent-invitations', params: { view: result === 'invited' ? 'invites' : 'sent' } });
-    },
-  });
 
-  const submission = draft.submission ?? review;
+  if (removed) return <Page>
+    <Copy>Bản nháp này không còn trên thiết bị.</Copy>
+    <Action label="Hộp đã gửi" onPress={() => router.replace('/sent-invitations')} />
+  </Page>;
+  const submission = draft.submission ?? review?.submission;
   if (submission) {
     const { capsule, invitationCode, username } = submission;
     const recipient = invitationCode ? (username ? 'Lời mời cho @' + username : 'Người giữ mã lời mời') : (username ? '@' + username : 'Mọi người');
@@ -157,12 +165,18 @@ export function DraftEditor({ owner, username, initial, replyTo }: { owner: stri
         {(photoUri || audioUri) && <Copy>{[photoUri && 'Có ảnh', audioUri && 'Có audio'].filter(Boolean).join(' · ')}</Copy>}
       </Group>
       {invitationCode && <Copy>Hộp được giữ riêng cho đến khi bạn xác nhận người đã nhận lời mời.</Copy>}
-      {draft.submission && <Copy>App dùng lại mã hộp đã lưu khi thử gửi lại.</Copy>}
-      <Action label={draft.submission ? 'Kiểm tra và gửi lại' : invitationCode ? 'Tạo lời mời' : 'Xác nhận chôn hộp'}
-        disabled={send.isPending} onPress={() => send.mutate(submission)} />
-      {!draft.submission && <Action label="Tiếp tục chỉnh sửa" subtle disabled={send.isPending} onPress={() => setReview(undefined)} />}
-      {send.isPending && <Loading />}
-      <Problem error={localError ?? send.error} />
+      {draft.submission ? <DeliveryControls owner={owner} draft={draft} /> : review && <>
+        <Copy>Nếu mất mạng sau khi xác nhận, ứng dụng sẽ tự thử lại khi đang mở. Bạn có thể tạm dừng trong Bản nháp.</Copy>
+        <Action label={invitationCode ? 'Tạo lời mời' : 'Xác nhận chôn hộp'} onPress={() => {
+          try {
+            confirmDelivery(owner, review.draft, submission);
+          } catch {
+            setLocalError(new Error('Chưa lưu được lần gửi. Hãy kiểm tra lại bản nháp.'));
+          }
+        }} />
+        <Action label="Tiếp tục chỉnh sửa" subtle onPress={() => setReview(undefined)} />
+      </>}
+      <Problem error={localError} />
     </Page>;
   }
 

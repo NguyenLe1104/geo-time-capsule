@@ -235,6 +235,7 @@ for (const status of [200, 403, 401]) {
       'expo/fetch': {}, 'expo-file-system': {}, zod: { z }, './session': session,
       '@/core/config/env': { env: { EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid' } },
       '@/domain/capsule': { userSchema: z.object({ username: z.string() }) },
+      '@/domain/community': {},
       '@/domain/pagination': pagination,
       '@/domain/invitation': {}, '@/domain/meetup': {}, '@/domain/safety': {}, '@/domain/journey': {},
     });
@@ -261,6 +262,7 @@ test('a completed upload cannot signal success after logout', async t => {
     zod: { z }, './session': { sessionRevision: () => revision, accessToken: async () => 'qa' },
     '@/core/config/env': { env: { EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid' } },
     '@/domain/capsule': { uploadSchema: z.object({ url: z.url(), fields: z.object({}) }) },
+    '@/domain/community': {},
     '@/domain/pagination': pagination,
     '@/domain/invitation': {}, '@/domain/meetup': {}, '@/domain/safety': {}, '@/domain/journey': {},
   });
@@ -275,6 +277,7 @@ test('notification client forwards cancellation and skips retries after cancella
     'expo/fetch': {}, 'expo-file-system': {}, zod: { z }, './session': session,
     '@/core/config/env': { env: { EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid' } },
     '@/domain/capsule': {}, '@/domain/invitation': {}, '@/domain/meetup': {}, '@/domain/safety': {},
+    '@/domain/community': {},
     '@/domain/pagination': pagination,
     '@/domain/journey': {},
   });
@@ -342,6 +345,7 @@ function screen(file, name, extra = {}, initialError = new Error('old')) {
     'expo-router': { useFocusEffect: (effect) => effects.push(effect) },
     'react-native': { StyleSheet: { create: (styles) => styles } },
     './auth': auth, '@/presentation/auth': auth, './ui': ui, '@/presentation/ui': ui, '@/presentation/capsule-safety': {},
+    '@/presentation/feedback': {}, './community-cache': load('presentation/community-cache.tsx', {}),
     './audio-link': {}, './anniversary': {}, './meetup-recording': {}, '@/presentation/audio-link': {}, '@/presentation/anniversary': {},
     '@/data/api': { APIError: Error }, '@/data/location': { LocationPermissionError: Error },
     'expo-audio': {}, 'expo-image': {}, 'expo-location': {}, 'react-native-reanimated': {},
@@ -687,7 +691,7 @@ test('blocking needs confirmation and clears cached boxes on success, preserving
     'react-native': { Alert: { alert: (_, __, options) => { actions = options; } } },
     '@tanstack/react-query': {
       useQueryClient: () => ({ resetQueries({ predicate }) {
-        for (const key of ['content', 'opening', 'inbox', 'nearby', 'passport', 'meetups', 'profile']) {
+        for (const key of ['content', 'opening', 'inbox', 'nearby', 'passport', 'meetups', 'sent', 'friends', 'feedback', 'blocks', 'profile']) {
           assert.equal(predicate({ queryKey: [key] }), key !== 'profile');
         }
         calls.push('reset');
@@ -731,6 +735,7 @@ test('an OAuth callback leaves the invitation intact for the next authenticated 
   const restore = load('app/_layout.tsx', {
     '@/global.css': {}, '@/data/nearby-alerts': {}, '@/data/invitations': data,
     '@/presentation/auth': {}, '@/presentation/ui': {}, '@/presentation/notification-routes': {},
+    '@/presentation/outbox': {},
     '@tanstack/react-query': {}, 'react-native-safe-area-context': {}, 'react/jsx-runtime': jsx,
     react: { useEffect: (effect) => effect(), useRef: (current) => ({ current }) },
     'expo-router': {

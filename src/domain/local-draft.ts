@@ -13,6 +13,17 @@ export type Submission = z.infer<typeof submissionSchema>;
 const modeSchema = z.enum(['public', 'recipient', 'invitation']);
 export type DraftAudience = z.infer<typeof modeSchema>;
 
+// Only an explicit confirmation creates this record. Older submissions stay manual.
+const deliverySchema = z.object({
+  owner: z.uuid(),
+  status: z.enum(['queued', 'paused', 'failed']),
+  failures: z.number().int().nonnegative(),
+  nextAt: z.number().int().nonnegative(),
+  uploaded: z.object({ photo: mediaNameSchema.optional(), audio: mediaNameSchema.optional() }),
+  error: z.string().regex(/^[a-z_]{1,48}$/).optional(),
+});
+export type Delivery = z.infer<typeof deliverySchema>;
+
 export const localDraftSchema = z.object({
   id: z.uuid(),
   title: z.string(),
@@ -28,7 +39,16 @@ export const localDraftSchema = z.object({
   photo: mediaNameSchema.optional(),
   audio: mediaNameSchema.optional(),
   submission: submissionSchema.optional(),
-}).refine((draft) => !draft.submission || draft.submission.capsule.id === draft.id);
+  delivery: deliverySchema.optional(),
+}).refine((draft) => {
+  if (!draft.submission) return !draft.delivery;
+  const { capsule, invitationCode } = draft.submission;
+  if (capsule.id !== draft.id) return false;
+  if (!draft.delivery) return true;
+  if (draft.audience === 'public') return capsule.visibility === 'public' && !capsule.recipient_id && !invitationCode;
+  if (capsule.visibility !== 'private') return false;
+  return draft.audience === 'invitation' ? !!invitationCode && !capsule.recipient_id : !!capsule.recipient_id && !invitationCode;
+});
 
 export type LocalDraft = z.infer<typeof localDraftSchema>;
 export type DraftMedia = 'photo' | 'audio';

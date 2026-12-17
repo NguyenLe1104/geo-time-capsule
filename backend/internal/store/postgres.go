@@ -65,8 +65,8 @@ func (p Postgres) Account(ctx context.Context, issuer, subject, handle string) (
 	var deleted bool
 	err = p.DB.QueryRow(ctx, `SELECT EXISTS (SELECT FROM deleted_accounts
  WHERE fingerprint=sha256(convert_to($1::text || chr(31) || $2::text,'UTF8'))),
- coalesce(u.id::text,''),coalesce(u.username,'') FROM (SELECT 1) seed
- LEFT JOIN users u ON u.issuer=$1 AND u.subject=$2`, issuer, subject).Scan(&deleted, &u.ID, &u.Username)
+ coalesce(u.id::text,''),coalesce(u.username,''),coalesce(u.restricted,false) FROM (SELECT 1) seed
+ LEFT JOIN users u ON u.issuer=$1 AND u.subject=$2`, issuer, subject).Scan(&deleted, &u.ID, &u.Username, &u.Restricted)
 	if err != nil {
 		return u, err
 	}
@@ -80,7 +80,7 @@ func (p Postgres) Account(ctx context.Context, issuer, subject, handle string) (
 		INSERT INTO users(issuer,subject,username) SELECT $1,$2,$3 WHERE NOT EXISTS
  (SELECT FROM deleted_accounts WHERE fingerprint=sha256(convert_to($1::text || chr(31) || $2::text,'UTF8')))
 		ON CONFLICT(issuer,subject) DO UPDATE SET subject=excluded.subject
-		RETURNING id::text,username`, issuer, subject, handle).Scan(&u.ID, &u.Username)
+		RETURNING id::text,username,restricted`, issuer, subject, handle).Scan(&u.ID, &u.Username, &u.Restricted)
 	return u, translate(err)
 }
 

@@ -3,9 +3,10 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 
-import { discardLocalDraft, listDrafts } from '@/data/drafts';
+import { discardLocalDraft, listDrafts, watchDrafts } from '@/data/drafts';
 import type { LocalDraft } from '@/domain/local-draft';
 import { useCapsuleSession } from '@/presentation/auth';
+import { DeliveryControls } from '@/presentation/outbox';
 import { Action, Copy, Group, Heading, Loading, Page, Problem } from '@/presentation/ui';
 
 export default function Drafts() {
@@ -22,10 +23,13 @@ export default function Drafts() {
 function DraftsForAccount({ owner }: { owner: string }) {
   const { api } = useCapsuleSession();
   const [drafts, setDrafts] = useState(() => listDrafts(owner));
-  useFocusEffect(useCallback(() => { setDrafts(listDrafts(owner)); }, [owner]));
+  useFocusEffect(useCallback(() => {
+    const refresh = () => setDrafts(listDrafts(owner));
+    refresh();
+    return watchDrafts(owner, refresh);
+  }, [owner]));
   const discard = useMutation({
     mutationFn: (draft: LocalDraft) => discardLocalDraft(api, owner, draft),
-    onSuccess: () => setDrafts(listDrafts(owner)),
   });
 
   return <Page>
@@ -34,12 +38,13 @@ function DraftsForAccount({ owner }: { owner: string }) {
     {drafts.map((draft) => <Group key={draft.id}>
       <Heading>{draft.title.trim() || 'Bản nháp chưa đặt tên'}</Heading>
       <Copy>{new Date(draft.updatedAt).toLocaleString('vi-VN')}</Copy>
-      {(draft.photo || draft.audio || draft.submission) && <Copy>
-        {[draft.photo && 'Có ảnh', draft.audio && 'Có audio', draft.submission && 'Có lần gửi cần kiểm tra'].filter(Boolean).join(' · ')}
+      {(draft.photo || draft.audio) && <Copy>
+        {[draft.photo && 'Có ảnh', draft.audio && 'Có audio'].filter(Boolean).join(' · ')}
       </Copy>}
+      {draft.delivery && <DeliveryControls owner={owner} draft={draft} />}
       <Action label={draft.submission ? 'Xem lần gửi' : 'Tiếp tục chỉnh sửa'} subtle
         disabled={discard.isPending} onPress={() => router.push({ pathname: '/create', params: { draftId: draft.id } })} />
-      <Action label="Bỏ bản nháp" subtle disabled={discard.isPending} onPress={() =>
+      <Action label="Bỏ bản nháp" subtle disabled={discard.isPending || draft.delivery?.status === 'queued'} onPress={() =>
         Alert.alert('Bỏ bản nháp?', 'Thao tác này xóa bản nháp và các tệp đã lưu trên thiết bị.', [
           { text: 'Giữ lại', style: 'cancel' },
           { text: 'Bỏ bản nháp', style: 'destructive', onPress: () => discard.mutate(draft) },

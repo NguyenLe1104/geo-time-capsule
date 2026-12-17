@@ -16,16 +16,6 @@ func (p Postgres) ReportCapsule(ctx context.Context, user, id, reason string) er
 	return translate(err)
 }
 
-func (p Postgres) BlockSender(ctx context.Context, user, id string) error {
-	var sender string
-	err := p.DB.QueryRow(ctx, `INSERT INTO sender_blocks(recipient_id,sender_id)
- SELECT $1::uuid,owner_id FROM capsules WHERE id=$2::uuid AND owner_id<>$1
- AND sealed_at IS NOT NULL AND removed_at IS NULL AND (recipient_id=$1 OR visibility='public')
- ON CONFLICT(recipient_id,sender_id) DO UPDATE SET sender_id=excluded.sender_id
- RETURNING sender_id::text`, user, id).Scan(&sender)
-	return translate(err)
-}
-
 func (p Postgres) Reports(ctx context.Context) ([]capsule.Report, error) {
 	rows, err := p.DB.Query(ctx, `SELECT id::text,capsule_id::text,reason,created_at FROM capsule_reports
  WHERE decision IS NULL ORDER BY created_at,id LIMIT 100`)

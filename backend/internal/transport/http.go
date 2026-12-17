@@ -57,6 +57,7 @@ func (a API) Handler() http.Handler {
 	mux.HandleFunc("GET /invite", handleInvitationPage)
 	mux.HandleFunc("GET /invite.js", handleInvitationScript)
 	a.registerSafety(mux)
+	a.registerCommunity(mux)
 	mux.HandleFunc("GET /v1/me", a.authorize(a.handleMe))
 	mux.HandleFunc("GET /v1/recipients/{username}", a.authorize(a.handleRecipient))
 	mux.HandleFunc("POST /v1/capsules", a.authorize(a.handleCreateDraft))

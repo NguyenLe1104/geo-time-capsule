@@ -15,6 +15,7 @@ test('reject a gateway 404, wrong realm, wrong subject or an unconfirmed delete'
   await assert.rejects(run([new Response(null, { status: 404 })]));
   await assert.rejects(run([Response.json({ realm: 'another' })]));
   await assert.rejects(run([ok(), Response.json({ id: 'another' })]));
+  await assert.rejects(run([ok(), Response.json(404)]));
   await assert.rejects(run([ok(), Response.json({ error: 'Not Found' }, { status: 404 })]));
   await assert.rejects(run([ok(), present(), missing()]));
   await assert.rejects(run([ok(), present(), new Response(null, { status: 204 }), present()]));

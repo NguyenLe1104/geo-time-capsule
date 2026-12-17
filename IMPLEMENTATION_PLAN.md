@@ -128,6 +128,24 @@ Ngày 15/12/2026 · [Bằng chứng kiểm thử lab](PROJECT_STATUS.md) · [Cá
 - [ ] **Thông báo nền khi không có nguồn GPS khác.** Kiểm tra trên Android thật. LDPlayer ngừng cập nhật mẫu GPS khi chỉ còn launcher.
 - [ ] **Nghiệm thu thiết bị.** Kiểm tra GPS, geofence, media, lỗi lưu trữ và đổi tài khoản trên APK thật. Việc xuất bundle chưa xác nhận các ca này.
 
+## Buổi 52–59 · Tài khoản, gửi hộp và tương tác
+
+Dấu hoàn thành ở phần này ghi nhận **phần phát triển và kiểm thử trong lab**. Xem [hướng dẫn thử từng luồng](docs/COMMUNITY.md) và [kết quả](PROJECT_STATUS.md#buổi-5259--17122026).
+
+- [x] **52 · Tài khoản.** Xem danh sách đã chặn, bỏ chặn và tự động xử lý yêu cầu xóa danh tính Keycloak đã được ghi nhận.
+- [x] **53 · Gửi khi mất mạng.** Lưu yêu cầu đã xác nhận theo tài khoản, tiếp tục từ tệp đã tải, tạm dừng và thử lại bằng cùng ID.
+- [x] **54 · Trung tâm thông báo.** Xem hộp mới, hộp đến giờ, số chưa đọc và mở đúng hộp.
+- [x] **55 · Tìm hộp.** Lọc Hộp đến và Hộp đã gửi theo tiêu đề, người liên quan, trạng thái và sắp theo giờ mở.
+- [x] **56 · Bạn bè.** Gửi, nhận, hủy, từ chối lời kết bạn, xóa bạn, chặn và tạo hộp cho bạn.
+- [x] **57 · Hồ sơ.** Đổi tên hiển thị, chọn biểu tượng đại diện, giới hạn người xem và tắt nhận yêu cầu kết bạn.
+- [x] **58 · Phản hồi.** Cho người đã mở hộp gửi, sửa hoặc xóa cảm xúc và lời nhắn. Người gửi đọc ở Hộp đã gửi.
+- [x] **59 · Kiểm duyệt.** Xử lý báo cáo, gỡ hộp, tra cứu và hạn chế hoặc khôi phục quyền gửi.
+
+### Nghiệm thu sau tích hợp
+
+- [ ] Thử bản cài mới trên Android và iPhone với hai tài khoản, gián đoạn ảnh và ghi âm, hết dung lượng, đóng hẳn app, đổi mạng và đổi tài khoản.
+- [ ] Kiểm tra quyền trong môi trường HTTPS với tài khoản kiểm duyệt riêng. Cấu hình và theo dõi worker xóa danh tính trên realm thử nghiệm trước khi triển khai.
+
 ## Backlog sau buổi 45
 
 Đối chiếu [bằng chứng kiểm thử](PROJECT_STATUS.md) và [phiếu thực địa](docs/MEMORY_TRAILS.md). Dấu tích ở phần triển khai ghi nhận code và kiểm thử lab.

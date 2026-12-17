@@ -18,6 +18,7 @@ export default function Inbox() {
   return <Page key={page.number}>
     <Heading>Hộp đã nhận</Heading>
     <Caption>Hộp trong chuỗi sẽ hiện theo thứ tự sau mỗi lần mở.</Caption>
+    <Action label="Tìm và lọc hộp đến" onPress={() => router.push('/library')} />
     <Action {...update('Cập nhật hộp đến')} subtle disabled={query.isFetching} />
     {query.isFetching && <Loading />}
     <Problem error={query.error} />

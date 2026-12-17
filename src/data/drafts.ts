@@ -4,12 +4,24 @@ import { createMMKV } from 'react-native-mmkv';
 import { z } from 'zod';
 
 import { localDraftSchema, mediaNameSchema, type DraftMedia, type LocalDraft } from '@/domain/local-draft';
-import { APIError, type CapsuleAPI } from './api';
-import { clearSentInvite, saveSentInvite } from './invitations';
+import type { CapsuleAPI } from './api';
+import { clearSentInvite } from './invitations';
 
 const storage = createMMKV({ id: 'capsule-local-drafts' });
 const activeDrafts = new Set<string>();
 const keyOf = (owner: string, id: string) => owner + '.' + id;
+export type SentResult = 'published' | 'invited';
+type DraftListener = (owner: string, id: string, sent?: SentResult) => void;
+const listeners = new Set<DraftListener>();
+
+// Publish only submission changes and removals. Autosave runs on each keystroke.
+export function watchDrafts(owner: string, changed: (id: string, sent?: SentResult) => void) {
+  const listener: DraftListener = (account, id, sent) => {
+    if (account === owner) changed(id, sent);
+  };
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
 
 function folder(owner: string, id: string) {
   return new Directory(Paths.document, 'capsule-drafts', z.uuid().parse(owner), z.uuid().parse(id));
@@ -21,10 +33,21 @@ export function readDraft(owner: string, id: string): LocalDraft | undefined {
   try {
     const value: unknown = JSON.parse(raw);
     const parsed = localDraftSchema.safeParse(value);
-    return parsed.success && parsed.data.id === id ? parsed.data : undefined;
+    if (!parsed.success || parsed.data.id !== id) return;
+    if (parsed.data.delivery && parsed.data.delivery.owner !== owner) return;
+    return parsed.data;
   } catch {
     return undefined;
   }
+}
+
+// Used only to decide whether to retry an offline sign-in restore. No owner is
+// selected for sending until the current session has returned a valid profile.
+export function hasQueuedDrafts() {
+  return storage.getAllKeys().some((key) => {
+    const [owner, id] = key.split('.');
+    return readDraft(owner, id)?.delivery?.status === 'queued';
+  });
 }
 
 export function listDrafts(owner: string): LocalDraft[] {
@@ -37,6 +60,7 @@ export function listDrafts(owner: string): LocalDraft[] {
 export function saveDraft(owner: string, draft: LocalDraft) {
   const saved = { ...draft, updatedAt: Date.now() };
   storage.set(keyOf(owner, saved.id), JSON.stringify(saved));
+  if (saved.submission) listeners.forEach((listener) => listener(owner, saved.id));
   return saved;
 }
 
@@ -71,10 +95,11 @@ export function removeDraftMedia(owner: string, id: string, name?: string) {
   }
 }
 
-export function removeLocalDraft(owner: string, id: string) {
+export function removeLocalDraft(owner: string, id: string, sent?: SentResult) {
   const directory = folder(owner, id);
   if (directory.exists) directory.delete();
   storage.remove(keyOf(owner, id));
+  listeners.forEach((listener) => listener(owner, id, sent));
 }
 
 export function removeAccountDrafts(owner: string) {
@@ -87,9 +112,13 @@ export function removeAccountDrafts(owner: string) {
   if (directory.exists) directory.delete();
 }
 
+export function assertDraftIdle(owner: string, id: string) {
+  if (activeDrafts.has(keyOf(owner, id))) throw new Error('Bản nháp đang được xử lý. Hãy thử lại sau.');
+}
+
 export async function withDraftOperation<T>(owner: string, id: string, operation: () => Promise<T>): Promise<T> {
+  assertDraftIdle(owner, id);
   const key = keyOf(owner, id);
-  if (activeDrafts.has(key)) throw new Error('Bản nháp đang được xử lý. Hãy thử lại sau.');
   activeDrafts.add(key);
   try {
     return await operation();
@@ -100,52 +129,14 @@ export async function withDraftOperation<T>(owner: string, id: string, operation
 
 export async function discardLocalDraft(api: CapsuleAPI, owner: string, draft: LocalDraft) {
   await withDraftOperation(owner, draft.id, async () => {
-    if (draft.submission) await api.discardDraft(draft.id);
+    const current = readDraft(owner, draft.id);
+    if (!current) return;
+    // Never resume sending after a discard whose response was lost.
+    if (current.delivery?.status === 'queued') {
+      saveDraft(owner, { ...current, delivery: { ...current.delivery, status: 'paused' } });
+    }
+    if (current.submission) await api.discardDraft(draft.id);
     removeLocalDraft(owner, draft.id);
     await clearSentInvite(draft.id).catch(() => undefined);
-  });
-}
-
-async function sendState(api: CapsuleAPI, id: string) {
-  try {
-    return await api.sendState(id);
-  } catch (error) {
-    if (error instanceof APIError && error.code === 'not_found') return undefined;
-    throw error;
-  }
-}
-
-export async function sendDraft(api: CapsuleAPI, owner: string, draft: LocalDraft): Promise<'published' | 'invited'> {
-  return withDraftOperation(owner, draft.id, async () => {
-    const submission = draft.submission;
-    if (!submission) throw new Error('Hãy xem lại bản nháp trước khi gửi.');
-    const { capsule, invitationCode, username } = submission;
-    const state = await sendState(api, capsule.id);
-    if (state?.published) return 'published';
-
-    if (!state?.invited) {
-      await api.create(invitationCode ? { ...capsule, recipient_id: owner } : capsule);
-      for (const kind of ['photo', 'audio'] satisfies DraftMedia[]) {
-        const name = draft[kind];
-        if (!name) continue;
-        const uri = mediaURI(owner, capsule.id, name);
-        if (!uri) throw new Error('Tệp của bản nháp đã bị xóa khỏi thiết bị.');
-        try {
-          await api.upload(capsule.id, kind, uri);
-        } catch (error) {
-          if (error instanceof APIError && error.code === 'conflict' && (await sendState(api, capsule.id))?.published) {
-            return 'published';
-          }
-          throw error;
-        }
-      }
-    }
-    if (invitationCode) {
-      await api.createInvitation(capsule, invitationCode, username || undefined);
-      await saveSentInvite(capsule.id, invitationCode);
-      return 'invited';
-    }
-    await api.publish(capsule.id);
-    return 'published';
   });
 }

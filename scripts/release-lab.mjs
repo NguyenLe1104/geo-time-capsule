@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { eraseIdentity } from './erase-identity.mjs';
+import { releaseCommunity } from './smoke-community.mjs';
 import { request } from './smoke.mjs';
 import { adminAPI, compose, fixture, issuer, sql } from './lab-access.mjs';
 
@@ -28,6 +29,7 @@ const published = async () => {
 };
 const first = await published();
 await send(receiver, first + '/unlock', sample());
+await releaseCommunity(send, sender, receiver, operator, first);
 await send(operator, first + '/report', { reason: 'abuse' }, 404);
 await send(operator, first + '/block', {}, 404);
 await send(receiver, first + '/report', { reason: 'invalid' }, 400);

@@ -1,6 +1,6 @@
 # Chuẩn bị phát hành Geo Time Capsule
 
-Tài liệu vận hành buổi 36–45, cập nhật 15/12/2026. [Biên bản nghiệm thu](../PROJECT_STATUS.md) · [Hồ sơ bản review](STORE_REVIEW.md).
+Tài liệu vận hành buổi 36–45 và 52, cập nhật 17/12/2026. [Biên bản nghiệm thu](../PROJECT_STATUS.md) · [Hồ sơ bản review](STORE_REVIEW.md).
 
 ## Lab trên máy phát triển
 
@@ -23,7 +23,7 @@ $qa = Join-Path $env:TEMP 'geo-capsule-release-qa'
 npm.cmd install --prefix $qa playwright-core --ignore-scripts --no-audit --no-fund
 $env:NODE_PATH = Join-Path $qa 'node_modules'
 node scripts/lab-email.mjs
-node --test scripts/erase-identity.test.mjs scripts/android-vitals.test.mjs scripts/mobile-regressions.test.mjs scripts/draft-templates.test.mjs
+node --test scripts/erase-identity.test.mjs scripts/erasure-worker.test.mjs scripts/android-vitals.test.mjs scripts/mobile-regressions.test.mjs scripts/draft-templates.test.mjs
 powershell -ExecutionPolicy Bypass -File .agents/skills/geo-capsule-engineering/scripts/verify.ps1 -Smoke -Export
 ```
 
@@ -31,7 +31,7 @@ Bài thử email tạo một tài khoản ngẫu nhiên, đi qua màn đăng ký
 
 ## Báo cáo và chặn
 
-Người nhận vào chi tiết hộp để chọn lý do hoặc chặn người gửi. Chặn ẩn hộp cũ, chặn nhận mã mở, gửi đích danh, chôn bản nháp mới và cuộc hẹn. Chưa có giao diện gỡ chặn. Mỗi tài khoản được cấp hoặc đổi tối đa 20 mã trong cửa sổ trượt một phút. Gửi lại cùng mã và cùng dữ liệu giữ nguyên hạn dùng.
+Người nhận vào chi tiết hộp để chọn lý do hoặc chặn người gửi. Chặn ẩn hộp cũ, chặn nhận mã mở, gửi đích danh, chôn bản nháp mới và cuộc hẹn. Vào **Hồ sơ → Đã chặn**, chọn **Bỏ chặn** rồi xác nhận. Hộp cũ có thể xuất hiện lại. Muốn kết bạn, hai người cần gửi lời mời mới. Mỗi tài khoản được cấp hoặc đổi tối đa 20 mã trong cửa sổ trượt một phút. Gửi lại cùng mã và cùng dữ liệu giữ nguyên hạn dùng.
 
 1. Cấp riêng realm role `capsule-moderator` cho tài khoản vận hành được duyệt. Đảm bảo access token có `realm_access.roles` và audience `capsule-api`. Người dùng thường nhận 404. Chỉ dùng phiên PKCE của người vận hành.
 2. Gọi `GET /v1/operator/reports` lấy tối đa 100 báo cáo chờ, cũ nhất trước. Chỉ có mã báo cáo, mã hộp, loại và thời điểm. API không cấp nội dung, vị trí, danh tính người báo cáo hoặc tệp. Khi cần kiểm tra thêm, hỏi người báo cáo qua kênh hỗ trợ với sự đồng ý của họ.
@@ -44,8 +44,24 @@ Có thể bắt đầu ở Hồ sơ hoặc trang `/delete-account`. Trang web c�
 - `POST /v1/account/deletion` nhận `{"confirm":"DELETE"}`, lấy chủ tài khoản từ token. 202 xác nhận DB đã xử lý. Sau khi mất phản hồi, app có thể hỏi kết quả bằng mã ngẫu nhiên qua `POST /v1/account/deletion/receipt`. Chỉ lưu mã băm trên máy chủ. DB xóa cả hộp riêng được gửi tới tài khoản, cuộc hẹn chung và tệp liên quan. Mã băm của issuer và subject chặn tái tạo tài khoản từ token cũ. Người khác có thể mất quyền truy cập các nội dung chung. Bản nháp trên thiết bị khác và tệp đã xuất không thể xóa từ xa.
 - Worker xóa từng phiên bản và delete marker theo đúng object key, thử lại khi lỗi, quét lần hai sau 10 phút để xử lý vé tải lên 5 phút. Theo dõi số hàng `media_erasure`, tuổi hàng cũ nhất và `capsule_media_erasure_failures_total`. Kiểm tra object versions trong bucket trước khi xác nhận hoàn tất.
 - Khi điện thoại mất phản hồi, app kiểm tra tối đa ba lần theo lịch, sau đó kiểm tra khi trở lại app. Nếu chưa có xác nhận, app giữ bản nháp. Muốn gửi lại cần chủ động chọn xóa và xác nhận lại.
-- Kiểm tra hàng đang chờ trong `deleted_accounts WHERE completed_at IS NULL` bằng kết nối vận hành riêng. Xác nhận đúng realm. Chạy `node scripts/erase-identity.mjs <subject-uuid>` cho từng yêu cầu từ máy vận hành có `psql`. Cần `PGSERVICE`, `OIDC_ISSUER`, `ERASURE_ADMIN_REALM` (địa chỉ HTTPS nội bộ kết thúc bằng `/admin/realms/capsules`), `ERASURE_CLIENT_ID`, `ERASURE_CLIENT_SECRET` cấp qua môi trường bí mật. Dùng tài khoản dịch vụ riêng có quyền xem realm, đọc và xóa người dùng trong realm capsules. Lab dùng thêm `--lab`. Công cụ đối chiếu dấu băm và subject trước khi xóa, xác nhận đúng realm, ID và lỗi User not found từ Keycloak rồi gỡ subject thô. Chạy lại khi gián đoạn. Không gắn quyền quản trị Keycloak vào API ứng dụng.
+- Worker vận hành riêng [xóa danh tính Keycloak](#xóa-danh-tính-keycloak) từ các yêu cầu đã ghi thành công trong PostgreSQL. Mã 202 và biên nhận xác nhận bước DB. Theo dõi riêng việc xóa tệp và danh tính.
 - Trước khi mở lại sau restore, đồng bộ các yêu cầu xóa và gỡ nội dung phát sinh sau snapshot, dọn bản sao Redis, kiểm tra thời hạn lưu Kafka, backup và log. Chốt thời hạn lưu với bên vận hành và công khai trước phát hành.
+
+### Xóa danh tính Keycloak
+
+Chạy một tiến trình riêng với Node 24 và `psql`. Cấp biến môi trường bằng kho bí mật của máy vận hành. Giữ quyền quản trị Keycloak tách khỏi API, app và worker media.
+
+- `PGSERVICE` trỏ tới DB ứng dụng qua TLS đã xác thực. Trên `deleted_accounts`, cấp quyền đọc `fingerprint`, `subject`, `requested_at`, `completed_at` và chỉ cho cập nhật `subject`, `completed_at`.
+- `OIDC_ISSUER` là URL HTTPS khớp chính xác issuer của API, kết thúc bằng `/realms/capsules`. `ERASURE_ADMIN_REALM` là URL HTTPS nội bộ kết thúc bằng `/admin/realms/capsules`. Khi hai địa chỉ dùng host hoặc tiền tố khác nhau, đường dẫn `/realms/capsules/.well-known/openid-configuration` cùng tiền tố trên host nội bộ phải trả đúng issuer công khai.
+- `ERASURE_CLIENT_ID` và `ERASURE_CLIENT_SECRET` thuộc tài khoản dịch vụ riêng của realm `capsules` có quyền xem realm, đọc và xóa người dùng. Che đường dẫn chứa ID, tiêu đề xác thực và nội dung yêu cầu trong log của proxy.
+
+Dùng `node scripts/erasure-worker.mjs --watch` để chạy liên tục dưới trình quản lý dịch vụ. Để xử lý một đợt rồi thoát, chạy `node scripts/erasure-worker.mjs --once`. **Cả hai lệnh đều thực hiện xóa**. Mỗi đợt xử lý tuần tự tối đa `ERASURE_BATCH_SIZE` hàng (1–100, mặc định 10). Worker nghỉ 30 giây sau đợt thành công. Sau lỗi, thời gian chờ tăng từ 60 giây đến tối đa 5 phút. Vòng quét tiếp tục từ cuối đợt trước rồi quay lại hàng lỗi.
+
+Worker chỉ lấy hàng chưa hoàn tất có dấu băm khớp issuer và subject. Trước khi xóa, worker đọc lại yêu cầu, kiểm tra realm và ID. Sau khi Keycloak xác nhận `User not found`, worker xóa subject thô và ghi `completed_at`. Dấu băm vẫn chặn token cũ. Có thể khởi động lại sau mất kết nối kể cả khi Keycloak đã xóa nhưng DB chưa ghi nhận. Công cụ cũ `erase-identity.mjs` vẫn hỗ trợ xử lý từng yêu cầu. Tránh ghi subject vào lịch sử lệnh.
+
+Mỗi đợt ghi một dòng JSON. `pending` và `oldest_seconds` đo số lượng và tuổi hàng cũ nhất của issuer trước đợt. `completed`, `failed`, `skipped` đếm số hàng đã xóa, gặp lỗi hoặc đã được xử lý ở lượt khác. Với `--once`, mã thoát 0 là đợt thành công, 1 còn hàng lỗi, 2 báo lỗi cấu hình hoặc không đọc được hàng chờ. Cảnh báo khi tiến trình dừng, `status` khác `ok` hoặc tuổi hàng vượt thời hạn xử lý. Kiểm tra quyền DB, issuer và kết nối Keycloak, sau đó chạy lại. Đối soát tổng số hàng chờ bằng `SELECT count(*) FROM deleted_accounts WHERE completed_at IS NULL` để phát hiện hàng của issuer khác sau đổi cấu hình.
+
+**Thử trong lab biệt lập.** Dùng [geo-load51](LOAD_TEST.md#khởi-tạo) với đúng ba biến `COMPOSE_PROJECT_NAME`, `CAPSULE_SMOKE_API`, `CAPSULE_SMOKE_ISSUER` của lab và chỉ có tài khoản mẫu. Tạo yêu cầu xóa từ tài khoản thử qua API. Chạy `node scripts/erasure-worker.mjs --once --isolated-lab` hai lần. Với đúng một yêu cầu, lượt đầu có `completed=1`, lượt sau có `pending=0`. Chế độ này từ chối stack mặc định và môi trường có `ERASURE_CLIENT_SECRET` hoặc `CAPSULE_SMOKE_PASSWORD`.
 
 ## Production
 

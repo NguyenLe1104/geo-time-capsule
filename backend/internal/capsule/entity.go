@@ -18,8 +18,9 @@ const (
 )
 
 type User struct {
-	ID       string `json:"id"`
-	Username string `json:"username"`
+	Restricted bool   `json:"-"`
+	ID         string `json:"id"`
+	Username   string `json:"username"`
 }
 
 type Point struct {

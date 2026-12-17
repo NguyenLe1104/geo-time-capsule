@@ -139,6 +139,12 @@ export async function smokeJourneys(request, alice, bob, charlie, profiles) {
   await stats(venue,2,1,0);
   await request(bob, box + '/unlock', sample(venue.stops[0]));
   await stats(venue,2,1,1);
+  // A venue owner gets aggregate counts, never a directory of visitors.
+  const library = await request(alice, '/v1/library/search', { folder: 'sent', query: venue.title, order: 'newest' });
+  assert.equal(library.items.length, 0, 'Venue claims must not appear in the sender library');
+  await request(alice, box + '/feedback', undefined, 404);
+  await request(bob, box + '/feedback', undefined, 404);
+  await request(bob, box + '/feedback', { reaction: 'wow' }, 404);
   const revoke = path + '/' + venue.id + '/revoke';
   await request(bob, revoke, {},404);
   await request(alice, revoke, {});

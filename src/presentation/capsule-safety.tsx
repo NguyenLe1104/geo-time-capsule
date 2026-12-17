@@ -5,6 +5,7 @@ import { Alert, Text } from 'react-native';
 
 import type { ReportReason } from '@/domain/safety';
 import { useCapsuleSession } from './auth';
+import { resetVisibility } from './community-cache';
 import { Action, Copy, Group, Loading, Problem } from './ui';
 
 const reasons: { code: ReportReason; label: string }[] = [
@@ -27,8 +28,7 @@ export function CapsuleSafety({ id, sender }: { id: string; sender?: string }) {
     mutationFn: () => api.blockSender(id),
     onSuccess: () => {
       // The sender may own other private and public boxes. Drop cached results before navigating.
-      void query.resetQueries({ predicate: ({ queryKey }) =>
-        ['content', 'opening', 'inbox', 'passport', 'nearby', 'meetups'].some((key) => queryKey[0] === key) });
+      void resetVisibility(query);
       router.dismissTo('/');
       Alert.alert('Đã chặn người gửi', 'Các hộp của người gửi này đã được ẩn.');
     },
@@ -45,7 +45,7 @@ export function CapsuleSafety({ id, sender }: { id: string; sender?: string }) {
       </> : <Action label="Báo cáo hộp" subtle disabled={busy} onPress={() => setChoosing(true)} />}
     <Action label="Chặn người gửi" subtle disabled={busy} onPress={() =>
       Alert.alert('Chặn người gửi này?',
-        'Các hộp của họ sẽ bị ẩn. Họ không thể gửi lời mời hoặc hẹn gặp bạn. Hiện bạn chưa thể bỏ chặn trong ứng dụng.',
+        'Các hộp của họ sẽ bị ẩn. Họ không thể gửi lời mời hoặc hẹn gặp bạn. Bạn có thể bỏ chặn trong Hồ sơ và cài đặt.',
         [
           { text: 'Hủy', style: 'cancel' },
           { text: 'Chặn', style: 'destructive', onPress: () => block.mutate() },

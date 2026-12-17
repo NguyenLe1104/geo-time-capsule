@@ -1,5 +1,16 @@
 # Geo-fenced Time Capsule — bàn giao để làm tiếp
 
+## Buổi 52–59 · 17/12/2026
+
+[Hướng dẫn sử dụng và kiểm thử](docs/COMMUNITY.md) · [Hợp đồng](docs/management/tasks/TASK-012.md) · [Màn hình](docs/management/tasks/TASK-013.md) · [Hàng đợi](docs/management/tasks/TASK-014.md) · [Xóa danh tính](docs/management/tasks/TASK-015.md).
+
+- Đã thử trên stack Docker riêng `geo-load51`. Chạy lại migration hai lần trên 100 hộp đã có, sau đó hai lần trên 134 hộp. Số hộp được giữ nguyên. Stack lab chính và beta giữ bản đang chạy.
+- `verify.ps1 -Smoke -Export` đạt 9/9, gồm Go, TypeScript, lint, smoke và export Android. `node --test scripts/*.test.mjs` đạt 105/105. Expo export iOS thành công.
+- Smoke từng tìm thấy hai người nhận QR qua tìm kiếm Hộp đã gửi của chủ địa điểm. Đã sửa truy vấn, vô hiệu hóa phản hồi trên hộp QR địa điểm và thêm ca hồi quy. Thử riêng 27 hộp trùng giờ trả 25 + 2 ở cả hai thư mục và thông báo. Đã kiểm tra kết bạn hai chiều đồng thời và quyền đọc phản hồi của người cùng mở hộp công khai.
+- Thử riêng client TypeScript với Keycloak, Go và MinIO thật trong lab. Sau gián đoạn trước khi chôn và mất phản hồi sau khi chôn, chỉ có một lượt tải ảnh thành công và một sự kiện chôn. Dữ liệu ảnh, bộ nhớ và vòng đời điện thoại được mô phỏng.
+- `node scripts/release-lab.mjs` qua với ba tài khoản thử, kiểm duyệt, xóa tài khoản và hai phiên bản tệp. Thử riêng worker trên hai yêu cầu xóa, mỗi đợt một hàng. Số chờ giảm từ 2 xuống 1 rồi 0. Cả hai ID trả 404 trong Keycloak, DB đã xóa subject và giữ biên nhận.
+- **Chờ nghiệm thu** trên APK và iPhone, gồm tải tệp khi đổi mạng, đóng hẳn app, đổi tài khoản, lưu trữ đầy, GPS, thông báo hệ điều hành và thao tác trên màn hình. Chưa triển khai HTTPS, cấp quyền dịch vụ xóa danh tính hay phát hành bản cài. Thứ tự cập nhật là migration, API và worker, sau đó ứng dụng mới.
+
 ## Buổi 51 · 17/12/2026
 
 [Chạy lại lab](docs/LOAD_TEST.md) · [TASK-011](docs/management/tasks/TASK-011.md). Docker Desktop, 12 vCPU và 9,7 GiB RAM dùng chung với hai stack đang chạy. Node 24 đo qua loopback. Dữ liệu thử và tài khoản Keycloak riêng trong `geo-load51`. Không gửi push ra ngoài.
