@@ -6,6 +6,8 @@ Ghi lại các thay đổi quan trọng theo mốc hoàn thành hoặc `TASK-xxx
 
 ## [Unreleased] · 17/12/2026
 
+[TASK-011](tasks/TASK-011.md) · API chuyển sang PostGIS khi Redis GEO chậm hoặc từ chối kết nối. Worker chuyển tiếp liên tục khi còn sự kiện chờ. Thêm [lab nhiều tài khoản](../LOAD_TEST.md) và [số đo buổi 51](../../PROJECT_STATUS.md#buổi-51--17122026).
+
 [TASK-010](tasks/TASK-010.md) · Sửa vòng lặp xin quyền GPS và giữ cảnh báo đăng ký geofence khi cập nhật vị trí. Thêm [bộ thử Android](../ANDROID_E2E.md) với Maestro, ADB, đọc QR từ màn hình và đối chiếu API. [Kết quả buổi 50](../../PROJECT_STATUS.md#buổi-50--17122026).
 
 ## [Unreleased] · 16/12/2026

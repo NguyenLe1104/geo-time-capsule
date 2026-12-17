@@ -1,5 +1,34 @@
 # Geo-fenced Time Capsule — bàn giao để làm tiếp
 
+## Buổi 51 · 17/12/2026
+
+[Chạy lại lab](docs/LOAD_TEST.md) · [TASK-011](docs/management/tasks/TASK-011.md). Docker Desktop, 12 vCPU và 9,7 GiB RAM dùng chung với hai stack đang chạy. Node 24 đo qua loopback. Dữ liệu thử và tài khoản Keycloak riêng trong `geo-load51`. Không gửi push ra ngoài.
+
+### Khám phá với 100 hộp seed
+
+| Điều kiện | Số yêu cầu | p95 trước sửa | p95 bản cuối |
+|---|---:|---:|---:|
+| Redis GEO hoạt động, 20 tài khoản | 400 | 48 ms | 75 ms |
+| Redis nhận kết nối nhưng treo, 5 tài khoản | 5 | 5.009 ms | 227 ms |
+| Cổng Redis từ chối kết nối, 20 tài khoản | 3 × 400 trên bản cuối | 216 và 304 ms sau khi chỉ bật deadline | 129, 76 và 103 ms |
+
+Cả 1.605 yêu cầu trên bản cuối đều đúng. SHA-256 của 40 thẻ giống nhau trong cả ba điều kiện. Mốc của dự án là p95 dưới 300 ms với 20 tài khoản và 100 hộp seed. API nay áp dụng thời hạn 200 ms của truy vấn GEO cho cả đọc/ghi socket, chỉ kết nối một lần và không thử lại lệnh trước khi chuyển sang PostGIS. Worker và Redis jobs giữ nguyên cấu hình kết nối.
+
+### Chôn, nhận, mở và xem lại
+
+Các cột thời gian là p95 theo mili giây của lượt cuối. Đăng nhập PKCE theo nhóm 5 trước khi đo. Mỗi mức chạy một đợt với số tài khoản riêng ghi ở cột đầu. Độ trễ Hộ chiếu gồm đọc lại kết quả và thăm dò mỗi 500 ms.
+
+| Tài khoản | Yêu cầu | Tạo nháp | Chôn | Hộp đến | Khám phá | Mở | Đọc | Hộ chiếu hiển thị |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 5 | 60 | 59 | 32 | 17 | 44 | 54 | 15 | 546 |
+| 20 | 260 | 232 | 170 | 120 | 153 | 177 | 76 | 1.225 |
+| 50 | 644 | 209 | 147 | 198 | 196 | 162 | 56 | 1.349 |
+| 100 | 1.526 | 468 | 566 | 255 | 407 | 344 | 208 | 3.476 |
+
+- 2.490 yêu cầu, 0 lỗi ngoài dự kiến. Đúng 403 trước khi mở, 404 cho người ngoài, radar không lộ tâm. Gửi lại và mở lại không nhân bản. Đối soát PostgreSQL cho 175 hộp có 175 lượt mở và 175 mục Hộ chiếu đúng tài khoản, 525/525 sự kiện đã chuyển, 0 deadlock. Sau đợt đo, outbox trống và độ trễ Kafka báo 0 ở cả 12 cặp nhóm/partition.
+- Trước sửa, worker nghỉ 1 giây sau mỗi 50 sự kiện dù còn hàng chờ. Với 100 tài khoản, p95 Hộ chiếu là 5.285 ms. Sau sửa, các lần đo lần lượt là 2.144, 1.662 và 3.476 ms. Worker tiếp tục khi còn việc, nghỉ khi rỗng hoặc lỗi và kiểm tra hủy trước mỗi sự kiện. Vẫn giữ một giao dịch và thời hạn riêng cho từng lần chuyển.
+- Kết quả dao động theo tải máy. Ở 100 tài khoản, chôn và Khám phá vẫn có lúc vượt 400 ms. Chưa xác định sức chịu tải kéo dài, giới hạn đăng nhập đồng thời, tải media lớn hay độ trễ mạng di động. Cần đo lại trên hạ tầng dự kiến và nghiệm thu thiết bị trước phát hành. [Cấu hình production](docs/RELEASE_RUNBOOK.md#production).
+
 ## Buổi 50 · 17/12/2026
 
 Máy ảo LDPlayer 9 riêng GeoQA50, Android 9, 720 × 1280. Maestro 2.14.0, Java 21, ADB, Keycloak và Docker Compose từ cùng nguồn backend. Lab chạy song song với stack cũ qua ADB reverse và cổng chuyển tiếp riêng, không dùng máy chủ beta. Xem [kịch bản và cách chạy lại](docs/ANDROID_E2E.md).

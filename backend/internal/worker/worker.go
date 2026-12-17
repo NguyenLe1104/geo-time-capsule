@@ -127,25 +127,17 @@ func (w Worker) Run(ctx context.Context) error {
 
 	run(func() {
 		ticker(ctx, time.Second, func(ctx context.Context) error {
-			for range 50 {
-				eventCtx, cancel := context.WithTimeout(ctx, 7*time.Second)
-				sent, err := w.Store.Relay(eventCtx, func(e capsule.Event) error {
-					body, err := json.Marshal(e)
-					if err != nil {
-						return err
-					}
-					return producer.ProduceSync(eventCtx, &kgo.Record{
-						Topic: Topic,
-						Key:   []byte(e.CapsuleID),
-						Value: body,
-					}).FirstErr()
-				})
-				cancel()
-				if err != nil || !sent {
+			return w.relayPending(ctx, func(eventCtx context.Context, e capsule.Event) error {
+				body, err := json.Marshal(e)
+				if err != nil {
 					return err
 				}
-			}
-			return nil
+				return producer.ProduceSync(eventCtx, &kgo.Record{
+					Topic: Topic,
+					Key:   []byte(e.CapsuleID),
+					Value: body,
+				}).FirstErr()
+			})
 		})
 	})
 
@@ -207,6 +199,22 @@ func (w Worker) Run(ctx context.Context) error {
 	}
 
 	group.Wait()
+	return nil
+}
+
+// Drain a burst in order, one transaction at a time. The ticker backs off
+// only when there is no work left or a publication fails.
+func (w Worker) relayPending(ctx context.Context, publish func(context.Context, capsule.Event) error) error {
+	for ctx.Err() == nil {
+		eventCtx, cancel := context.WithTimeout(ctx, 7*time.Second)
+		sent, err := w.Store.Relay(eventCtx, func(e capsule.Event) error {
+			return publish(eventCtx, e)
+		})
+		cancel()
+		if err != nil || !sent {
+			return err
+		}
+	}
 	return nil
 }
 
