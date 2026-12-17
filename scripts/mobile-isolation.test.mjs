@@ -55,7 +55,7 @@ function home(alerts = false, lifecycle = {}) {
     'react-native': { AppState: lifecycle.appState },
     '@/data/location': lifecycle.location,
     'expo-router': { useFocusEffect: callback => { focus = callback; } },
-    '@/data/nearby-alerts': { alertsEnabled: () => alerts },
+    '@/data/nearby-alerts': { alertsEnabled: () => alerts, monitor: lifecycle.monitor },
     '@/presentation/auth': { useCapsuleSession: () => ({ api: {}, signOut: failedLogout }) },
     '@tanstack/react-query': {
       useMutation(options) {
@@ -63,7 +63,10 @@ function home(alerts = false, lifecycle = {}) {
         return { mutate: options.mutationFn };
       },
       useQuery(options) {
-        if (options.queryKey[0] === 'nearby') nearby = options;
+        if (options.queryKey[0] === 'nearby') {
+          nearby = options;
+          return { data: lifecycle.cards };
+        }
         return options.queryKey[0] === 'profile' ? { data: {} } : {};
       },
     },
@@ -120,6 +123,39 @@ test('home resumes silently, coalesces active events and discards late locations
   await new Promise(resolve => setImmediate(resolve));
   first();
   assert.deepEqual(nearby().queryKey[1], { latitude: 0, longitude: 0 });
+});
+
+test('GPS refresh does not hide a registration failure when the nearby cards stay unchanged', async () => {
+  const failure = new Error('registration failed');
+  const lifecycle = {
+    cards: [{}],
+    monitor: async () => { if (!recovered) throw failure; },
+    location: { refreshLocation: async () => ({ point: { latitude: 0, longitude: 0 } }) },
+    appState: { addEventListener: (_, listener) => {
+      resume = listener;
+      return { remove() {} };
+    } },
+    effect: (fn, dependencies) => {
+      if (dependencies[1] === lifecycle.cards) {
+        if (registered === lifecycle.cards) return;
+        registered = lifecycle.cards;
+      }
+      fn();
+    },
+  };
+  let resume, registered, recovered = false;
+  const { first } = home(true, lifecycle);
+  await new Promise(resolve => setImmediate(resolve));
+  const warning = () => first().some(node => node.props?.error === failure);
+  assert.ok(warning());
+  resume('active');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(warning());
+  recovered = true;
+  lifecycle.cards = [{}];
+  first();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(warning(), false);
 });
 
 test('nearby polling pauses behind other screens unless geofence updates are enabled', () => {

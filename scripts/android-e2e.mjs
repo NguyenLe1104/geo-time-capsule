@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { exerciseAlerts } from './android-e2e/alerts.mjs';
 import { android } from './android-e2e/device.mjs';
 import { login, request } from './smoke.mjs';
 import { smokeJourneys } from './smoke-journeys.mjs';
@@ -95,6 +96,39 @@ async function run() {
     assert.deepEqual(profiles.map(p => p.username), names);
   }
   await step('api-pkce', labAccounts);
+  if (process.argv.includes('--permissions')) {
+    await step('reset-lab-location', async () => {
+      assert.equal(report.apk.android, '9');
+      for (const kind of ['FINE', 'COARSE']) {
+        ui.shell('pm', 'revoke', 'com.geotimecapsule.app', 'android.permission.ACCESS_' + kind + '_LOCATION');
+      }
+      ui.preflight();
+      await ui.see('Đăng nhập');
+    });
+    await step('apk-bob-login', () => signIn('bob'));
+    await step('apk-location-denied', async () => {
+      await ui.scrollTo('Tìm hộp gần tôi');
+      await ui.tap('Tìm hộp gần tôi');
+      await ui.tap(item => item['resource-id'] === 'com.android.packageinstaller:id/permission_deny_button');
+      await ui.see('Hãy cho phép vị trí chính xác trong cài đặt để mở hộp.');
+      ui.capture('denied');
+    }, true);
+    await step('apk-location-retry', async () => {
+      await ui.move(center);
+      await ui.tap('Tìm hộp gần tôi');
+      await ui.tap(item => item['resource-id'] === 'com.android.packageinstaller:id/permission_allow_button');
+      await ui.see('Cập nhật vị trí');
+      await ui.scrollTo('@bob', true);
+    }, true);
+    await step('apk-bob-logout', signOut);
+    return;
+  }
+  if (process.argv.includes('--geofence')) {
+    await step('apk-bob-login', () => signIn('bob'));
+    await exerciseAlerts({ ui, alice, bob, recipient: profiles[1].id, request, step, report });
+    await step('apk-bob-logout', signOut);
+    return;
+  }
   await step('apk-alice-login', () => signIn('alice'));
   await step('maestro-restore-create-send', async () => {
     ui.grantLocation();

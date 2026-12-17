@@ -16,6 +16,7 @@ export default function Home() {
   // AuthGate unmounts Home on logout. Late GPS callbacks stay with the old screen.
   const [point, setPoint] = useState<Point | null>(null);
   const [alerts, setAlertState] = useState(alertsEnabled);
+  const [refreshError, setRefreshError] = useState<unknown>(null);
   const [monitorError, setMonitorError] = useState<unknown>(null);
   const [focused, setFocused] = useState(false);
   useFocusEffect(useCallback(() => {
@@ -30,16 +31,23 @@ export default function Home() {
   });
   const location = useMutation({
     mutationFn: currentLocation,
-    onSuccess: ({ point: current }) => setPoint(current),
+    onSuccess: ({ point: current }) => { setPoint(current); setRefreshError(null); },
   });
   const alertsMutation = useMutation({
     mutationFn: setAlerts,
-    onSuccess: (_, enabled) => { setAlertState(enabled); setMonitorError(null); },
+    onSuccess: (_, enabled) => { setAlertState(enabled); setMonitorError(null); setRefreshError(null); },
   });
   const logout = useMutation({ mutationFn: signOut });
 
   useEffect(() => {
-    if (alerts && nearby.data) void monitor(nearby.data).catch(setMonitorError);
+    if (!alerts || !nearby.data) return;
+    let active = true;
+    void monitor(nearby.data).then(() => {
+      if (active) setMonitorError(null);
+    }).catch(error => {
+      if (active) setMonitorError(error);
+    });
+    return () => { active = false; };
   }, [alerts, nearby.data]);
 
   useEffect(() => {
@@ -52,10 +60,10 @@ export default function Home() {
       void refreshLocation().then(({ point: current }) => {
         if (active && alertsEnabled()) {
           setPoint(current);
-          setMonitorError(null);
+          setRefreshError(null);
         }
       }).catch(error => {
-        if (active) setMonitorError(error);
+        if (active) setRefreshError(error);
       }).finally(() => { refreshing = false; });
     });
     return () => { active = false; subscription.remove(); };
@@ -104,6 +112,7 @@ export default function Home() {
     </>}
     <Action label={alerts ? 'Tắt báo hộp gần đây' : 'Bật báo hộp gần đây'} subtle onPress={() => alertsMutation.mutate(!alerts)} disabled={alertsMutation.isPending} />
     <Problem error={alertsMutation.error ?? monitorError} />
+    <Problem error={refreshError} />
     <JournalLink icon="user" label="Hồ sơ và cài đặt" onPress={() => router.push('/profile')} />
     <Action label="Đăng xuất" subtle disabled={logout.isPending} onPress={() => logout.mutate()} />
   </Page>;

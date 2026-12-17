@@ -30,7 +30,21 @@ npm.cmd run test:android
 - API xác nhận quyền đọc, trạng thái Hộp đến và cô lập tài khoản. Lời mời riêng dùng một hộp đã đến giờ, do Alice tạo và xác nhận qua API. Bob nhận mã, thử mở ở xa, mở gần và đọc lại từ Hộ chiếu trên APK. Máy chủ tạo hộp nhóm và chuỗi hai chặng. Bob mở từng hộp trên APK. Các ca chuỗi ba chặng, nhận QR đồng thời và audio của cuộc hẹn chạy thêm ở tầng API.
 - Khi một bước lỗi, xem tên bước và ảnh cục bộ. Nếu có phiên đang mở, quay về trang chính và đăng xuất tài khoản lab trước khi chạy lại. Không tự xóa dữ liệu app. Sau khi khởi động lại máy ảo cần thiết lập lại ba đường chuyển tiếp ADB.
 
+## Từ chối và cấp lại quyền vị trí
+
+Trên máy ảo Android 9 riêng đã đăng xuất, chạy `npm.cmd run test:android -- --permissions`. Lệnh thu hồi hai quyền vị trí của APK lab, dùng tài khoản Bob để chọn từ chối trên hộp thoại hệ thống, kiểm tra hướng dẫn rồi thử lại và cấp quyền. Khi thành công, ứng dụng đã có quyền vị trí. Các lệnh trên đều yêu cầu SHA-256 và kiểm tra cả hai đầu chuyển tiếp cổng ADB.
+
 ## Geofence
+
+Trên máy ảo Android 9 có Google Play Services và Chrome, chạy riêng sau khi đăng xuất. Bật chế độ chính xác cao trước khi chạy. Các phiên bản Android có màn hình cấp quyền nền riêng cần được nghiệm thu thủ công.
+
+```powershell
+npm.cmd run test:android -- --geofence
+```
+
+Bộ thử tạo một hộp ghim tại khu vực riêng, xác nhận máy chủ chỉ trả một ghim trong 2 km rồi bật thông báo. Khi app ở nền, vị trí được chuyển từ khoảng 665 m ra xa hơn 1 km. Bài thử kiểm tra khoảng cách cập nhật sau khi mở lại. Sau khi đưa ứng dụng xuống nền và trở lại, bộ thử đếm các sự kiện Android trong 10 giây. Trên Android 9 phải có một hoặc hai lượt khôi phục màn hình chính và không có lượt thoát màn hình cấp quyền. Thiếu nhật ký cũng làm bài kiểm tra thất bại.
+
+Lần xuống nền tiếp theo, bộ thử đưa vị trí vào vùng và đợi khoảng ba phút để kênh `nearby-capsules` có thêm đúng một thông báo trong lúc app vẫn ở nền. Không nhận được trong thời gian này thì ghi lỗi và kiểm tra lại thiết bị. Nếu kịch bản dừng giữa chừng, hãy mở lại app, tắt báo gần hộp và đăng xuất tài khoản lab trước lượt sau.
 
 Chạy `node --test scripts/android-geofence.test.mjs` để kiểm tra callback cùng các quyền, giới hạn vùng và chống báo trùng với hệ điều hành giả lập bằng mock.
 

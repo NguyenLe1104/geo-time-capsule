@@ -10,10 +10,20 @@ const env = process.env;
 export function checkTarget(config) {
   assert.equal(config.GEO_QA_DEVICE, 'disposable', 'Use a dedicated lab emulator');
   assert.match(config.ANDROID_SERIAL ?? '', /^emulator-\d{4,5}$/);
+  assert.match(config.GEO_QA_SHA256 ?? '', /^[a-f0-9]{64}$/i);
   assert.ok(!config.CAPSULE_SMOKE_API && !config.CAPSULE_SMOKE_ISSUER && !config.CAPSULE_SMOKE_PASSWORD);
   if (config.GEO_LD_CONSOLE) {
     assert.match(config.GEO_LD_INDEX ?? '', /^\d+$/);
     assert.equal(Number(config.ANDROID_SERIAL.slice(9)), 5554 + 2 * Number(config.GEO_LD_INDEX));
+  }
+}
+
+export function checkReverse(output, offset = '0') {
+  assert.match(offset, /^\d{1,5}$/);
+  assert.ok(Number(offset) <= 65535 - 19000);
+  const pairs = output.trim().split(/\r?\n/).map(line => line.trim().split(/\s+/).slice(-2).join(' '));
+  for (const port of [18080, 18081, 19000]) {
+    assert.ok(pairs.includes('tcp:' + port + ' tcp:' + (port + Number(offset))));
   }
 }
 
@@ -119,9 +129,8 @@ export function android(dir) {
     assert.match(path, /^\/data\/app\/[A-Za-z0-9~+_./=-]+\/base\.apk$/);
     const sha256 = shell('sha256sum', path).slice(0, 64);
     assert.match(sha256, /^[a-f0-9]{64}$/);
-    if (env.GEO_QA_SHA256) assert.equal(sha256, env.GEO_QA_SHA256.toLowerCase());
-    const reverse = run(['reverse', '--list']);
-    for (const port of [18080, 18081, 19000]) assert.ok(reverse.includes(' tcp:' + port + ' '));
+    assert.equal(sha256, env.GEO_QA_SHA256.toLowerCase());
+    checkReverse(run(['reverse', '--list']), env.GEO_QA_PORT_OFFSET);
     shell('monkey', '-p', app, '1');
     return { sha256, android: shell('getprop', 'ro.build.version.release').trim() };
   }
