@@ -81,6 +81,10 @@ func (a API) authorize(next func(http.ResponseWriter, *http.Request, capsule.Use
 			fail(w, err)
 			return
 		}
+		if user.Restricted && sendsContent(r.Pattern) {
+			fail(w, capsule.ErrRestricted)
+			return
+		}
 		next(w, r.WithContext(context.WithValue(r.Context(), operatorKey{}, identity.Operator)), user)
 	}
 }

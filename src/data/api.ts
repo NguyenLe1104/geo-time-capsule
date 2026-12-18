@@ -5,16 +5,21 @@ import { z } from 'zod';
 
 import { env } from '@/core/config/env';
 import { cardSchema, contentSchema, entrySchema, idSchema, inboxItemSchema, radarSchema, sendStateSchema, sentItemSchema, unlockSchema, uploadSchema, userSchema, type Draft, type Point } from '@/domain/capsule';
+import {
+  blockSchema, feedbackSchema, friendSchema, libraryFiltersSchema, librarySchema, noticesSchema, operatorUserSchema,
+  profileInputSchema, profileSchema, type FriendAction, type LibraryFilters, type Notice, type ProfileInput, type Reaction,
+} from '@/domain/community';
 import { invitationSchema, inviteReceiptSchema } from '@/domain/invitation';
 import { journeyRequestSchema, journeySummarySchema, type JourneyRequest } from '@/domain/journey';
 import { meetupDetailSchema, meetupMemorySchema, meetupSchema, type MeetupNote, type MeetupRequest } from '@/domain/meetup';
 import { listPageSchema, pagePath } from '@/domain/pagination';
 import type { NotificationDevice } from '@/domain/notifications';
-import { deletionReceiptSchema, deletionSchema, safetyResultSchema, type ReportReason } from '@/domain/safety';
+import { deletionReceiptSchema, deletionSchema, reportSchema, safetyResultSchema, type ReportReason } from '@/domain/safety';
 import { accessToken, sessionRevision } from './session';
 
 const messages: Record<string, string> = {
   rate_limited: 'Bạn đã gửi nhiều lời mời. Hãy đợi một phút rồi thử lại.',
+  account_restricted: 'Tài khoản đang bị giới hạn gửi nội dung. Hãy liên hệ hỗ trợ.',
   account_deleted: 'Tài khoản đã yêu cầu xóa. Hãy đăng xuất hoặc đổi tài khoản.',
   unauthorized: 'Phiên hết hạn. Hãy đăng nhập lại.',
   not_found: 'Không tìm thấy hộp hoặc người nhận.',
@@ -90,8 +95,8 @@ export function createAPI(discovery: DiscoveryDocument) {
     return schema.parse(result);
   }
 
-  async function uploadMedia(path: string, kind: 'photo' | 'audio', uri: string) {
-    const ticket = await request(path + '/uploads', uploadSchema, { kind });
+  async function uploadMedia(path: string, kind: 'photo' | 'audio', uri: string, signal?: AbortSignal) {
+    const ticket = await request(path + '/uploads', uploadSchema, { kind }, signal);
     const file = new File(uri);
     if (!file.size || file.size > (kind === 'photo' ? 8 : 3) * 1024 * 1024) {
       throw new Error('Tệp vượt giới hạn kích thước hoặc đã bị xóa.');
@@ -100,24 +105,67 @@ export function createAPI(discovery: DiscoveryDocument) {
     Object.entries(ticket.fields).forEach(([key, value]) => form.append(key, value));
     form.append('file', file, kind === 'photo' ? 'photo.jpg' : 'audio.m4a');
     assertSession();
-    const uploaded = await expoFetch(ticket.url, { method: 'POST', body: form });
+    if (signal?.aborted) throw new Error('Yêu cầu đã bị hủy.');
+    const uploaded = await expoFetch(ticket.url, { method: 'POST', body: form, signal });
     assertSession();
     if (!uploaded.ok) throw new Error('Tải tệp lên thất bại. Hãy thử lại.');
   }
 
+  // The first /me also determines who owns queued drafts. A token refresh
+  // can outlive fetch cancellation, so bound the entire call and ignore late results.
+  async function me({ signal }: { signal?: AbortSignal } = {}) {
+    if (signal?.aborted) throw new Error('Yêu cầu đã bị hủy.');
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    const stopped = new Promise<never>((_, reject) => {
+      controller.signal.addEventListener('abort', () => reject(new Error(
+        signal?.aborted ? 'Yêu cầu đã bị hủy.' : 'Quá thời gian tải tài khoản. Hãy thử lại.',
+      )), { once: true });
+    });
+    signal?.addEventListener('abort', cancel);
+    const timer = setTimeout(cancel, 30_000);
+    try {
+      return await Promise.race([stopped, request('/me', userSchema, undefined, controller.signal)]);
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', cancel);
+    }
+  }
+
   return {
-    me: () => request('/me', userSchema),
+    me,
+    profile: () => request('/profile', profileSchema),
+    saveProfile: (profile: ProfileInput) => request('/profile', safetyResultSchema, profileInputSchema.parse(profile)),
+    blocks: () => request('/blocks', z.array(blockSchema)),
+    unblock: (id: string) => request('/blocks/' + id + '/remove', safetyResultSchema, {}),
+    friends: () => request('/friends', z.array(friendSchema)),
+    requestFriend: (username: string) => request('/friends', safetyResultSchema, { username }),
+    friendAction: (id: string, action: FriendAction) => request('/friends/' + id, safetyResultSchema, { action }),
+    notices: (offset = 0) => request('/notices?offset=' + offset, noticesSchema),
+    readNotice: (id: string, kind: Notice['kind']) => request('/notices/' + id + '/read', safetyResultSchema, { kind }),
+    library: (filters: LibraryFilters, offset = 0) =>
+      request('/library/search', librarySchema, { ...libraryFiltersSchema.parse(filters), offset }),
+    feedback: (id: string) => request('/capsules/' + id + '/feedback', z.array(feedbackSchema)),
+    react: (id: string, reaction: Reaction, message: string) =>
+      request('/capsules/' + id + '/feedback', safetyResultSchema, { reaction, message }),
+    clearReaction: (id: string) => request('/capsules/' + id + '/feedback/remove', safetyResultSchema, {}),
+    reports: () => request('/operator/reports', z.array(reportSchema)),
+    resolveReport: (id: string, decision: 'remove' | 'dismiss') =>
+      request('/operator/reports/' + id + '/resolve', safetyResultSchema, { decision }),
+    operatorUsers: (username: string) => request('/operator/users/search', z.array(operatorUserSchema), { username }),
+    restrictUser: (id: string, restricted: boolean) =>
+      request('/operator/users/' + id + '/restriction', safetyResultSchema, { restricted }),
     requestDeletion: (confirm: 'DELETE', receipt?: string) => request('/account/deletion', deletionSchema, { confirm, receipt }),
     reportCapsule: (id: string, reason: ReportReason) => request('/capsules/' + id + '/report', safetyResultSchema, { reason }),
     blockSender: (id: string) => request('/capsules/' + id + '/block', safetyResultSchema, {}),
     reportCrash: () => request('/diagnostics/crash', safetyResultSchema, {}),
     recipient: (username: string) => request('/recipients/' + encodeURIComponent(username), userSchema),
-    create: (draft: Draft) => request('/capsules', idSchema, draft),
+    create: (draft: Draft, signal?: AbortSignal) => request('/capsules', idSchema, draft, signal),
     discardDraft: (id: string) => request('/capsules/' + id + '/discard', idSchema, {}),
-    sendState: (id: string) => request('/capsules/' + id + '/send-state', sendStateSchema),
+    sendState: (id: string, signal?: AbortSignal) => request('/capsules/' + id + '/send-state', sendStateSchema, undefined, signal),
     sentPage: (cursor?: string) => request(pagePath('/sent', cursor), listPageSchema(sentItemSchema)),
-    createInvitation: (draft: Draft, code: string, expectedUsername?: string) =>
-      request('/invitations', idSchema, { ...draft, code, expected_username: expectedUsername }),
+    createInvitation: (draft: Draft, code: string, expectedUsername?: string, signal?: AbortSignal) =>
+      request('/invitations', idSchema, { ...draft, code, expected_username: expectedUsername }, signal),
     invitationsPage: (cursor?: string) => request(pagePath('/invitations', cursor), listPageSchema(invitationSchema)),
     invitations: () => request('/invitations', z.array(invitationSchema)),
     claimInvitation: (code: string) => request('/invitations/claim', inviteReceiptSchema, { code }),
@@ -125,13 +173,13 @@ export function createAPI(discovery: DiscoveryDocument) {
     renewInvitation: (id: string, code: string) => request('/invitations/' + id + '/renew', idSchema, { code }),
     publishInvitation: (id: string, recipientID: string) =>
       request('/invitations/' + id + '/publish', idSchema, { recipient_id: recipientID }),
-    upload: (id: string, kind: 'photo' | 'audio', uri: string) => uploadMedia('/capsules/' + id, kind, uri),
+    upload: (id: string, kind: 'photo' | 'audio', uri: string, signal?: AbortSignal) => uploadMedia('/capsules/' + id, kind, uri, signal),
     uploadMeetupAudio: (id: string, uri: string) => uploadMedia('/meetups/' + id, 'audio', uri),
     meetupMemories: () => request('/passport/meetups', z.array(meetupMemorySchema)),
     journeysPage: (cursor?: string) => request(pagePath('/journeys', cursor), listPageSchema(journeySummarySchema)),
     createJourney: (input: JourneyRequest) => request('/journeys', idSchema, journeyRequestSchema.parse(input)),
     revokeJourney: (id: string) => request('/journeys/' + id + '/revoke', idSchema, {}),
-    publish: (id: string) => request('/capsules/' + id + '/publish', idSchema, {}),
+    publish: (id: string, signal?: AbortSignal) => request('/capsules/' + id + '/publish', idSchema, {}, signal),
     nearby: (point: Point) => request('/discovery/nearby', z.array(cardSchema), point),
     radar: (id: string, point: Point) => request('/capsules/' + id + '/radar', radarSchema, point),
     unlock: (id: string, sample: Point & { accuracy_m: number; observed_at: string }) =>

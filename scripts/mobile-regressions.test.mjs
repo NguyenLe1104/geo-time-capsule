@@ -227,6 +227,46 @@ for (const failedKey of ['capsules-oidc-deletion', 'capsules-oidc-refresh']) {
   });
 }
 
+test('a stalled token on cold start releases the profile query for retry and cannot send late', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const firstToken = Promise.withResolvers();
+  let attempts = 0;
+  const session = { sessionRevision: () => 1, accessToken: async () => ++attempts === 1 ? firstToken.promise : 'retry' };
+  const { createAPI } = load('data/api.ts', {
+    'expo/fetch': {}, 'expo-file-system': {}, zod: { z }, './session': session,
+    '@/core/config/env': { env: { EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid' } },
+    '@/domain/capsule': capsule, '@/domain/community': {}, '@/domain/pagination': pagination,
+    '@/domain/invitation': {}, '@/domain/meetup': {}, '@/domain/safety': {}, '@/domain/journey': {},
+  });
+  const account = { id: alice, username: 'alice' };
+  const send = t.mock.method(globalThis, 'fetch', async () => Response.json(account));
+  const api = createAPI({});
+  const client = new QueryClient();
+  t.after(() => client.clear());
+  const queryKey = ['profile'];
+  const options = { queryKey, queryFn: api.me, retry: false };
+  assert.equal(client.getQueryData(queryKey), undefined);
+  const first = client.fetchQuery(options).catch(error => error);
+  await setImmediate();
+  t.mock.timers.tick(29_999);
+  await setImmediate();
+  assert.equal(client.getQueryState(queryKey).fetchStatus, 'fetching');
+  t.mock.timers.tick(1);
+  await setImmediate();
+  const failed = client.getQueryState(queryKey);
+  assert.equal(failed.fetchStatus, 'idle');
+  assert.equal(failed.status, 'error');
+  assert.equal(failed.data, undefined);
+  assert.equal((await first).message, 'Quá thời gian tải tài khoản. Hãy thử lại.');
+  assert.equal(send.mock.callCount(), 0);
+  assert.deepEqual(await client.fetchQuery(options), account);
+  assert.equal(send.mock.callCount(), 1);
+  firstToken.resolve('stale');
+  await setImmediate();
+  assert.equal(send.mock.callCount(), 1);
+  assert.deepEqual(client.getQueryData(queryKey), account);
+});
+
 for (const status of [200, 403, 401]) {
   test('session change during HTTP ' + status + ' rejects the old result without retry', async t => {
     let revision = 0;
@@ -235,6 +275,7 @@ for (const status of [200, 403, 401]) {
       'expo/fetch': {}, 'expo-file-system': {}, zod: { z }, './session': session,
       '@/core/config/env': { env: { EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid' } },
       '@/domain/capsule': { userSchema: z.object({ username: z.string() }) },
+      '@/domain/community': {},
       '@/domain/pagination': pagination,
       '@/domain/invitation': {}, '@/domain/meetup': {}, '@/domain/safety': {}, '@/domain/journey': {},
     });
@@ -261,6 +302,7 @@ test('a completed upload cannot signal success after logout', async t => {
     zod: { z }, './session': { sessionRevision: () => revision, accessToken: async () => 'qa' },
     '@/core/config/env': { env: { EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid' } },
     '@/domain/capsule': { uploadSchema: z.object({ url: z.url(), fields: z.object({}) }) },
+    '@/domain/community': {},
     '@/domain/pagination': pagination,
     '@/domain/invitation': {}, '@/domain/meetup': {}, '@/domain/safety': {}, '@/domain/journey': {},
   });
@@ -275,6 +317,7 @@ test('notification client forwards cancellation and skips retries after cancella
     'expo/fetch': {}, 'expo-file-system': {}, zod: { z }, './session': session,
     '@/core/config/env': { env: { EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid' } },
     '@/domain/capsule': {}, '@/domain/invitation': {}, '@/domain/meetup': {}, '@/domain/safety': {},
+    '@/domain/community': {},
     '@/domain/pagination': pagination,
     '@/domain/journey': {},
   });
@@ -342,6 +385,7 @@ function screen(file, name, extra = {}, initialError = new Error('old')) {
     'expo-router': { useFocusEffect: (effect) => effects.push(effect) },
     'react-native': { StyleSheet: { create: (styles) => styles } },
     './auth': auth, '@/presentation/auth': auth, './ui': ui, '@/presentation/ui': ui, '@/presentation/capsule-safety': {},
+    '@/presentation/feedback': {}, './community-cache': load('presentation/community-cache.tsx', {}),
     './audio-link': {}, './anniversary': {}, './meetup-recording': {}, '@/presentation/audio-link': {}, '@/presentation/anniversary': {},
     '@/data/api': { APIError: Error }, '@/data/location': { LocationPermissionError: Error },
     'expo-audio': {}, 'expo-image': {}, 'expo-location': {}, 'react-native-reanimated': {},
@@ -687,7 +731,7 @@ test('blocking needs confirmation and clears cached boxes on success, preserving
     'react-native': { Alert: { alert: (_, __, options) => { actions = options; } } },
     '@tanstack/react-query': {
       useQueryClient: () => ({ resetQueries({ predicate }) {
-        for (const key of ['content', 'opening', 'inbox', 'nearby', 'passport', 'meetups', 'profile']) {
+        for (const key of ['content', 'opening', 'inbox', 'nearby', 'passport', 'meetups', 'sent', 'friends', 'feedback', 'blocks', 'profile']) {
           assert.equal(predicate({ queryKey: [key] }), key !== 'profile');
         }
         calls.push('reset');
@@ -731,6 +775,7 @@ test('an OAuth callback leaves the invitation intact for the next authenticated 
   const restore = load('app/_layout.tsx', {
     '@/global.css': {}, '@/data/nearby-alerts': {}, '@/data/invitations': data,
     '@/presentation/auth': {}, '@/presentation/ui': {}, '@/presentation/notification-routes': {},
+    '@/presentation/outbox': {},
     '@tanstack/react-query': {}, 'react-native-safe-area-context': {}, 'react/jsx-runtime': jsx,
     react: { useEffect: (effect) => effect(), useRef: (current) => ({ current }) },
     'expo-router': {

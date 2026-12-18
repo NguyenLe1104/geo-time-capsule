@@ -6,6 +6,20 @@ import (
 )
 
 type Repository interface {
+	Profile(ctx context.Context, user string) (Profile, error)
+	SaveProfile(ctx context.Context, user string, profile ProfileInput) error
+	Blocks(ctx context.Context, user string) ([]Block, error)
+	Unblock(ctx context.Context, user, blockID string) error
+	Friends(ctx context.Context, user string) ([]Friend, error)
+	RequestFriend(ctx context.Context, user, username string) error
+	FriendAction(ctx context.Context, user, target, action string) error
+	Notices(ctx context.Context, user string, offset int) (NoticePage, error)
+	ReadNotice(ctx context.Context, user, id, kind string) error
+	Library(ctx context.Context, user string, filters LibraryFilters) (LibraryPage, error)
+	Feedback(ctx context.Context, user, id string) ([]Feedback, error)
+	SaveFeedback(ctx context.Context, user, id string, input *Reaction) error
+	OperatorUsers(ctx context.Context, username string) ([]OperatorUser, error)
+	RestrictUser(ctx context.Context, moderator, target string, restricted bool) error
 	RequestDeletion(ctx context.Context, user string, receiptHash []byte) error
 	DeletionConfirmed(ctx context.Context, hash [32]byte) (bool, error)
 	ReportCapsule(ctx context.Context, user, id, reason string) error

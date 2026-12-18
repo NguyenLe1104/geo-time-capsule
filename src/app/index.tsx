@@ -9,6 +9,7 @@ import type { Point } from '@/domain/capsule';
 import { useCapsuleSession } from '@/presentation/auth';
 import { CapsuleMap } from '@/presentation/capsule-map';
 import { Cover, Icon, JournalLink, Spread } from '@/presentation/journal';
+import { NoticeLink } from '@/presentation/notice';
 import { Action, Caption, Copy, Group, Heading, Loading, Page, Problem, Title, palette } from '@/presentation/ui';
 
 export default function Home() {
@@ -95,6 +96,10 @@ export default function Home() {
     <Spread>
       <JournalLink tile icon="sent" label="Hộp đã gửi" onPress={() => router.push('/sent-invitations')} />
       <JournalLink tile icon="drafts" label="Bản nháp" onPress={() => router.push('/drafts')} />
+    </Spread>
+    <Spread>
+      <NoticeLink focused={focused && !!profile.data} />
+      <JournalLink tile icon="user" label="Bạn bè" onPress={() => router.push('/friends')} />
     </Spread>
     <Heading>Tìm quanh đây</Heading>
     <Caption>Khám phá các hộp trong vòng 2 km. Bạn chọn khi nào chia sẻ vị trí.</Caption>

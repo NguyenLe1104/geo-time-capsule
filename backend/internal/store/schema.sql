@@ -148,6 +148,12 @@ CREATE TABLE IF NOT EXISTS sender_blocks (
     CHECK (recipient_id <> sender_id)
 );
 
+-- Old blocks carry no proof of a disclosed identity or an original timestamp.
+ALTER TABLE sender_blocks ADD COLUMN IF NOT EXISTS block_id uuid NOT NULL DEFAULT gen_random_uuid();
+ALTER TABLE sender_blocks ADD COLUMN IF NOT EXISTS disclose_name boolean NOT NULL DEFAULT false;
+ALTER TABLE sender_blocks ADD COLUMN IF NOT EXISTS blocked_at timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS sender_blocks_record_idx ON sender_blocks(block_id);
+
 CREATE TABLE IF NOT EXISTS capsule_reports (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     capsule_id uuid NOT NULL REFERENCES capsules(id) ON DELETE CASCADE,
@@ -248,3 +254,69 @@ CREATE TABLE IF NOT EXISTS journey_entries (
     PRIMARY KEY (journey_id, recipient_id, position),
     FOREIGN KEY (journey_id, position) REFERENCES journey_stops(journey_id, position) ON DELETE CASCADE
 );
+
+-- Profile data is opt-in for friends. The stable login handle never changes.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name text CHECK (char_length(display_name) BETWEEN 1 AND 60);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar text NOT NULL DEFAULT 'leaf'
+    CHECK (avatar IN ('leaf','sun','moon','star','heart','wave'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_visibility text NOT NULL DEFAULT 'private'
+    CHECK (profile_visibility IN ('friends','private'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS allow_requests boolean NOT NULL DEFAULT true;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS restricted boolean NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS restricted_users_idx ON users(username) WHERE restricted;
+
+CREATE TABLE IF NOT EXISTS user_restriction_log (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    target_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    moderator_id uuid REFERENCES users(id) ON DELETE SET NULL,
+    restricted boolean NOT NULL,
+    changed_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE TABLE IF NOT EXISTS friendships (
+    requester uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    recipient uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    accepted boolean NOT NULL DEFAULT false,
+    CHECK (requester<>recipient),
+    PRIMARY KEY(requester,recipient)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS friendship_pair_idx
+    ON friendships(least(requester,recipient),greatest(requester,recipient));
+CREATE INDEX IF NOT EXISTS friend_recipient_idx ON friendships(recipient);
+
+CREATE TABLE IF NOT EXISTS notice_reads (
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    capsule_id uuid NOT NULL REFERENCES capsules(id) ON DELETE CASCADE,
+    kind text NOT NULL CHECK (kind IN ('new','due')),
+    PRIMARY KEY(user_id,capsule_id,kind)
+);
+-- Derive the private history from the same visibility and schedule as delivery.
+-- It remains available without a push token or a running worker.
+CREATE OR REPLACE FUNCTION capsule_notices(viewer uuid)
+RETURNS TABLE(capsule_id uuid, title text, kind text, occurred_at timestamptz)
+LANGUAGE SQL STABLE AS $$
+    SELECT c.id,c.title,n.kind,n.occurred_at
+    FROM visible_capsules(viewer) c
+    CROSS JOIN LATERAL (VALUES ('new',c.sealed_at),('due',c.unlock_at)) n(kind,occurred_at)
+    WHERE c.recipient_id=viewer AND c.visibility='private'
+      AND ((n.kind='new' AND c.owner_id<>viewer)
+        OR (n.kind='due' AND c.unlock_at>c.sealed_at AND c.unlock_at<=clock_timestamp()))
+$$;
+
+CREATE TABLE IF NOT EXISTS capsule_feedback (
+    capsule_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    reaction text NOT NULL CHECK (reaction IN ('heart','smile','wow','thanks')),
+    message text NOT NULL CHECK (char_length(message)<=500),
+    updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY(capsule_id,user_id),
+    FOREIGN KEY (capsule_id,user_id) REFERENCES unlocks(capsule_id,user_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS feedback_user_idx ON capsule_feedback(user_id);
+
+-- A venue owner can see aggregate counts only, even after a visitor unlocks.
+CREATE OR REPLACE FUNCTION venue_capsule(box_id uuid) RETURNS boolean
+LANGUAGE SQL STABLE AS $$
+    SELECT EXISTS(SELECT FROM journey_entries e JOIN journeys j ON j.id=e.journey_id
+        WHERE e.capsule_id=box_id AND j.kind='venue')
+$$;

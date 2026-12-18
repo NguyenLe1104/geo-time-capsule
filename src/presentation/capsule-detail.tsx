@@ -13,6 +13,7 @@ import { Anniversary } from '@/presentation/anniversary';
 import { AudioLink } from '@/presentation/audio-link';
 import { useCapsuleSession } from '@/presentation/auth';
 import { CapsuleSafety } from '@/presentation/capsule-safety';
+import { RecipientFeedback } from '@/presentation/feedback';
 import { Action, Copy, Group, Loading, Page, Problem, Title } from '@/presentation/ui';
 
 function Radar({ bearing, distance }: { bearing: number; distance: number }) {
@@ -149,6 +150,7 @@ export function CapsuleDetail({ id }: { id: string }) {
       }} />}
       {(content.data.photo_url || content.data.audio_url) &&
         <Action label="Tải lại tệp" subtle disabled={content.isFetching} onPress={() => void refetchContent()} />}
+      {content.data.sender_username && <RecipientFeedback id={id} sender={content.data.sender_username} />}
       {content.data.sender_username && <Action label="Gửi hộp đáp lại" onPress={() => {
         const sender = content.data?.sender_username;
         if (sender) router.push({ pathname: '/create', params: { replyTo: sender } });

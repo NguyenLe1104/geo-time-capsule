@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -446,6 +447,7 @@ export async function smoke() {
   assert.equal((await request(bob, path + '/unlock', sample(), 409)).error, 'too_early');
   await request(charlie, path + '/content', undefined, 404);
   await request(bob, path + '/content', undefined, 403);
+  await request(bob, path + '/feedback', { reaction: 'heart' }, 404);
   const bobCards = await request(bob, '/v1/discovery/nearby', center);
   const hidden = bobCards.find((card) => card.id === id);
   assert.equal(hidden?.discovery_mode, 'radar');
@@ -472,6 +474,11 @@ export async function smoke() {
   assert.equal(charlieInbox.some((item) => item.capsule_id === id), false);
   await request(alice, '/v1/capsules/' + bobDraft.id + '/publish', {});
   assertInboxItem(await request(bob, '/v1/inbox'), bobDraft, 'not_due');
+  const lockedFilters = { folder: 'inbox', order: 'newest', query: bobDraft.title, status: 'not_due' };
+  const lockedBoxes = await request(bob, '/v1/library/search', lockedFilters);
+  assert.ok(lockedBoxes.items.some(item => item.capsule_id === bobDraft.id && item.username === ''));
+  const bySender = await request(bob, '/v1/library/search', { ...lockedFilters, username: 'alice' });
+  assert.deepEqual(bySender.items, []);
 
   await delay(Math.max(0, Date.parse(draft.unlock_at) - Date.now() + 200));
   assertInboxItem(await request(bob, '/v1/inbox'), draft, 'due');
@@ -495,6 +502,8 @@ export async function smoke() {
   unsigned.search = '';
   assert.equal((await fetch(unsigned)).status, 403);
   await waitFor(async () => (await request(bob, '/v1/passport')).some((entry) => entry.capsule_id === id), 'passport projection');
+  const { smokeCommunity } = await import('./smoke-community.mjs');
+  await smokeCommunity(request, alice, bob, charlie, draft);
   const sender = await request(bob, '/v1/recipients/' + encodeURIComponent(content.sender_username));
   assert.deepEqual(sender, profiles[0]);
   const reply = { ...draft, title: 'Reply smoke capsule', id: randomUUID(), recipient_id: sender.id, unlock_at: bobDraft.unlock_at };

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { eraseIdentity } from './erase-identity.mjs';
+import { releaseCommunity } from './smoke-community.mjs';
 import { request } from './smoke.mjs';
 import { adminAPI, compose, fixture, issuer, sql } from './lab-access.mjs';
 
@@ -27,7 +29,26 @@ const published = async () => {
   return path;
 };
 const first = await published();
+const hidden = await send(receiver, '/v1/library/search', { folder: 'inbox', order: 'newest' });
+assert.equal(hidden.items[0].username, '');
+const filtered = await send(receiver, '/v1/library/search', { folder: 'inbox', order: 'newest', username: sender.username });
+assert.deepEqual(filtered.items, []);
+// A locked public radar box must not reveal its author through a block record.
+const locked = { ...draft(), visibility: 'public', unlock_at: new Date(Date.now() + 3600000).toISOString() };
+await send(sender, '/v1/capsules', locked, 201);
+await send(sender, '/v1/capsules/' + locked.id + '/publish', {});
+await send(receiver, '/v1/capsules/' + locked.id + '/block', {});
+const [anonymousBlock] = await send(receiver, '/v1/blocks');
+assert.deepEqual(Object.keys(anonymousBlock).sort(), ['blocked_at', 'id', 'username']);
+assert.equal(anonymousBlock.username, '');
+assert.notEqual(anonymousBlock.id, sender.id);
+assert.ok(Number.isFinite(Date.parse(anonymousBlock.blocked_at)));
+await send(receiver, '/v1/blocks/' + sender.id + '/remove', {});
+assert.deepEqual(await send(receiver, '/v1/blocks'), [anonymousBlock]);
+await send(receiver, '/v1/blocks/' + anonymousBlock.id + '/remove', {});
+assert.deepEqual(await send(receiver, '/v1/blocks'), []);
 await send(receiver, first + '/unlock', sample());
+await releaseCommunity(send, sender, receiver, operator, first);
 await send(operator, first + '/report', { reason: 'abuse' }, 404);
 await send(operator, first + '/block', {}, 404);
 await send(receiver, first + '/report', { reason: 'invalid' }, 400);

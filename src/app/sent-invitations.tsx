@@ -8,6 +8,7 @@ import { clearSentInvite, renewSentInvite, shareSentInvite } from '@/data/invita
 import type { Invitation } from '@/domain/invitation';
 import { useCapsuleSession } from '@/presentation/auth';
 import { capsuleReviewText } from '@/presentation/draft-editor';
+import { SentFeedback } from '@/presentation/feedback';
 import { PageControls, useListPage } from '@/presentation/list-pages';
 import { Action, Copy, Group, Heading, Loading, Page, Problem, Tabs } from '@/presentation/ui';
 
@@ -113,11 +114,13 @@ export default function SentInvitations() {
     {current.items?.length === 0 && <Copy>{current.page.previous ? 'Trang này không còn mục nào.' :
       tab === 'sent' ? 'Bạn chưa chôn hộp nào.' : 'Bạn chưa có bản nháp nào gửi qua lời mời.'}</Copy>}
     {tab === 'sent' ? <>
+      <Action label="Tìm và lọc hộp đã gửi" onPress={() => router.push({ pathname: '/library', params: { folder: 'sent' } })} />
       {sent.items?.map((item) => <Group key={item.capsule_id}>
         <Heading>{item.title}</Heading>
         <Copy>{item.visibility === 'private' ? 'Riêng tư' + (item.recipient_username ? ' · @' + item.recipient_username : '') : 'Công khai'}</Copy>
         <Copy>Giờ mở {new Date(item.unlock_at).toLocaleString('vi-VN')}</Copy>
         {item.invitation_status === 'claimed' && <Copy>Đã nhận lời mời</Copy>}
+        <SentFeedback id={item.capsule_id} />
       </Group>)}
     </> : <>
       {invitations.items?.map((item) => <InvitationCard key={item.capsule_id} item={item} owner={profile.data?.id} />)}

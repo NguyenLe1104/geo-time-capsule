@@ -43,6 +43,232 @@ paths:
           content:
             text/html:
               schema: { type: string }
+  /v1/profile:
+    get:
+      operationId: getProfile
+      description: Own settings and server-authorized capabilities.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: saveProfile
+      description: Replace profile settings. The login handle is immutable.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfileInput' }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommunityResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/blocks:
+    get:
+      operationId: listBlocks
+      description: Only the caller's block records. Sender handles are disclosed only for direct friend actions and previously opened capsules.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Block' } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/blocks/{id}/remove:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: unblock
+      description: Unblock by block record ID without restoring a past friendship. A user ID cannot remove a block.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommunityResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/friends:
+    get:
+      operationId: friends
+      description: Contacts and requests. Profile details require accepted friendship and friend visibility.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Friend' } }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: requestFriend
+      description: Request by exact handle. Shares the 20 invitations per minute sender limit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [username], properties: { username: { type: string } } }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommunityResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/friends/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: changeFriendship
+      description: ID of the other user. Only the recipient can accept or decline.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [action], properties: { action: { type: string, enum: [accept, decline, cancel, remove, block] } } }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommunityResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/notices:
+    get:
+      operationId: notices
+      description: Private boxes received or reaching their scheduled time. Newest first, 25 per page. Independent of push settings.
+      parameters:
+        - { in: query, name: offset, schema: { type: integer, minimum: 0 } }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Notices' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/notices/{id}/read:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: readNotice
+      description: Mark one visible notice read by capsule ID and kind.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [kind], properties: { kind: { type: string, enum: [new, due] } } }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommunityResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/library/search:
+    post:
+      operationId: library
+      description: Search sealed boxes by literal title substring, exact counterpart handle and recipient status. Sort by unlock time with ID tie break, 25 per page. Inbox handles are empty and excluded from username filtering until the recipient opens the box. Public sent boxes have an empty username. Anonymous venue claims are excluded from sent results.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LibraryFilters' }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LibraryPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/capsules/{id}/feedback:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    get:
+      operationId: feedback
+      description: Sender sees replies. Other users see only their own reply after unlocking. No feedback on anonymous venue claims.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Feedback' } }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: react
+      description: Upsert one reply from the unlocked reader to the sender. Omit message to clear its text.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Reaction' }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommunityResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/capsules/{id}/feedback/remove:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: clearReaction
+      description: Remove only the caller’s feedback, including after a block.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommunityResult' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/operator/users/search:
+    post:
+      operationId: operatorUsers
+      description: Moderator only. Exact username or an empty string for the first 100 restricted accounts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [username], properties: { username: { type: string } } }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/OperatorUser' } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/operator/users/{id}/restriction:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      operationId: restrictUser
+      description: Moderator only. Restricts new content and requests. Existing reads, reporting and account deletion remain available. No self restriction.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [restricted], properties: { restricted: { type: boolean } } }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommunityResult' }
+        default: { $ref: '#/components/responses/Error' }
   /v1/operator/reports:
     get:
       operationId: pendingReports
@@ -966,7 +1192,7 @@ components:
             properties:
               id: { type: string, format: uuid }
     Error:
-      description: unauthorized, not_found, invalid_request, conflict, too_early, outside_radius, invalid_location, locked, invalid_media, invite_expired, invite_revoked, invite_recipient_required, meetup_expired, meetup_not_ready, meetup_same_point, journey_overlap, journey_full, rate_limited, or internal_error
+      description: unauthorized, account_restricted, account_deleted, not_found, invalid_request, conflict, too_early, outside_radius, invalid_location, locked, invalid_media, invite_expired, invite_revoked, invite_recipient_required, meetup_expired, meetup_not_ready, meetup_same_point, journey_overlap, journey_full, rate_limited, or internal_error
       content:
         application/json:
           schema:
@@ -975,6 +1201,122 @@ components:
             properties:
               error: { type: string }
   schemas:
+    ProfileInput:
+      type: object
+      additionalProperties: false
+      required: [display_name, avatar, profile_visibility, allow_requests]
+      properties:
+        display_name: { type: string, minLength: 1, maxLength: 60 }
+        avatar: { type: string, enum: [leaf, sun, moon, star, heart, wave] }
+        profile_visibility: { type: string, enum: [friends, private] }
+        allow_requests: { type: boolean }
+    Profile:
+      type: object
+      additionalProperties: false
+      required: [id, username, display_name, avatar, profile_visibility, allow_requests, operator, restricted]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        display_name: { type: string, minLength: 1, maxLength: 60 }
+        avatar: { type: string, enum: [leaf, sun, moon, star, heart, wave] }
+        profile_visibility: { type: string, enum: [friends, private] }
+        allow_requests: { type: boolean }
+        operator: { type: boolean }
+        restricted: { type: boolean }
+    Block:
+      type: object
+      additionalProperties: false
+      required: [id, username, blocked_at]
+      properties:
+        id: { type: string, format: uuid, description: Opaque block record ID unique to the caller and this block. }
+        username: { type: string, description: Empty for legacy blocks or a block from a capsule the caller had not opened. }
+        blocked_at: { type: [string, 'null'], format: date-time, description: Null for legacy blocks. }
+    Friend:
+      type: object
+      additionalProperties: false
+      required: [id, username, status]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        status: { type: string, enum: [incoming, outgoing, friends] }
+        display_name: { type: string, minLength: 1, maxLength: 60 }
+        avatar: { type: string, enum: [leaf, sun, moon, star, heart, wave] }
+    Notice:
+      type: object
+      additionalProperties: false
+      required: [capsule_id, title, kind, occurred_at, read]
+      properties:
+        capsule_id: { type: string, format: uuid }
+        title: { type: string }
+        kind: { type: string, enum: [new, due] }
+        occurred_at: { type: string, format: date-time }
+        read: { type: boolean }
+    Notices:
+      type: object
+      additionalProperties: false
+      required: [items, next_offset, unread]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Notice' } }
+        next_offset: { type: [integer, 'null'], minimum: 0 }
+        unread: { type: integer, minimum: 0 }
+    LibraryFilters:
+      type: object
+      additionalProperties: false
+      required: [folder, order]
+      properties:
+        folder: { type: string, enum: [inbox, sent] }
+        query: { type: string, maxLength: 100 }
+        username: { type: string }
+        status: { type: string, enum: [opened, due, not_due] }
+        order: { type: string, enum: [oldest, newest] }
+        offset: { type: integer, minimum: 0 }
+    LibraryItem:
+      type: object
+      additionalProperties: false
+      required: [capsule_id, title, unlock_at, status, username]
+      properties:
+        capsule_id: { type: string, format: uuid }
+        title: { type: string }
+        unlock_at: { type: string, format: date-time }
+        status: { type: string, enum: [opened, due, not_due] }
+        username: { type: string }
+    LibraryPage:
+      type: object
+      additionalProperties: false
+      required: [items, next_offset]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/LibraryItem' } }
+        next_offset: { type: [integer, 'null'], minimum: 0 }
+    Reaction:
+      type: object
+      additionalProperties: false
+      required: [reaction]
+      properties:
+        reaction: { type: string, enum: [heart, smile, wow, thanks] }
+        message: { type: string, maxLength: 500 }
+    Feedback:
+      type: object
+      additionalProperties: false
+      required: [username, reaction, message, updated_at]
+      properties:
+        username: { type: string }
+        reaction: { type: string, enum: [heart, smile, wow, thanks] }
+        message: { type: string, maxLength: 500 }
+        updated_at: { type: string, format: date-time }
+    OperatorUser:
+      type: object
+      additionalProperties: false
+      required: [id, username, restricted]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        restricted: { type: boolean }
+    CommunityResult:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, const: ok }
     JourneySummary:
       type: object
       required: [id, kind, title, unlock_at, steps, claimed, found, opened, revoked]

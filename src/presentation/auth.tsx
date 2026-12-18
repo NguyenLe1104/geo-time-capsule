@@ -6,6 +6,7 @@ import { Alert, AppState, Platform, Text } from 'react-native';
 import { env } from '@/core/config/env';
 import { resumeAccountDeletions } from '@/data/account-deletion';
 import { createAPI, type CapsuleAPI } from '@/data/api';
+import { hasQueuedDrafts } from '@/data/drafts';
 import { setAlerts } from '@/data/nearby-alerts';
 import { releaseNotificationDevice } from '@/data/push';
 import { acceptSession, accessToken, clearSession, currentIDToken } from '@/data/session';
@@ -13,7 +14,7 @@ import { Cover } from './journal';
 import { SupportLinks } from './support-links';
 import { Action, Caption, Copy, Heading, Loading, Page, Problem, Title } from './ui';
 
-const context = createContext<{ api: CapsuleAPI; signOut: () => Promise<void> } | null>(null);
+const context = createContext<{ api: CapsuleAPI; signOut: () => Promise<void>; outboxSignal: AbortSignal } | null>(null);
 const redirectUri = 'com.geotimecapsule.app://oauthredirect';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -35,7 +36,12 @@ function NativeAuthGate({ children }: PropsWithChildren) {
 
   useEffect(() => {
     let active = true;
+    let reconnect: ReturnType<typeof setTimeout> | undefined;
+    let waiting = false;
+    let failures = 0;
     const restore = async () => {
+      waiting = false;
+      clearTimeout(reconnect);
       try {
         const config = await AuthSession.fetchDiscoveryAsync(env.EXPO_PUBLIC_OIDC_ISSUER);
         const token = await accessToken(config);
@@ -45,16 +51,28 @@ function NativeAuthGate({ children }: PropsWithChildren) {
           setError(null);
         }
       } catch {
-        if (active) setError(new Error('Không thể kết nối máy chủ đăng nhập. Hãy kiểm tra mạng và thử lại.'));
+        if (!active) return;
+        setError(new Error('Không thể kết nối máy chủ đăng nhập. Hãy kiểm tra mạng và thử lại.'));
+        if (hasQueuedDrafts()) {
+          waiting = true;
+          const delay = [5_000, 15_000, 60_000][failures++];
+          if (delay) reconnect = setTimeout(() => {
+            if (AppState.currentState === 'active') void restore();
+          }, delay);
+        }
       } finally {
         if (active) setReady(true);
       }
     };
     void restore();
-    return () => { active = false; };
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (waiting && state === 'active') void restore();
+    });
+    return () => { active = false; clearTimeout(reconnect); subscription.remove(); };
   }, [attempt]);
 
   const api = useMemo(() => authorized && discovery ? createAPI(discovery) : null, [authorized, discovery]);
+  const outbox = useMemo(() => api && new AbortController(), [api]);
 
   async function signIn() {
     if (!discovery) return;
@@ -82,6 +100,7 @@ function NativeAuthGate({ children }: PropsWithChildren) {
   }
 
   const signOut = useCallback(async () => {
+    outbox?.abort();
     const id = currentIDToken();
     try {
       if (api) await releaseNotificationDevice(api).catch(() => undefined);
@@ -98,7 +117,7 @@ function NativeAuthGate({ children }: PropsWithChildren) {
         await setAlerts(false).catch(() => undefined);
       }
     }
-  }, [api, discovery]);
+  }, [api, discovery, outbox]);
 
   useEffect(() => {
     if (!ready) return;
@@ -130,7 +149,7 @@ function NativeAuthGate({ children }: PropsWithChildren) {
     return () => { active = false; clearInterval(timer); subscription.remove(); };
   }, [api, ready, signOut]);
 
-  if (api && authorized) return <context.Provider value={{ api, signOut }}>{children}</context.Provider>;
+  if (api && outbox) return <context.Provider value={{ api, signOut, outboxSignal: outbox.signal }}>{children}</context.Provider>;
   return <Page cover>
     <Cover label="Sổ hành trình" title="Hộp thời gian">
       <Text style={{ color: '#FAF7EF', fontSize: 17, lineHeight: 25 }}>Để lại một lời nhắn ở nơi có ý nghĩa. Hẹn người thương đến mở đúng ngày.</Text>
