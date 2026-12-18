@@ -42,3 +42,17 @@ func TestCommunityAccess(t *testing.T) {
 		t.Fatal("legacy me contract changed")
 	}
 }
+
+func TestOperatorSearchRequiresExplicitUsername(t *testing.T) {
+	api := newTestAPI(&stubRepo{}, nil)
+	api.Verifier = stubVerifier{verifyFn: func(context.Context, string) (Identity, error) {
+		return Identity{Username: "moderator", Subject: "sub", Issuer: "issuer", Operator: true}, nil
+	}}
+	h := api.Handler()
+	for _, body := range []string{`{}`, `{"username":null}`, `null`} {
+		r := doRequest(t, h, "POST", "/v1/operator/users/search", "valid-token", body)
+		if r.Code != 400 {
+			t.Errorf("body %s status %d, want 400", body, r.Code)
+		}
+	}
+}

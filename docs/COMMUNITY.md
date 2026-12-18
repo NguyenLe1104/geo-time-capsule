@@ -17,11 +17,15 @@ Dùng Alice làm người gửi, Bob làm người nhận và Charlie làm ngư�
 | 58 | Bob mở hộp, chọn cảm xúc, thêm lời nhắn, thử sửa và xóa. Alice kiểm tra Hộp đã gửi. | Có bốn cảm xúc, lời nhắn tối đa 500 ký tự. Người cùng mở hộp công khai chỉ thấy phản hồi của mình. Hộp QR địa điểm không nhận phản hồi. |
 | 59 | Báo cáo một hộp thử. Người kiểm duyệt vào Hồ sơ → Kiểm duyệt, xử lý báo cáo và thử hạn chế rồi khôi phục quyền gửi. | Tài khoản thường bị từ chối trên API quản trị. Người bị hạn chế vẫn có thể đọc, báo cáo, chặn hoặc xóa tài khoản. |
 
+### Giới hạn ẩn danh khi chặn
+
+Khi chặn từ hộp chưa mở, danh sách Đã chặn không cung cấp tên hoặc ID tài khoản người gửi. Việc chặn cũng xóa quan hệ bạn bè. Nếu hai bên đã kết bạn, người chặn có thể suy ra người gửi bằng cách so sánh danh sách bạn bè trước và sau.
+
 ### Khi mạng chập chờn
 
 Chỉ hộp đã được xác nhận mới vào hàng đợi. Phải có mạng để kiểm tra tài khoản nhận trước bước xem lại. Lời mời đang chờ người gửi xác nhận vẫn là nháp. Hàng đợi tự chạy khi ứng dụng ở phía trước và phiên còn hợp lệ. Ứng dụng kiểm tra trạng thái máy chủ trước khi gửi lại. Tệp tải xong được ghi nhận riêng, tệp đang tải dở bắt đầu lại từ đầu.
 
-Thử lại sau 5, 15, 60 và 180 giây. Khi bị giới hạn tần suất, mỗi lượt đợi ít nhất 60 giây. Sau bốn lượt hoặc khi gặp lỗi cần can thiệp, vào Bản nháp để xử lý. Tạm dừng không thu hồi yêu cầu đã tới máy chủ.
+Khi vừa mở app, mỗi lần xác định tài khoản qua `/me` có giới hạn 30 giây. Hàng đợi cần xác định đúng tài khoản trước khi gửi. Thử lại sau 5, 15, 60 và 180 giây. Khi bị giới hạn tần suất, mỗi lượt đợi ít nhất 60 giây. Sau bốn lượt hoặc khi gặp lỗi cần can thiệp, vào Bản nháp để xử lý. Tạm dừng không thu hồi yêu cầu đã tới máy chủ.
 
 ## Chạy lại kiểm thử
 

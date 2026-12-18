@@ -91,6 +91,10 @@ export async function releaseCommunity(send, sender, receiver, moderator, path) 
   await invite();
   await action(sender, receiver, 'accept');
   assert.ok((await send(moderator, '/v1/profile')).operator);
+  for (const invalid of [{}, { username: null }]) {
+    await send(moderator, '/v1/operator/users/search', invalid, 400);
+    await send(receiver, '/v1/operator/users/search', invalid, 404);
+  }
   const search = username => send(moderator, '/v1/operator/users/search', { username });
   assert.equal((await search(sender.username))[0].id, sender.id);
   await restrict(receiver, sender, true, 404);

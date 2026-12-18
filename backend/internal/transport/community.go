@@ -146,12 +146,16 @@ func (a API) registerCommunity(mux *http.ServeMux) {
 			return
 		}
 		var input struct {
-			Username string `json:"username"`
+			Username *string `json:"username"`
 		}
 		if !decode(w, r, &input) {
 			return
 		}
-		users, err := s.OperatorUsers(r.Context(), operator(r.Context()), input.Username)
+		if input.Username == nil {
+			fail(w, capsule.ErrInvalid)
+			return
+		}
+		users, err := s.OperatorUsers(r.Context(), operator(r.Context()), *input.Username)
 		send(w, http.StatusOK, users, err)
 	}))
 

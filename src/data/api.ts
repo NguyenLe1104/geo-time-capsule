@@ -111,8 +111,29 @@ export function createAPI(discovery: DiscoveryDocument) {
     if (!uploaded.ok) throw new Error('Tải tệp lên thất bại. Hãy thử lại.');
   }
 
+  // The first /me also determines who owns queued drafts. A token refresh
+  // can outlive fetch cancellation, so bound the entire call and ignore late results.
+  async function me({ signal }: { signal?: AbortSignal } = {}) {
+    if (signal?.aborted) throw new Error('Yêu cầu đã bị hủy.');
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    const stopped = new Promise<never>((_, reject) => {
+      controller.signal.addEventListener('abort', () => reject(new Error(
+        signal?.aborted ? 'Yêu cầu đã bị hủy.' : 'Quá thời gian tải tài khoản. Hãy thử lại.',
+      )), { once: true });
+    });
+    signal?.addEventListener('abort', cancel);
+    const timer = setTimeout(cancel, 30_000);
+    try {
+      return await Promise.race([stopped, request('/me', userSchema, undefined, controller.signal)]);
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', cancel);
+    }
+  }
+
   return {
-    me: (options?: { signal?: AbortSignal }) => request('/me', userSchema, undefined, options?.signal),
+    me,
     profile: () => request('/profile', profileSchema),
     saveProfile: (profile: ProfileInput) => request('/profile', safetyResultSchema, profileInputSchema.parse(profile)),
     blocks: () => request('/blocks', z.array(blockSchema)),
