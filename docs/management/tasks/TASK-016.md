@@ -44,4 +44,4 @@ Bản tích hợp `bd95f50` và kiểm thử buổi 60. Dùng APK x86_64 trên G
 - **Not yet verified** · Chưa thử với người dùng, điện thoại thật hoặc trình đọc màn hình. Không có thay đổi ứng dụng cần kiểm thử API hay native.
 - **Compatibility impact** · Không đổi APK, dữ liệu hoặc hợp đồng API.
 - **Next dependent tasks** · Buổi 62 thử phương án trước khi áp dụng cho Expo.
-- **Reviewer feedback** · Lượt đầu không có lỗi chặn. Đã xử lý góp ý về màn báo ở xa cũ sau khi dừng radar. Xem kết quả review bản cuối trên PR.
+- **Reviewer feedback** · Đã xử lý hai góp ý về cảnh báo khoảng cách cũ và nội dung còn sót khi rời trình tạo rồi mở một lượt mới. Xem kết quả review bản cuối trên PR.
