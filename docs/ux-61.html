@@ -266,7 +266,11 @@ function move(go){
  }else if(go==='unlock'&&s.nearby){
    s.open=true;historyStack=historyStack.slice(0,historyStack.indexOf('box')+1);
  }else if(go==='unlock')historyStack.push('far');
- else if(go==='arrive')s.nearby=true;
+ else if(go==='arrive'){
+   s.nearby=true;
+   // Returning from radar must not restore an earlier distance error.
+   if(historyStack.at(-2)==='far')historyStack.splice(-2,1);
+ }
  else if(go==='sent'&&current()==='success')historyStack=['home','sent'];
  else if(go==='create'||go==='reply'){
    if(s.delivery==='queued'||s.delivery==='paused')historyStack.push('outbox');

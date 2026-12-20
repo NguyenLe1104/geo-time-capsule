@@ -40,8 +40,8 @@ Bản tích hợp `bd95f50` và kiểm thử buổi 60. Dùng APK x86_64 trên G
 - **Implementation** · Rà 21 màn hình, cổng đăng nhập và đường chuyển hướng. Có 7 phát hiện, bản mẫu 4 tình huống và kịch bản thử người dùng.
 - **Files changed** · 7 tệp tại mục 4.
 - **Technical decisions** · Đề xuất UX cho giai đoạn sau, chưa có thay đổi kiến trúc hay ADR.
-- **Verification & Tests** · APK GeoQA50, 13 màn hoặc trạng thái, 15 ảnh cục bộ. Đối chiếu 41 liên kết và 21 tên màn trong Stack. Playwright trên Chrome qua 4 tình huống ở 4 kích thước, thử thêm chữ 150% ở 320 px. Không phát yêu cầu mạng. Đã sửa đường quay lại trong bản mẫu sau khi cấp lại quyền. `verify.ps1` qua 7/7 bằng Go trong Docker, gồm lint và typecheck.
+- **Verification & Tests** · APK GeoQA50, 13 màn hoặc trạng thái, 15 ảnh cục bộ. Đối chiếu 41 liên kết và 21 tên màn trong Stack. Playwright trên Chrome qua 4 tình huống ở 4 kích thước, thử thêm chữ 150% ở 320 px. Không phát yêu cầu mạng. Đã sửa đường quay lại trong bản mẫu sau khi cấp lại quyền và sau khi đến gần rồi dừng radar. `verify.ps1` qua 7/7 bằng Go trong Docker, gồm lint và typecheck.
 - **Not yet verified** · Chưa thử với người dùng, điện thoại thật hoặc trình đọc màn hình. Không có thay đổi ứng dụng cần kiểm thử API hay native.
 - **Compatibility impact** · Không đổi APK, dữ liệu hoặc hợp đồng API.
 - **Next dependent tasks** · Buổi 62 thử phương án trước khi áp dụng cho Expo.
-- **Reviewer feedback** · Theo kết quả review độc lập trên PR.
+- **Reviewer feedback** · Lượt đầu không có lỗi chặn. Đã xử lý góp ý về màn báo ở xa cũ sau khi dừng radar. Xem kết quả review bản cuối trên PR.
