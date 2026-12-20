@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as jsx from 'react/jsx-runtime';
 import ts from 'typescript';
+import * as mailbox from '../src/domain/mailbox.ts';
 import { z } from 'zod';
 
 // Exercise the production callbacks with isolated query, navigation and alert adapters.
@@ -68,6 +69,7 @@ function view(file, component, props, api = {}, query = () => ({})) {
         reset() {},
       }),
     },
+    '@/domain/mailbox': mailbox,
     './auth': auth, '@/presentation/auth': auth, './ui': {}, '@/presentation/ui': {}, './journal': {},
     './profile-editor': { avatarIcon: {} }, './feedback': {}, './list-pages': {},
     '@/presentation/moderation': { ReportQueue: 'ReportQueue', AccountRestrictions: 'Restrictions' },
@@ -241,14 +243,17 @@ test('unopened inbox cards hide sender identity and only sent cards can be label
   const inbox = view('library', 'LibraryCard', { item, inbox: true });
   const labels = () => inbox.nodes().map(node => node.children);
   assert.ok(labels().includes('Mở hộp để xem người gửi.'));
+  assert.ok(inbox.button('Xem cách mở'));
   assert.ok(!labels().includes('Công khai'));
   item.status = 'not_due';
+  assert.ok(inbox.button('Xem giờ hẹn'));
   assert.ok(!labels().includes('Công khai'));
   const sent = view('library', 'LibraryCard', { item, inbox: false });
   assert.ok(sent.nodes().some(node => node.children === 'Công khai'));
   item.username = 'alice';
   assert.ok(!labels().includes('Từ @alice'));
   item.status = 'opened';
+  assert.ok(inbox.button('Đọc lại'));
   assert.ok(labels().includes('Từ @alice'));
 });
 

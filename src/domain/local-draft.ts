@@ -56,7 +56,7 @@ export type DraftMedia = 'photo' | 'audio';
 export function emptyDraft(id: string, now: number, recipient?: string): LocalDraft {
   return {
     id, title: '', message: '', unlockAt: new Date(now + 180_000).toISOString(),
-    radius: '100', latitude: '', longitude: '', audience: recipient ? 'recipient' : 'public', username: recipient ?? '',
+    radius: '100', latitude: '', longitude: '', audience: 'recipient', username: recipient ?? '',
     discovery: 'pin', updatedAt: now,
   };
 }
@@ -68,19 +68,29 @@ export function coordinate(raw: string, limit: number) {
   return Math.abs(number) <= limit ? number : undefined;
 }
 
+export function draftRecipient(draft: LocalDraft) {
+  const username = draft.audience === 'public' ? '' : draft.username.trim().replace(/^@/, '').toLowerCase();
+  if ((draft.audience === 'recipient' || username) && !inviteUsernameSchema.safeParse(username).success) {
+    throw new Error('Nhập tên người dùng hợp lệ cho người nhận.');
+  }
+  return username;
+}
+
+export function draftContent(draft: LocalDraft) {
+  const title = draft.title.trim();
+  const message = draft.message.trim();
+  if (!title || (!message && !draft.photo && !draft.audio)) throw new Error('Nhập tiêu đề và thêm lời nhắn, ảnh hoặc audio.');
+  return { title, message };
+}
+
 export function draftDetails(draft: LocalDraft): { capsule: Draft; username: string } {
   const latitude = coordinate(draft.latitude, 90);
   const longitude = coordinate(draft.longitude, 180);
   const radius = Number(draft.radius);
-  const title = draft.title.trim();
-  const message = draft.message.trim();
-  const username = draft.audience === 'public' ? '' : draft.username.trim().replace(/^@/, '').toLowerCase();
-  if (!title || (!message && !draft.photo && !draft.audio)) throw new Error('Nhập tiêu đề và thêm lời nhắn, ảnh hoặc audio.');
+  const username = draftRecipient(draft);
+  const { title, message } = draftContent(draft);
   if (latitude === undefined || longitude === undefined) throw new Error('Chọn vị trí hiện tại hoặc nhập tọa độ hợp lệ.');
   if (!/^\d+$/.test(draft.radius.trim()) || radius < 20 || radius > 500) throw new Error('Chọn bán kính từ 20 đến 500 mét.');
-  if ((draft.audience === 'recipient' || username) && !inviteUsernameSchema.safeParse(username).success) {
-    throw new Error('Nhập tên người dùng hợp lệ cho người nhận.');
-  }
   return {
     capsule: {
       id: draft.id, title, message, unlock_at: draft.unlockAt, radius_m: radius,

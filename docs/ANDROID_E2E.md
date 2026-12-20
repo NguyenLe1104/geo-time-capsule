@@ -23,6 +23,15 @@ foreach ($p in 18080,18081,19000) { adb -s $env:ANDROID_SERIAL reverse "tcp:$p" 
 npm.cmd run test:android
 ```
 
+## Kiểm tra lại UX buổi 61
+
+- Chạy `node --test scripts/ux-mobile.test.mjs scripts/mobile-isolation.test.mjs` để kiểm tra khi lưu nháp lỗi, đổi người nhận, phát audio, đổi tài khoản và tải lại hồ sơ.
+- Luồng mặc định khôi phục phiên Alice, chọn người nhận trước khi nhập nội dung, qua bốn bước rồi xác nhận hộp riêng. Với Bob, kiểm tra hai đích sau khi nhận mã. Hộp đã chôn dẫn vào Hộp đến. Hộp cần người gửi xác nhận cho phép về trang chủ. Sau khi Alice chôn, Bob vào Hộp thư và chọn **Xem cách mở**.
+- Trong lượt `--permissions`, từ chối vị trí ở Quanh đây rồi vào Hộp thư, quay lại Quanh đây và cấp quyền. Kiểm tra thêm ở tài khoản trống, trang đầu ưu tiên nhận mã và màn thông báo chỉ có một dòng trạng thái.
+- Thử tạo mới, kiểm tra **Tiếp tục** chưa bật. Chọn Công khai, xem cảnh báo, dùng mẫu Sinh nhật, chọn vị trí và tới màn xác nhận. Chọn **Sửa người nhận**, đổi sang **Chỉ mình tôi**, đảm bảo nội dung còn nguyên và xác nhận đã chuyển sang riêng tư. Thoát rồi tạo hộp khác phải chọn lại đối tượng. Bỏ đúng nháp thử sau khi kiểm tra.
+
+Để thử riêng hàng đợi, dùng tài khoản thử có Hộp đến trống. Khi đang xem lại hộp gửi cho chính mình, ngắt kết nối API của máy ảo, xác nhận rồi tạm dừng lần gửi. Khôi phục mạng, đóng hẳn ứng dụng và mở lại. Từ Trang chủ chọn **Xem lần gửi** rồi **Kiểm tra và gửi lại**. Kiểm tra Hộp đến qua API trước và sau, phải chuyển từ 0 sang 1 hộp có tiêu đề thử. Trường hợp mất phản hồi sau khi máy chủ đã nhận yêu cầu là một ca riêng trong bộ kiểm thử hàng đợi.
+
 ## Đọc kết quả
 
 - Mỗi lượt ghi `.artifacts/android-e2e/<id>/report.json` cùng JUnit của Maestro và ảnh cục bộ. Mã thoát khác 0 là lỗi. Bước chưa chạy không được tính đạt. Ảnh và log công cụ có thể chứa dữ liệu lab, kể cả mã QR. Không tải thư mục này lên PR. Xóa sau khi đối chiếu.

@@ -149,7 +149,8 @@ Dấu hoàn thành ở phần này ghi nhận **phần phát triển và kiểm 
 ## Buổi 60–61 · Tích hợp và trải nghiệm
 
 - [x] **60 · Tích hợp trong lab.** 18/12/2026 · `bd95f50` · Docker và APK trên LDPlayer. Qua 31 bước chuẩn và 27 bước bổ sung kết hợp API. Chưa nghiệm thu beta ngoài LAN hoặc điện thoại thật.
-- [x] **61 · Đánh giá UX và thiết kế luồng.** 20/12/2026 · [TASK-016](docs/management/tasks/TASK-016.md) · [Kiểm kê màn hình và thứ tự đề xuất 62–68](docs/UX_AUDIT_61.md) cùng [bản mẫu bấm thử](docs/ux-61.html). Kết quả là thiết kế để thử, chưa sửa giao diện Expo.
+- [x] **61 · Đánh giá UX và thiết kế luồng.** 20/12/2026 · [TASK-016](docs/management/tasks/TASK-016.md) · [Kiểm kê màn hình và thứ tự đề xuất 62–68](docs/UX_AUDIT_61.md) cùng [bản mẫu bấm thử](docs/ux-61.html). Kết quả của buổi khảo sát được lưu để đối chiếu.
+- [x] **61.1 · Sửa UX trong ứng dụng.** [TASK-017](docs/management/tasks/TASK-017.md) · Chọn người nhận trước, xác nhận riêng tư, điều hướng, trạng thái lời mời, hộp, lần gửi, thông báo và nhãn nhập liệu. Xem kết quả và giới hạn nghiệm thu tại [PROJECT_STATUS](PROJECT_STATUS.md).
 
 ## Backlog sau buổi 45
 

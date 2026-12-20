@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { router, Stack, usePathname, useRootNavigationState, type ErrorBoundaryProps } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -11,7 +12,7 @@ import { NotificationRoutes } from '@/presentation/notification-routes';
 import { OutboxSync } from '@/presentation/outbox';
 import { Action, Copy, Page, Title } from '@/presentation/ui';
 
-export const unstable_settings = { anchor: 'index' };
+export const unstable_settings = { anchor: '(journal)' };
 
 function ScreenFailure({ retry }: ErrorBoundaryProps) {
   const { api } = useCapsuleSession();
@@ -53,12 +54,11 @@ function Routes() {
       headerShadowVisible: false,
       contentStyle: { backgroundColor: '#FAF7EF' },
     }}>
-      <Stack.Screen name="index" options={{ title: 'Hộp thời gian', headerShown: false }} />
+      <Stack.Screen name="(journal)" options={{ title: 'Hộp thời gian', headerShown: false }} />
       <Stack.Screen name="journeys/index" options={{ title: 'Hành trình của tôi' }} />
       <Stack.Screen name="journeys/new" options={{ title: 'Tạo hành trình' }} />
       <Stack.Screen name="create" options={{ title: 'Chôn hộp' }} />
       <Stack.Screen name="drafts" options={{ title: 'Bản nháp' }} />
-      <Stack.Screen name="inbox" options={{ title: 'Hộp đến' }} />
       <Stack.Screen name="notifications" options={{ title: 'Thông báo' }} />
       <Stack.Screen name="library" options={{ title: 'Tìm hộp' }} />
       <Stack.Screen name="meetups/index" options={{ title: 'Hẹn mở ở hai nơi' }} />
@@ -71,7 +71,6 @@ function Routes() {
       <Stack.Screen name="blocks" options={{ title: 'Tài khoản đã chặn' }} />
       <Stack.Screen name="friends" options={{ title: 'Bạn bè' }} />
       <Stack.Screen name="admin" options={{ title: 'Kiểm duyệt' }} />
-      <Stack.Screen name="passport" options={{ title: 'Hộ chiếu Ký ức' }} />
       <Stack.Screen name="capsule/[id]" options={{ title: 'Hộp thời gian' }} />
       <Stack.Screen name="polaroid/[id]" options={{ title: 'Thẻ Polaroid' }} />
     </Stack>
@@ -82,5 +81,5 @@ function Routes() {
 }
 
 export default function Layout() {
-  return <SafeAreaProvider><AuthGate><Routes /></AuthGate></SafeAreaProvider>;
+  return <SafeAreaProvider><StatusBar style="dark" /><AuthGate><Routes /></AuthGate></SafeAreaProvider>;
 }

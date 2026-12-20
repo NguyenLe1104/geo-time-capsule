@@ -1,10 +1,15 @@
+import { router } from 'expo-router';
 import { useState, type PropsWithChildren } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 
 import { palette, serif } from './ui';
 
 const icons = {
+  home: 'M3 10l9-7 9 7v11h-6v-7H9v7H3z',
+  plus: 'M5 12h14M12 5v14',
+  bell: 'M5 16h14l-2-4V9A5 5 0 0 0 7 9v3zm5 4q2 2 4 0M12 2v2',
   inbox: 'M3 7h18v13H3z M3 7l9 7 9-7 M6 4h12',
   route: 'M7 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0H17a3 3 0 0 1 0 6H7a3 3 0 0 0 0 6h10 M21 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
   date: 'M3 6h18v15H3z M7 3v5 M17 3v5 M3 11h18 M8 16h2 M14 16h2',
@@ -21,6 +26,35 @@ export function Icon({ name, color = palette.forest }: { name: keyof typeof icon
   return <Svg width={23} height={23} viewBox="0 0 24 24" accessible={false}>
     <Path d={icons[name]} fill="none" stroke={color} strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} />
   </Svg>;
+}
+
+const destinations = [
+  { name: 'index', label: 'Trang chủ', icon: 'home', path: '/' },
+  { name: 'explore', label: 'Quanh đây', icon: 'pin', path: '/explore' },
+  { name: 'create', label: 'Tạo hộp', icon: 'plus', path: '/create' },
+  { name: 'inbox', label: 'Hộp thư', icon: 'inbox', path: '/inbox' },
+  { name: 'passport', label: 'Hộ chiếu', icon: 'book', path: '/passport' },
+] as const;
+
+export function JournalBar({ selected }: { selected: string }) {
+  const insets = useSafeAreaInsets();
+  return <View style={[styles.bar, { paddingBottom: Math.max(6, insets.bottom), paddingLeft: insets.left, paddingRight: insets.right }]}>
+    {destinations.map(item => {
+      const active = selected === item.name;
+      const create = item.name === 'create';
+      return <Pressable key={item.name} accessibilityLabel={item.label} accessibilityRole={create ? 'button' : 'tab'}
+        accessibilityState={create ? undefined : { selected: active }}
+        style={styles.destination} onPress={() => {
+          if (create) router.push('/create');
+          else if (!active) router.navigate(item.path);
+        }}>
+        <View style={[styles.marker, active && styles.active, create && styles.create]}>
+          <Icon name={item.icon} color={active ? palette.white : palette.ink} />
+        </View>
+        <Text style={[styles.navLabel, active && styles.current]}>{item.label}</Text>
+      </Pressable>;
+    })}
+  </View>;
 }
 
 function Valley() {
@@ -78,6 +112,13 @@ export function Stamp({ children }: PropsWithChildren) {
 }
 
 const styles = StyleSheet.create({
+  bar: { flexDirection: 'row', backgroundColor: palette.white, borderTopWidth: 1, borderColor: palette.rule, paddingTop: 6 },
+  destination: { flex: 1, alignItems: 'center', gap: 3, minHeight: 50 },
+  marker: { width: 42, height: 30, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  active: { backgroundColor: palette.forest },
+  create: { backgroundColor: palette.warm },
+  navLabel: { color: palette.muted, fontSize: 12, textAlign: 'center', fontWeight: '500' },
+  current: { color: palette.forest, fontWeight: '700' },
   cover: { backgroundColor: palette.forest, borderRadius: 26, overflow: 'hidden' },
   inner: { paddingHorizontal: 21, paddingTop: 20, gap: 7 },
   label: { color: '#FFCF94', fontWeight: '700', textTransform: 'uppercase', fontSize: 12, letterSpacing: 1.8 },

@@ -6,6 +6,8 @@ Ghi lại các thay đổi quan trọng theo mốc hoàn thành hoặc `TASK-xxx
 
 ## [Unreleased] · 20/12/2026
 
+[TASK-017](tasks/TASK-017.md) · Đưa Quanh đây và Hộp thư vào thanh điều hướng. Tạo hộp qua bốn bước, chọn người nhận trước khi viết. Làm rõ xác nhận công khai, lời mời đang chờ, điều kiện mở, trạng thái gửi và danh sách trống. Thêm nhãn cố định và tăng tương phản thanh trạng thái.
+
 [TASK-016](tasks/TASK-016.md) · [Đánh giá UX](../UX_AUDIT_61.md) và [mẫu thử](../ux-61.html) cho người nhận và người gửi. Không đổi giao diện đang chạy.
 
 ### 17/12/2026

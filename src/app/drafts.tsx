@@ -5,6 +5,8 @@ import { Alert } from 'react-native';
 
 import { discardLocalDraft, listDrafts, watchDrafts } from '@/data/drafts';
 import type { LocalDraft } from '@/domain/local-draft';
+import { deliveryLabel } from '@/domain/mailbox';
+import { Stamp } from '@/presentation/journal';
 import { useCapsuleSession } from '@/presentation/auth';
 import { DeliveryControls } from '@/presentation/outbox';
 import { Action, Copy, Group, Heading, Loading, Page, Problem } from '@/presentation/ui';
@@ -36,6 +38,7 @@ function DraftsForAccount({ owner }: { owner: string }) {
     <Action label="Tạo hộp mới" onPress={() => router.push('/create')} />
     {drafts.length === 0 && <Copy>Bạn chưa có bản nháp trên thiết bị này.</Copy>}
     {drafts.map((draft) => <Group key={draft.id}>
+      <Stamp>{deliveryLabel(draft)}</Stamp>
       <Heading>{draft.title.trim() || 'Bản nháp chưa đặt tên'}</Heading>
       <Copy>{new Date(draft.updatedAt).toLocaleString('vi-VN')}</Copy>
       {(draft.photo || draft.audio) && <Copy>

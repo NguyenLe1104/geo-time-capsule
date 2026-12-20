@@ -40,6 +40,7 @@ export async function exerciseAlerts({ ui, alice, bob, recipient, request, step,
     assert.ok(cards[0].distance_m > 150);
     ui.grantLocation();
     await ui.move(outside);
+    await ui.tap('Quanh đây');
     await ui.scrollTo('Bật báo hộp gần đây');
     await ui.tap('Bật báo hộp gần đây');
     await ui.see('Tắt báo hộp gần đây');
@@ -99,6 +100,7 @@ export async function exerciseAlerts({ ui, alice, bob, recipient, request, step,
     await ui.scrollTo('Tắt báo hộp gần đây');
     await ui.tap('Tắt báo hộp gần đây');
     await ui.see('Bật báo hộp gần đây');
-    await ui.scrollTo('@bob', true);
+    await ui.tap('Trang chủ');
+    await ui.see('@bob');
   }, true);
 }

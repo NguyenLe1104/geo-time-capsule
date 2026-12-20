@@ -1,20 +1,18 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Pressable, View } from 'react-native';
+import { AppState, Linking } from 'react-native';
 
-import { currentLocation, refreshLocation } from '@/data/location';
+import { currentLocation, LocationPermissionError, refreshLocation } from '@/data/location';
 import { alertsEnabled, monitor, setAlerts } from '@/data/nearby-alerts';
 import type { Point } from '@/domain/capsule';
 import { useCapsuleSession } from '@/presentation/auth';
 import { CapsuleMap } from '@/presentation/capsule-map';
-import { Cover, Icon, JournalLink, Spread } from '@/presentation/journal';
-import { NoticeLink } from '@/presentation/notice';
-import { Action, Caption, Copy, Group, Heading, Loading, Page, Problem, Title, palette } from '@/presentation/ui';
+import { Action, Caption, Copy, Group, Heading, Loading, Page, Problem, Title } from '@/presentation/ui';
 
-export default function Home() {
-  const { api, signOut } = useCapsuleSession();
-  // AuthGate unmounts Home on logout. Late GPS callbacks stay with the old screen.
+export default function Explore() {
+  const { api } = useCapsuleSession();
+  // AuthGate unmounts Explore on logout. Late GPS callbacks stay with the old screen.
   const [point, setPoint] = useState<Point | null>(null);
   const [alerts, setAlertState] = useState(alertsEnabled);
   const [refreshError, setRefreshError] = useState<unknown>(null);
@@ -38,7 +36,6 @@ export default function Home() {
     mutationFn: setAlerts,
     onSuccess: (_, enabled) => { setAlertState(enabled); setMonitorError(null); setRefreshError(null); },
   });
-  const logout = useMutation({ mutationFn: signOut });
 
   useEffect(() => {
     if (!alerts || !nearby.data) return;
@@ -73,38 +70,17 @@ export default function Home() {
   const open = (id: string) => router.push({ pathname: '/capsule/[id]', params: { id } });
 
   return <Page cover>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <View style={{ flex: 1 }}>
-        <Title>Hộp thời gian</Title>
-        {profile.data && <Caption>@{profile.data.username}</Caption>}
-      </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Hồ sơ và cài đặt" onPress={() => router.push('/profile')}
-        style={{ backgroundColor: palette.mint, borderRadius: 24, padding: 13 }}><Icon name="user" /></Pressable>
-    </View>
-    <Cover label="Sổ hành trình" title="Gửi một kỷ niệm">
-      <Action label="Chôn hộp mới" warm onPress={() => router.push('/create')} disabled={!profile.data} />
-    </Cover>
-    <Problem error={profile.error} />
-    {profile.isError && <Action label="Tải lại hồ sơ" subtle onPress={() => void profile.refetch()} />}
-    <Spread>
-      <JournalLink tile icon="inbox" label="Hộp đến" onPress={() => router.push('/inbox')} />
-      <JournalLink tile icon="qr" label="Nhận lời mời" warm onPress={() => router.push('/invite')} />
-    </Spread>
-    <JournalLink icon="route" label="Hành trình của tôi" detail="Hộp nhóm, chuỗi điểm và mã QR" onPress={() => router.push('/journeys')} />
-    <JournalLink icon="date" warm label="Hẹn mở ở hai nơi" detail="Hai người, hai điểm, một giờ hẹn" onPress={() => router.push('/meetups')} />
-    <JournalLink icon="book" label="Hộ chiếu Ký ức" detail="Hộp đã mở và kỷ niệm đôi" onPress={() => router.push('/passport')} />
-    <Spread>
-      <JournalLink tile icon="sent" label="Hộp đã gửi" onPress={() => router.push('/sent-invitations')} />
-      <JournalLink tile icon="drafts" label="Bản nháp" onPress={() => router.push('/drafts')} />
-    </Spread>
-    <Spread>
-      <NoticeLink focused={focused && !!profile.data} />
-      <JournalLink tile icon="user" label="Bạn bè" onPress={() => router.push('/friends')} />
-    </Spread>
-    <Heading>Tìm quanh đây</Heading>
+    <Title>Quanh đây</Title>
     <Caption>Khám phá các hộp trong vòng 2 km. Bạn chọn khi nào chia sẻ vị trí.</Caption>
-    <Action label={point ? 'Cập nhật vị trí' : 'Tìm hộp gần tôi'} onPress={() => location.mutate()} disabled={location.isPending} />
+    {profile.isPending && <Loading />}
+    <Problem error={profile.error} />
+    {profile.isError && <Action label="Tải lại hồ sơ" subtle disabled={profile.isFetching} onPress={() => void profile.refetch()} />}
+    <Action label={point ? 'Cập nhật vị trí' : 'Tìm hộp gần tôi'} onPress={() => location.mutate()} disabled={!profile.data || location.isPending} />
     <Problem error={location.error ?? nearby.error} />
+    {location.error instanceof LocationPermissionError && <>
+      <Action label="Mở cài đặt vị trí" subtle onPress={() => void Linking.openSettings()} />
+      <Action label="Xem Hộp thư" subtle onPress={() => router.navigate('/inbox')} />
+    </>}
     {(location.isPending || nearby.isFetching) && <Loading />}
     {point && nearby.data && <>
       <CapsuleMap center={point} cards={nearby.data} open={open} />
@@ -115,10 +91,9 @@ export default function Home() {
         <Action label={card.discovery_mode === 'radar' ? 'Dò bằng radar' : 'Xem hộp'} subtle onPress={() => open(card.id)} />
       </Group>)}
     </>}
-    <Action label={alerts ? 'Tắt báo hộp gần đây' : 'Bật báo hộp gần đây'} subtle onPress={() => alertsMutation.mutate(!alerts)} disabled={alertsMutation.isPending} />
+    <Heading>Thông báo khi đến gần</Heading>
+    <Action label={alerts ? 'Tắt báo hộp gần đây' : 'Bật báo hộp gần đây'} subtle onPress={() => alertsMutation.mutate(!alerts)} disabled={alertsMutation.isPending || (!alerts && !profile.data)} />
     <Problem error={alertsMutation.error ?? monitorError} />
     <Problem error={refreshError} />
-    <JournalLink icon="user" label="Hồ sơ và cài đặt" onPress={() => router.push('/profile')} />
-    <Action label="Đăng xuất" subtle disabled={logout.isPending} onPress={() => logout.mutate()} />
   </Page>;
 }
