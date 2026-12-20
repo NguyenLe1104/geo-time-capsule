@@ -42,8 +42,10 @@ function editor({ restored, replyTo, audio = {} } = {}) {
         return [slots[slot], next => { slots[slot] = next; }];
       },
       useCallback: fn => fn,
+      useEffect: fn => fn(),
     },
     'expo-router': {
+      useIsFocused: () => audio.focused ?? true,
       useFocusEffect(callback) { if (audio.track) blur = callback(); },
       usePreventRemove: (prevent, fn) => { back = prevent ? fn : undefined; },
     },
@@ -193,6 +195,26 @@ test('late audio setup cannot play after leaving and a step change pauses the pr
   ready();
   await view.finished();
   view.tap('Sửa người nhận');
+  assert.deepEqual(events, ['play', 'pause']);
+});
+
+test('covering the editor stops a playing preview and returning does not auto-resume', async () => {
+  const events = [];
+  const audio = {
+    track: true, focused: true, setup: async () => {},
+    pause: () => events.push('pause'), play: () => events.push('play'),
+  };
+  const restored = { ...drafts.emptyDraft(randomUUID(), Date.now(), 'bob'), audio: 'test.m4a' };
+  const view = editor({ restored, audio });
+  view.tap('Tiếp tục');
+  view.tap('Nghe thử audio');
+  await view.finished();
+  assert.deepEqual(events, ['play']);
+  view.blur();
+  audio.focused = false;
+  view.render();
+  audio.focused = true;
+  view.render();
   assert.deepEqual(events, ['play', 'pause']);
 });
 

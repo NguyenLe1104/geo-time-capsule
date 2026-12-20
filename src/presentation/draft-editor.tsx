@@ -3,8 +3,8 @@ import { useMutation } from '@tanstack/react-query';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as Crypto from 'expo-crypto';
 import { Image } from 'expo-image';
-import { router, useFocusEffect, usePreventRemove } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { router, useFocusEffect, useIsFocused, usePreventRemove } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Platform } from 'react-native';
 
 import { selectDraftPhoto, useDraftRecorder } from '@/data/draft-media';
@@ -136,6 +136,11 @@ export function DraftEditor({ owner, username, initial, replyTo, resumed }: {
     if (step !== 2 || !audioUri) return;
     return () => { preview.current++; };
   }, [audioUri, step]));
+  // A notification can cover the editor without changing its step or unmounting it.
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (!focused && step === 2 && audioUri) player.pause();
+  }, [focused, step, audioUri, player]);
   const play = useMutation({ mutationFn: async () => {
     const attempt = ++preview.current;
     if (playback.playing) {
