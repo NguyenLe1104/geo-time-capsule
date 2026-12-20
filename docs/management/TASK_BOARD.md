@@ -7,7 +7,7 @@ Bảng theo dõi tập trung cho quy trình phát triển đa-agent (hoặc 1 ag
 - **Quy tắc bắt buộc & phân quyền:** [AGENTS.md](../../AGENTS.md) · [geo-capsule-engineering](../../.agents/skills/geo-capsule-engineering/SKILL.md) · [github-pr-autopilot](../../.agents/skills/github-pr-autopilot/SKILL.md)
 - **Prompt điều phối (AI Tech Lead):** [ORCHESTRATOR.md](ORCHESTRATOR.md)
 - **PRD, kiến trúc & roadmap tổng:** [PROJECT_PLAN.md](../../PROJECT_PLAN.md) · [architecture.md](../../.agents/skills/geo-capsule-engineering/references/architecture.md)
-- **Lịch buổi chi tiết (01–59 + backlog):** [IMPLEMENTATION_PLAN.md](../../IMPLEMENTATION_PLAN.md)
+- **Lịch buổi chi tiết (01–61 + backlog):** [IMPLEMENTATION_PLAN.md](../../IMPLEMENTATION_PLAN.md)
 - **Nhật ký build APK & nghiệm thu thiết bị:** [PROJECT_STATUS.md](../../PROJECT_STATUS.md)
 - **Hợp đồng sống:** [openapi.yaml](../../backend/openapi.yaml) · [schema.sql](../../backend/internal/store/schema.sql)
 - **Quyết định & lịch sử:** [DECISIONS.md](DECISIONS.md) · [CHANGELOG.md](CHANGELOG.md)
@@ -49,6 +49,7 @@ Bảng theo dõi tập trung cho quy trình phát triển đa-agent (hoặc 1 ag
 | [TASK-013](tasks/TASK-013.md) | Màn hình 52, 54–59 | Mobile UI | Mobile | Fresh session | PR #9 | `REVIEW` | Buổi 52–59 |
 | [TASK-014](tasks/TASK-014.md) | Buổi 53 · Hàng đợi gửi khi mất mạng | Mobile Device | Offline | Fresh session | PR #9 | `REVIEW` | Buổi 52–59 |
 | [TASK-015](tasks/TASK-015.md) | Buổi 52 · Tự động xử lý xóa danh tính | Infra | Erasure | Fresh session | PR #9 | `REVIEW` | Buổi 52–59 |
+| [TASK-016](tasks/TASK-016.md) | Buổi 61 · Kiểm tra UX và thiết kế luồng | Product Design | Codex | Fresh session | bd95f50 | `REVIEW` | [Đánh giá](../UX_AUDIT_61.md) và [mẫu thử](../ux-61.html) |
 
 ### Nghiệm thu còn mở
 
