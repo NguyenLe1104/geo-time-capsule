@@ -1,5 +1,17 @@
 # Geo-fenced Time Capsule — bàn giao để làm tiếp
 
+## Buổi 61 · 20/12/2026
+
+[Đánh giá UX](docs/UX_AUDIT_61.md) · [Bản mẫu HTML cục bộ](docs/ux-61.html) · [TASK-016](docs/management/tasks/TASK-016.md)
+
+- Đã đối chiếu 21 màn hình, cổng đăng nhập và đường chuyển hướng với nguồn tại `bd95f50`. Mở 13 màn hoặc trạng thái trên GeoQA50 bằng tài khoản tạm. Cần 2 lần vuốt đến tìm gần và 3 lần đến xem lại trong bài đo cố định. Đã đăng xuất và dọn tài khoản.
+- Playwright trên Chrome qua 4 tình huống ở 320 × 568, 360 × 640, 390 × 844 và 1320 × 875. Kiểm tra thêm chiều ngang khi tăng cỡ chữ gốc lên 150% trên luồng mở và tạo đáp lại ở 320 px. Không có yêu cầu mạng từ mẫu. `verify.ps1` đạt 7/7 bằng Go trong Docker sau khi Go cục bộ thiếu CGO cho bài race.
+- Chưa đổi ứng dụng. Tiếp theo thử tên mục, lựa chọn quyền riêng tư và cách quay lại lần gửi bị gián đoạn với người dùng. Chưa có kết quả TalkBack, VoiceOver hoặc thử thực địa.
+
+## Buổi 60 · 18/12/2026
+
+Đối chiếu báo cáo cục bộ tại `.artifacts/android-e2e/qa60-bd95f50/REPORT.md` trên máy thử. Đã cập nhật và kiểm tra Docker lab, build cục bộ và cài APK `review-lab` x86_64 từ `bd95f50`. Đạt 31/31 bước chuẩn và 27/27 bước bổ sung trên LDPlayer kết hợp API. Số bước gồm chuẩn bị và đăng xuất. Chưa xác nhận trên máy thật, mạng ngoài LAN hay production.
+
 ## Buổi 52–59 · 17/12/2026
 
 [Hướng dẫn sử dụng và kiểm thử](docs/COMMUNITY.md) · [Hợp đồng](docs/management/tasks/TASK-012.md) · [Màn hình](docs/management/tasks/TASK-013.md) · [Hàng đợi](docs/management/tasks/TASK-014.md) · [Xóa danh tính](docs/management/tasks/TASK-015.md).

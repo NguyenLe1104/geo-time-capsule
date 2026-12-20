@@ -4,7 +4,11 @@ Ghi lại các thay đổi quan trọng theo mốc hoàn thành hoặc `TASK-xxx
 
 ---
 
-## [Unreleased] · 17/12/2026
+## [Unreleased] · 20/12/2026
+
+[TASK-016](tasks/TASK-016.md) · [Đánh giá UX](../UX_AUDIT_61.md) và [mẫu thử](../ux-61.html) cho người nhận và người gửi. Không đổi giao diện đang chạy.
+
+### 17/12/2026
 
 [TASK-012 đến TASK-015](../COMMUNITY.md) · Thêm hàng đợi gửi lại theo tài khoản, lịch sử thông báo, tìm hộp, bạn bè, hồ sơ riêng tư, bỏ chặn, phản hồi sau khi mở, kiểm duyệt và worker xóa danh tính. Đã sửa lỗi lộ danh tính người tham gia QR qua tìm kiếm, lộ tên người gửi trước khi mở và kẹt hàng đợi khi làm mới phiên hoặc lưu mã lời mời quá lâu.
 

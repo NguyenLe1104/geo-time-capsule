@@ -146,6 +146,11 @@ Dấu hoàn thành ở phần này ghi nhận **phần phát triển và kiểm 
 - [ ] Thử bản cài mới trên Android và iPhone với hai tài khoản, gián đoạn ảnh và ghi âm, hết dung lượng, đóng hẳn app, đổi mạng và đổi tài khoản.
 - [ ] Kiểm tra quyền trong môi trường HTTPS với tài khoản kiểm duyệt riêng. Cấu hình và theo dõi worker xóa danh tính trên realm thử nghiệm trước khi triển khai.
 
+## Buổi 60–61 · Tích hợp và trải nghiệm
+
+- [x] **60 · Tích hợp trong lab.** 18/12/2026 · `bd95f50` · Docker và APK trên LDPlayer. Qua 31 bước chuẩn và 27 bước bổ sung kết hợp API. Chưa nghiệm thu beta ngoài LAN hoặc điện thoại thật.
+- [x] **61 · Đánh giá UX và thiết kế luồng.** 20/12/2026 · [TASK-016](docs/management/tasks/TASK-016.md) · [Kiểm kê màn hình và thứ tự đề xuất 62–68](docs/UX_AUDIT_61.md) cùng [bản mẫu bấm thử](docs/ux-61.html). Kết quả là thiết kế để thử, chưa sửa giao diện Expo.
+
 ## Backlog sau buổi 45
 
 Đối chiếu [bằng chứng kiểm thử](PROJECT_STATUS.md) và [phiếu thực địa](docs/MEMORY_TRAILS.md). Dấu tích ở phần triển khai ghi nhận code và kiểm thử lab.
