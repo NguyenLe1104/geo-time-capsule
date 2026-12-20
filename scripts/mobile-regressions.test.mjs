@@ -775,7 +775,7 @@ test('an OAuth callback leaves the invitation intact for the next authenticated 
   const restore = load('app/_layout.tsx', {
     '@/global.css': {}, '@/data/nearby-alerts': {}, '@/data/invitations': data,
     '@/presentation/auth': {}, '@/presentation/ui': {}, '@/presentation/notification-routes': {},
-    '@/presentation/outbox': {},
+    '@/presentation/outbox': {}, 'expo-status-bar': {},
     '@tanstack/react-query': {}, 'react-native-safe-area-context': {}, 'react/jsx-runtime': jsx,
     react: { useEffect: (effect) => effect(), useRef: (current) => ({ current }) },
     'expo-router': {

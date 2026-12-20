@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 
 import type { LibraryFilters, LibraryItem } from '@/domain/community';
+import { inboxLabels } from '@/domain/mailbox';
 import { inviteUsernameSchema } from '@/domain/invitation';
 import { useCapsuleSession } from './auth';
 import { QueryStatus, UsernameField, useOffsetPage, usernameInput } from './community';
@@ -59,11 +60,11 @@ function LibraryCard({ item, inbox }: { item: LibraryItem; inbox: boolean }) {
       : item.username ? 'Từ @' + item.username : 'Người gửi ẩn danh';
   }
   return <Group>
-    <Stamp>{statusLabel[item.status]}</Stamp>
+    <Stamp>{inbox ? inboxLabels[item.status].stamp : statusLabel[item.status]}</Stamp>
     <Heading>{item.title}</Heading>
     <Copy>{person}</Copy>
     <Caption>Giờ mở {new Date(item.unlock_at).toLocaleString('vi-VN')}</Caption>
-    {inbox ? <Action label="Xem hộp" subtle
+    {inbox ? <Action label={inboxLabels[item.status].action} subtle
       onPress={() => router.push({ pathname: '/capsule/[id]', params: { id: item.capsule_id } })} />
       : <SentFeedback id={item.capsule_id} />}
   </Group>;
@@ -74,7 +75,8 @@ export function LibraryResults({ filters }: { filters: LibraryFilters }) {
   const { page, query } = useOffsetPage([filters.folder, 'library', filters], offset => api.library(filters, offset));
   return <>
     <QueryStatus query={query} />
-    {query.data?.items.length === 0 && <Copy>Không tìm thấy hộp phù hợp.</Copy>}
+    {query.isSuccess && !query.isFetching && !query.data.items.length &&
+      <Copy>{page.previous ? 'Trang này không còn hộp nào.' : 'Không tìm thấy hộp phù hợp. Thử đổi hoặc xóa bộ lọc.'}</Copy>}
     {query.data?.items.map(item =>
       <LibraryCard key={item.capsule_id} item={item} inbox={filters.folder === 'inbox'} />)}
     <PageControls {...page} />

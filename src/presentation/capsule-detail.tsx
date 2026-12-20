@@ -161,7 +161,7 @@ export function CapsuleDetail({ id }: { id: string }) {
         if (partner) router.push({ pathname: '/meetups/new', params: { partner } });
       }} />}
       {content.data.unlocked_at && <Anniversary kind="capsule" id={id} openedAt={content.data.unlocked_at} />}
-      <Action label="Vào Hộp đến" subtle onPress={() => router.replace('/inbox')} />
+      <Action label="Vào Hộp đến" subtle onPress={() => router.dismissTo('/inbox')} />
       <Problem error={content.error} />
     </> : opened ? <>
       <Title>{opening.data.title}</Title>

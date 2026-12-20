@@ -6,12 +6,35 @@ name: Restore Alice and send a private capsule
 - extendedWaitUntil:
     visible: "@alice"
     timeout: 30000
-- tapOn: "Chôn hộp mới"
-- tapOn: "Tiêu đề"
+- tapOn: "Tạo hộp"
+- assertVisible: "Ai có thể mở.*"
+- assertNotVisible:
+    id: "draft-title"
+- tapOn: "Riêng tư theo tên người dùng"
+- scrollUntilVisible:
+    element:
+      id: "draft-recipient"
+- tapOn:
+    id: "draft-recipient"
+- inputText: "bob"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Tiếp tục"
+- tapOn: "Tiếp tục"
+- tapOn:
+    id: "draft-title"
 - inputText: "${MAESTRO_TITLE}"
-- tapOn: "Lời nhắn"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "draft-message"
+- tapOn:
+    id: "draft-message"
 - inputText: "${MAESTRO_NOTE}"
 - hideKeyboard
+- scrollUntilVisible:
+    element: "Chọn nơi và giờ mở"
+- tapOn: "Chọn nơi và giờ mở"
 - scrollUntilVisible:
     element: "Dùng vị trí hiện tại"
 - tapOn: "Dùng vị trí hiện tại"
@@ -19,21 +42,16 @@ name: Restore Alice and send a private capsule
     visible: "Vị trí đã chọn.*"
     timeout: 20000
 - scrollUntilVisible:
-    element: "Riêng tư theo tên người dùng"
-- tapOn: "Riêng tư theo tên người dùng"
-- scrollUntilVisible:
-    element: "Tên người.*"
-- tapOn: "Tên người.*"
-- inputText: "bob"
-- hideKeyboard
-- scrollUntilVisible:
     element: "Xem lại trước khi chôn"
 - tapOn: "Xem lại trước khi chôn"
 - assertVisible: "Riêng tư.*@bob"
 - assertVisible: "${MAESTRO_TITLE}"
-- tapOn: "Xác nhận chôn hộp"
+- scrollUntilVisible:
+    element: "Xác nhận chôn riêng tư"
+- tapOn: "Xác nhận chôn riêng tư"
 - extendedWaitUntil:
     visible: "Bản nháp trên thiết bị"
     timeout: 15000
-- assertVisible: "${MAESTRO_TITLE}"
-- assertNotVisible: "Xác nhận chôn hộp"
+- scrollUntilVisible:
+    element: "${MAESTRO_TITLE}"
+- assertNotVisible: "Xác nhận chôn riêng tư"

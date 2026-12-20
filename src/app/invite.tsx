@@ -7,7 +7,7 @@ import { clearPendingInvite, rememberInvite } from '@/data/invitations';
 import { parseInviteCode } from '@/domain/invitation';
 import { useCapsuleSession } from '@/presentation/auth';
 import { InviteScanner } from '@/presentation/invite-scanner';
-import { Action, Copy, Field, Loading, Page, Problem } from '@/presentation/ui';
+import { Action, Copy, Field, Loading, Page, Problem, Title } from '@/presentation/ui';
 
 export default function InviteRoute() {
   const { code } = useLocalSearchParams();
@@ -33,8 +33,15 @@ function InviteForm({ initialCode }: { initialCode: string }) {
 
   return <Page>
     {claim.data ? <>
-      <Copy>{claim.data.published ? 'Hộp đã có trong Hộp đến của bạn.' : 'Đã nhận lời mời. Hộp sẽ xuất hiện sau khi người gửi xác nhận và chôn.'}</Copy>
-      <Action label="Vào Hộp đến" onPress={() => router.replace('/inbox')} />
+      {claim.data.published ? <>
+        <Title>Đã nhận hộp</Title>
+        <Copy>Hộp đã có trong Hộp đến của bạn.</Copy>
+        <Action label="Vào Hộp đến" onPress={() => router.dismissTo('/inbox')} />
+      </> : <>
+        <Title>Đã nhận lời mời</Title>
+        <Copy>Người gửi cần xác nhận tài khoản của bạn và chôn hộp. Bạn chưa cần đi tìm. Hộp sẽ hiện trong Hộp đến khi sẵn sàng.</Copy>
+        <Action label="Về trang chủ" onPress={() => router.dismissTo('/')} />
+      </>}
     </> : <>
       {!claim.isPending && <InviteScanner onRead={(value) => { claim.reset(); setInput(value); }} />}
       <Field accessibilityLabel="Mã hoặc link lời mời" placeholder="Dán mã hoặc link lời mời"

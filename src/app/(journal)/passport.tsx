@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import type { z } from 'zod';
 
@@ -12,21 +12,22 @@ function firstPage(): z.infer<typeof entrySchema> | undefined { return undefined
 
 export default function Passport() {
   const { api } = useCapsuleSession();
+  const focused = useIsFocused();
   const [tab, setTab] = useState(0);
   const passport = useInfiniteQuery({
-    queryKey: ['passport'], enabled: tab === 0,
+    queryKey: ['passport'], enabled: focused && tab === 0,
     queryFn: ({ pageParam }) => api.passport(pageParam),
     refetchOnMount: 'always',
     initialPageParam: firstPage(),
     getNextPageParam: (last) => last.length === 40 ? last.at(-1) : undefined,
   });
   const shared = useQuery({
-    queryKey: ['passport', 'meetups'], queryFn: api.meetupMemories, enabled: tab === 1, refetchOnMount: 'always',
+    queryKey: ['passport', 'meetups'], queryFn: api.meetupMemories, enabled: focused && tab === 1, refetchOnMount: 'always',
   });
   const entries = passport.data?.pages.flat() ?? [];
   const memory = tab === 1 ? shared : passport;
-  return <Page>
-    <Title>Kỷ niệm đã mở</Title>
+  return <Page cover>
+    <Title>Hộ chiếu Ký ức</Title>
     <Caption>Xem lại lời nhắn hoặc mở một kỷ niệm để bật nhắc hằng năm.</Caption>
     <Tabs labels={['Hộp thời gian', 'Cặp đôi']} selected={tab} onSelect={setTab} />
     <Action label={memory.isError ? 'Thử lại' : 'Cập nhật hộ chiếu'} subtle disabled={memory.isFetching}

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as jsx from 'react/jsx-runtime';
 import ts from 'typescript';
+import { inboxLabels } from '../src/domain/mailbox.ts';
 
 function load(name, modules) {
   const source = readFileSync(new URL('../src/' + name + '.tsx', import.meta.url), 'utf8');
@@ -31,6 +32,8 @@ function screen(name, adapters, effect = () => {}) {
       },
     },
     '@/presentation/ui': { palette: {} },
+    '@/domain/mailbox': { inboxLabels },
+    'expo-router': { useIsFocused: () => true },
     ...adapters,
   };
   const pages = load('presentation/list-pages', modules);
@@ -48,15 +51,14 @@ function screen(name, adapters, effect = () => {}) {
   };
 }
 
-function home(alerts = false, lifecycle = {}) {
-  const failedLogout = async () => { throw new Error('browser unavailable'); };
+function explore(alerts = false, lifecycle = {}) {
   let nearby, gps, focus;
-  const mount = screen('index', {
+  const mount = screen('(journal)/explore', {
     'react-native': { AppState: lifecycle.appState },
-    '@/data/location': lifecycle.location,
+    '@/data/location': { LocationPermissionError: class extends Error {}, ...lifecycle.location },
     'expo-router': { useFocusEffect: callback => { focus = callback; } },
     '@/data/nearby-alerts': { alertsEnabled: () => alerts, monitor: lifecycle.monitor },
-    '@/presentation/auth': { useCapsuleSession: () => ({ api: {}, signOut: failedLogout }) },
+    '@/presentation/auth': { useCapsuleSession: () => ({ api: {} }) },
     '@tanstack/react-query': {
       useMutation(options) {
         if (options.onSuccess && !gps) gps = options.onSuccess;
@@ -67,7 +69,7 @@ function home(alerts = false, lifecycle = {}) {
           nearby = options;
           return { data: lifecycle.cards };
         }
-        return options.queryKey[0] === 'profile' ? { data: {} } : {};
+        return options.queryKey[0] === 'profile' ? lifecycle.profile ?? { data: {} } : {};
       },
     },
   }, lifecycle.effect);
@@ -79,9 +81,33 @@ function home(alerts = false, lifecycle = {}) {
   return { mount, first, blur, focus: () => focus(), lateGPS: () => gps(sample), nearby: () => nearby };
 }
 
-test('fresh Home never starts nearby with the last account’s location, even after a late GPS result', async () => {
-  const { first, mount, nearby, lateGPS, focus } = home();
-  const logout = first().find(node => node.props.label === 'Đăng xuất');
+test('a failed profile can be retried directly in Explore before using GPS', () => {
+  let retries = 0;
+  const profile = { error: new Error('offline'), isError: true, refetch: () => retries++ };
+  const { first, nearby } = explore(false, { profile });
+  const button = label => first().find(node => node.props.label === label);
+  assert.equal(button('Cập nhật vị trí').props.disabled, true);
+  assert.equal(nearby().enabled, false);
+  assert.ok(first().some(node => node.props.error === profile.error));
+  button('Tải lại hồ sơ').props.onPress();
+  assert.equal(retries, 1);
+  Object.assign(profile, { data: {}, error: null, isError: false });
+  assert.equal(button('Tải lại hồ sơ'), undefined);
+  assert.ok(!button('Cập nhật vị trí').props.disabled);
+  assert.equal(nearby().enabled, true);
+});
+
+test('fresh Explore never starts nearby with the last account’s location, even after a late GPS result', async () => {
+  const { first, mount, nearby, lateGPS, focus } = explore();
+  first();
+  const profile = screen('profile', {
+    '@/presentation/auth': { useCapsuleSession: () => ({
+      api: {}, signOut: async () => { throw new Error('browser unavailable'); },
+    }) },
+    '@/presentation/community': { useCommunityProfile: () => ({}) },
+    '@tanstack/react-query': { useQuery: () => ({}), useMutation: ({ mutationFn }) => ({ mutate: mutationFn }) },
+  })();
+  const logout = profile().find(node => node.props.label === 'Đăng xuất');
   assert.equal(nearby().enabled, true);
   await assert.rejects(logout.props.onPress(), /browser unavailable/);
   const second = mount();
@@ -95,10 +121,10 @@ test('fresh Home never starts nearby with the last account’s location, even af
   assert.equal(nearby().queryKey[1], null);
 });
 
-test('home resumes silently, coalesces active events and discards late locations after cleanup', async () => {
+test('explore resumes silently, coalesces active events and discards late locations after cleanup', async () => {
   let resume, finish, cleanup;
   let reads = 0;
-  const { first, nearby } = home(true, {
+  const { first, nearby } = explore(true, {
     effect: fn => { cleanup = fn() ?? cleanup; },
     appState: { addEventListener: (_, listener) => {
       resume = listener;
@@ -144,7 +170,7 @@ test('GPS refresh does not hide a registration failure when the nearby cards sta
     },
   };
   let resume, registered, recovered = false;
-  const { first } = home(true, lifecycle);
+  const { first } = explore(true, lifecycle);
   await new Promise(resolve => setImmediate(resolve));
   const warning = () => first().some(node => node.props?.error === failure);
   assert.ok(warning());
@@ -160,7 +186,7 @@ test('GPS refresh does not hide a registration failure when the nearby cards sta
 
 test('nearby polling pauses behind other screens unless geofence updates are enabled', () => {
   for (const alerts of [false, true]) {
-    const { first, blur, focus, nearby } = home(alerts);
+    const { first, blur, focus, nearby } = explore(alerts);
     function interval() {
       first();
       return nearby().enabled && nearby().refetchInterval;
@@ -212,8 +238,8 @@ test('a missing profile blocks discard until retry identifies the local draft ow
 });
 
 test('inbox follows opaque cursors, retries the same page and restarts at the first page on refresh', () => {
-  const first = { capsule_id: 'a', title: 'First' };
-  const last = { capsule_id: 'b', title: 'Last' };
+  const first = { capsule_id: 'a', title: 'First', status: 'opened' };
+  const last = { capsule_id: 'b', title: 'Last', status: 'due' };
   const requests = [];
   let failed = true;
   const inboxPage = cursor => {
@@ -222,7 +248,7 @@ test('inbox follows opaque cursors, retries the same page and restarts at the fi
     if (failed) throw new Error('offline');
     return { items: [last], next_cursor: null };
   };
-  const render = screen('inbox', {
+  const render = screen('(journal)/inbox', {
     '@/presentation/auth': { useCapsuleSession: () => ({ api: { inboxPage } }) },
     '@tanstack/react-query': { useQuery({ queryKey, queryFn }) {
       const refetch = () => queryFn();

@@ -89,15 +89,16 @@ export function android(dir) {
     throw new Error('UI timeout');
   }
   async function inboxRow(title, open = false) {
-    await see('Xem hộp');
     const { x, height } = dimensions();
+    // A tab can retain both its scroll position and results while a new page is loading.
+    await scrollTo('Hộp đến', true);
     for (let i = 0; i < 80; i++) {
       const items = screen();
       const row = items.findIndex(item => item.label === title);
       if (row >= 0) {
         if (!open) return;
-        const button = items.slice(row + 1).find(item => item.label === 'Xem hộp');
-        if (button && button.y < height * 0.97) {
+        const button = items.slice(row + 1).find(item => item.label === 'Xem cách mở');
+        if (button && button.y < height * 0.88) {
           input('tap', button.x, button.y);
           await delay(500);
           await see('Xác nhận vị trí và mở');
@@ -109,9 +110,9 @@ export function android(dir) {
       if (next && row < 0) {
         input('tap', next.x, next.y);
         await delay(700);
-        await see('Xem hộp');
+        await see('Hộp đến');
       } else {
-        const from = Math.floor(height * 0.82);
+        const from = Math.floor(height * 0.8);
         input('swipe', x, from, x, Math.floor(height * (row < 0 ? 0.4 : 0.6)), 520);
         await delay(300);
       }

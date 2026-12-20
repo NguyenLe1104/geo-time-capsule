@@ -35,7 +35,7 @@ export default function Create() {
 
 function OpenDraft({ owner, username, id, replyTo }: { owner: string; username: string; id?: string; replyTo?: string }) {
   const [initial] = useState(() => id ? readDraft(owner, id) : emptyDraft(Crypto.randomUUID(), Date.now(), replyTo));
-  return initial ? <DraftEditor owner={owner} username={username} initial={initial} replyTo={replyTo} /> : <MissingDraft />;
+  return initial ? <DraftEditor owner={owner} username={username} initial={initial} resumed={!!id} replyTo={replyTo} /> : <MissingDraft />;
 }
 
 function MissingDraft() {

@@ -62,7 +62,8 @@ async function signIn(account) {
 }
 
 async function signOut() {
-  await ui.scrollTo('Hồ sơ và cài đặt');
+  await ui.tap('Trang chủ');
+  await ui.scrollTo('Hồ sơ và cài đặt', true);
   await ui.tap('Hồ sơ và cài đặt');
   await ui.scrollTo('Đăng xuất');
   await ui.tap('Đăng xuất');
@@ -70,6 +71,7 @@ async function signOut() {
 }
 
 async function claim(code, expected) {
+  await ui.scrollTo('Nhận lời mời');
   await ui.tap('Nhận lời mời');
   await ui.tap(item => item.class === 'android.widget.EditText' && item.label.includes('lời mời'));
   ui.type(code);
@@ -108,17 +110,22 @@ async function run() {
     });
     await step('apk-bob-login', () => signIn('bob'));
     await step('apk-location-denied', async () => {
-      await ui.scrollTo('Tìm hộp gần tôi');
+      await ui.tap('Quanh đây');
       await ui.tap('Tìm hộp gần tôi');
       await ui.tap(item => item['resource-id'] === 'com.android.packageinstaller:id/permission_deny_button');
       await ui.see('Hãy cho phép vị trí chính xác trong cài đặt để mở hộp.');
       ui.capture('denied');
+      await ui.scrollTo('Xem Hộp thư');
+      await ui.tap('Xem Hộp thư');
+      await ui.see('Hộp đến');
+      await ui.tap('Quanh đây');
     }, true);
     await step('apk-location-retry', async () => {
       await ui.move(center);
       await ui.tap('Tìm hộp gần tôi');
       await ui.tap(item => item['resource-id'] === 'com.android.packageinstaller:id/permission_allow_button');
       await ui.see('Cập nhật vị trí');
+      await ui.tap('Trang chủ');
       await ui.scrollTo('@bob', true);
     }, true);
     await step('apk-bob-logout', signOut);
@@ -142,7 +149,7 @@ async function run() {
     await request(charlie, '/v1/capsules/' + received[0].capsule_id + '/content', undefined, 404);
     ui.capture('sent');
     ui.key('BACK');
-    await ui.see('@alice');
+    await ui.scrollTo('@alice', true);
   }, true);
   const venue = 'Venue' + id;
   let qr;
@@ -150,7 +157,7 @@ async function run() {
     ui.flow('display-venue', venue, note);
     qr = await ui.readQR();
     ui.key('BACK');
-    await ui.see('@alice');
+    await ui.scrollTo('@alice', true);
   });
   await step('apk-switch-bob', async () => {
     await signOut();
@@ -158,24 +165,29 @@ async function run() {
     await labAccounts();
   });
   await step('apk-bob-inbox', async () => {
-    await ui.tap('Hộp đến');
+    await ui.tap('Hộp thư');
     await ui.inboxRow(title);
     ui.key('BACK');
-    await ui.see('@bob');
+    await ui.scrollTo('@bob', true);
   }, true);
   await step('apk-claim-qr-code', async () => {
     await claim(qr, 'Hộp đã có trong Hộp đến của bạn.');
     assert.equal((await inbox(bob, venue)).length, 1);
+    await ui.tap('Vào Hộp đến');
+    await ui.inboxRow(venue);
     ui.key('BACK');
-    await ui.see('@bob');
+    await ui.scrollTo('@bob', true);
   });
   await step('invitation-claim-publish', async () => {
     await request(alice, '/v1/invitations', invitation, 201);
     await request(charlie, '/v1/invitations/claim', { code: invitation.code }, 404);
-    await claim(invitation.code, 'Đã nhận lời mời. Hộp sẽ xuất hiện sau khi người gửi xác nhận và chôn.');
+    await claim(invitation.code, 'Đã nhận lời mời');
+    assert.ok(!ui.screen().some(item => item.label === 'Vào Hộp đến'));
     assert.equal((await inbox(bob, invitation.title)).length, 0);
     await request(alice, '/v1/invitations/' + invitation.id + '/publish', { recipient_id: profiles[1].id });
-    await ui.tap('Vào Hộp đến');
+    await ui.tap('Về trang chủ');
+    await ui.scrollTo('@bob', true);
+    await ui.tap('Hộp thư');
     await ui.inboxRow(invitation.title, true);
   });
   const path = '/v1/capsules/' + invitation.id;
@@ -197,7 +209,7 @@ async function run() {
     ui.key('BACK');
     await ui.see(invitation.title);
     ui.key('BACK');
-    await ui.see('@bob');
+    await ui.scrollTo('@bob', true);
   }, true);
   await step('apk-passport-revisit', async () => {
     let inPassport = false;
@@ -208,8 +220,7 @@ async function run() {
       await delay(1000);
     }
     assert.ok(inPassport);
-    await ui.scrollTo('Hộ chiếu Ký ức');
-    await ui.tap(item => item.label.startsWith('Hộ chiếu Ký ức'));
+    await ui.tap('Hộ chiếu');
     await ui.tap(item => item.label.startsWith(invitation.title));
     await ui.see(invitation.message);
     ui.key('BACK');
@@ -224,8 +235,7 @@ async function run() {
       stops: points.map((point, i) => ({ center: point, radius_m: 100, message: kind + i + id })),
     };
     await request(alice, '/v1/journeys', journey, 201);
-    await ui.scrollTo('Hộp đến', true);
-    await ui.tap('Hộp đến');
+    await ui.tap('Hộp thư');
     for (const [index, stop] of journey.stops.entries()) {
       const items = (await request(bob, '/v1/inbox')).filter(item => item.title.startsWith(journey.title));
       assert.equal(items.length, index + 1);
@@ -237,14 +247,14 @@ async function run() {
       await ui.see(stop.message);
       await request(charlie, '/v1/capsules/' + next[0].capsule_id + '/content', undefined, 404);
       ui.key('BACK');
-      await ui.see('Xem hộp');
+      await ui.see('Hộp thư');
     }
     const stats = (await request(alice, '/v1/journeys')).find(item => item.id === journey.id);
     assert.equal(stats.opened, 1);
     const other = (await request(charlie, '/v1/inbox')).filter(item => item.title.startsWith(journey.title));
     assert.deepEqual(other.map(item => item.status), kind === 'group' ? ['due'] : []);
     ui.key('BACK');
-    await ui.see('@bob');
+    await ui.scrollTo('@bob', true);
   }
   await step('apk-group', () => playJourney('group', [profiles[1].id, profiles[2].id], [center]), true);
   await step('apk-trail', () => playJourney('trail', [profiles[1].id], [far, center]), true);

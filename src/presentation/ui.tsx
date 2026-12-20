@@ -34,11 +34,11 @@ export function Copy({ children }: PropsWithChildren) {
   return <Text style={styles.copy}>{children}</Text>;
 }
 
-export function Action({ label, onPress, disabled, subtle, warm }: {
-  label: string; onPress: () => void; disabled?: boolean; subtle?: boolean; warm?: boolean;
+export function Action({ label, onPress, disabled, subtle, warm, selected }: {
+  label: string; onPress: () => void; disabled?: boolean; subtle?: boolean; warm?: boolean; selected?: boolean;
 }) {
   const [pressed, setPressed] = useState(false);
-  return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+  return <Pressable accessibilityRole="button" accessibilityState={{ disabled, selected }} disabled={disabled} onPress={onPress}
     onPressIn={() => setPressed(true)} onPressOut={() => setPressed(false)}
     style={[styles.action, subtle && styles.subtle, warm && styles.warm, (pressed || disabled) && styles.dim]}>
     <Text style={[styles.actionText, (subtle || warm) && styles.subtleText]}>{label}</Text>
@@ -46,7 +46,13 @@ export function Action({ label, onPress, disabled, subtle, warm }: {
 }
 
 export function Field(props: TextInputProps) {
-  return <TextInput placeholderTextColor="#62746B" {...props} style={[styles.field, props.multiline && styles.multiline, props.style]} />;
+  const { accessibilityLabel, placeholder } = props;
+  return <View style={{ gap: 6 }}>
+    {!!accessibilityLabel && <Text accessible={false} importantForAccessibility="no" style={styles.fieldLabel}>{accessibilityLabel}</Text>}
+    <TextInput placeholderTextColor="#62746B" {...props}
+      placeholder={placeholder === accessibilityLabel ? undefined : placeholder}
+      style={[styles.field, props.multiline && styles.multiline, props.style]} />
+  </View>;
 }
 
 export function Group({ children }: PropsWithChildren) {
@@ -84,11 +90,12 @@ const styles = StyleSheet.create({
   warm: { backgroundColor: palette.warm },
   subtleText: { color: palette.ink },
   dim: { opacity: 0.56 },
+  fieldLabel: { fontSize: 15, color: palette.ink, fontWeight: '600' },
   field: { borderColor: '#95A599', borderWidth: 1, borderRadius: 13, padding: 14, color: palette.ink, backgroundColor: '#fff', fontSize: 16, minHeight: 50 },
   multiline: { minHeight: 108, textAlignVertical: 'top' },
   group: { padding: 16, backgroundColor: palette.white, borderRadius: 20, gap: 11, borderWidth: 1, borderColor: palette.rule },
   tabs: { backgroundColor: palette.mint, flexDirection: 'row', padding: 4, borderRadius: 18, gap: 3, flexWrap: 'wrap' },
-  tab: { minHeight: 46, padding: 9, borderRadius: 14, justifyContent: 'center', flexGrow: 1, flexShrink: 1, flexBasis: 110 },
+  tab: { minHeight: 48, padding: 9, borderRadius: 14, justifyContent: 'center', flexGrow: 1, flexShrink: 1, flexBasis: 110 },
   selectedTab: { backgroundColor: palette.forest },
   error: { color: '#922B1F', fontSize: 15, lineHeight: 22 },
 });
