@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 
-import { Pressable, Text } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import type { Notice } from '@/domain/community';
 import { useCapsuleSession } from './auth';
@@ -18,10 +18,10 @@ export function NoticeLink({ focused }: { focused: boolean }) {
   });
   const unread = !firstPage.error && firstPage.data?.unread;
   return <Pressable accessibilityRole="button" accessibilityLabel={unread ? 'Thông báo, ' + unread + ' chưa đọc' : 'Thông báo'}
-    style={{ padding: 13, backgroundColor: palette.mint, borderRadius: 25 }} onPress={() => router.push('/notifications')}>
-    <Icon name="bell" />
-    {!!unread && <Text style={{ position: 'absolute', right: -3, top: -4, borderRadius: 10, paddingHorizontal: 5,
-      backgroundColor: palette.clay, color: palette.white, fontSize: 12 }}>{unread > 99 ? '99+' : unread}</Text>}
+    style={{ padding: 11 }} onPress={() => router.push('/notifications')}>
+    <Icon name="bell" color={palette.ink} />
+    {!!unread && <View style={{ position: 'absolute', right: 10, top: 10, borderRadius: 6,
+      backgroundColor: palette.coral, width: 10, height: 10, borderWidth: 1.5, borderColor: palette.white }} />}
   </Pressable>;
 }
 

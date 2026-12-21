@@ -1,3 +1,4 @@
+import { useFonts } from 'expo-font';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { router, Stack, usePathname, useRootNavigationState, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -10,7 +11,7 @@ import { pendingInvite } from '@/data/invitations';
 import { AuthGate, useCapsuleSession } from '@/presentation/auth';
 import { NotificationRoutes } from '@/presentation/notification-routes';
 import { OutboxSync } from '@/presentation/outbox';
-import { Action, Copy, Page, Title } from '@/presentation/ui';
+import { Action, Copy, Loading, Page, Title, font, palette } from '@/presentation/ui';
 
 export const unstable_settings = { anchor: '(journal)' };
 
@@ -49,10 +50,13 @@ function Routes() {
   const [query] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 5_000 } } }));
   return <QueryClientProvider client={query}>
     <Stack unstable_screenErrorBoundary={ScreenFailure} screenOptions={{
-      headerStyle: { backgroundColor: '#FAF7EF' },
-      headerTintColor: '#14372F',
+      headerStyle: { backgroundColor: palette.white },
+      headerTintColor: palette.ink,
       headerShadowVisible: false,
-      contentStyle: { backgroundColor: '#FAF7EF' },
+      headerTitleStyle: { fontFamily: font.bold, fontSize: 17 },
+      headerTitleAlign: 'center',
+      headerBackButtonDisplayMode: 'minimal',
+      contentStyle: { backgroundColor: palette.white },
     }}>
       <Stack.Screen name="(journal)" options={{ title: 'Hộp thời gian', headerShown: false }} />
       <Stack.Screen name="journeys/index" options={{ title: 'Hành trình của tôi' }} />
@@ -81,5 +85,12 @@ function Routes() {
 }
 
 export default function Layout() {
+  const [loaded, error] = useFonts({
+    [font.body]: require('../../assets/fonts/Manrope_500Medium.ttf'),
+    [font.medium]: require('../../assets/fonts/Manrope_600SemiBold.ttf'),
+    [font.bold]: require('../../assets/fonts/Manrope_700Bold.ttf'),
+    [font.title]: require('../../assets/fonts/Manrope_800ExtraBold.ttf'),
+  });
+  if (!loaded && !error) return <Loading />;
   return <SafeAreaProvider><StatusBar style="dark" /><AuthGate><Routes /></AuthGate></SafeAreaProvider>;
 }

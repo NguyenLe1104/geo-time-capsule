@@ -10,9 +10,9 @@ import { hasQueuedDrafts } from '@/data/drafts';
 import { setAlerts } from '@/data/nearby-alerts';
 import { releaseNotificationDevice } from '@/data/push';
 import { acceptSession, accessToken, clearSession, currentIDToken } from '@/data/session';
-import { Cover } from './journal';
+import { Brand, Cover } from './journal';
 import { SupportLinks } from './support-links';
-import { Action, Caption, Copy, Heading, Loading, Page, Problem, Title } from './ui';
+import { Action, Caption, Copy, Heading, Loading, Page, Problem, Title, font, palette } from './ui';
 
 const context = createContext<{ api: CapsuleAPI; signOut: () => Promise<void>; outboxSignal: AbortSignal } | null>(null);
 const redirectUri = 'com.geotimecapsule.app://oauthredirect';
@@ -151,11 +151,12 @@ function NativeAuthGate({ children }: PropsWithChildren) {
 
   if (api && outbox) return <context.Provider value={{ api, signOut, outboxSignal: outbox.signal }}>{children}</context.Provider>;
   return <Page cover>
-    <Cover label="Sổ hành trình" title="Hộp thời gian">
-      <Text style={{ color: '#FAF7EF', fontSize: 17, lineHeight: 25 }}>Để lại một lời nhắn ở nơi có ý nghĩa. Hẹn người thương đến mở đúng ngày.</Text>
-      {ready ? <Action label={discovery ? 'Đăng nhập' : 'Kết nối lại'} warm disabled={busy}
-        onPress={() => discovery ? void signIn() : setAttempt(attempt + 1)} /> : <Loading />}
+    <Brand />
+    <Cover label="Hộp thời gian" title="Gặp nhau ở chỗ cũ">
+      <Text style={{ color: palette.white, fontFamily: font.body, fontSize: 16, lineHeight: 25 }}>Để lại một lời nhắn ở nơi có ý nghĩa. Hẹn người thương đến mở đúng ngày.</Text>
     </Cover>
+    {ready ? <Action label={discovery ? 'Đăng nhập' : 'Kết nối lại'} disabled={busy}
+      onPress={() => discovery ? void signIn() : setAttempt(attempt + 1)} /> : <Loading />}
     <Problem error={error} />
     <Heading>Lần đầu ghé thăm?</Heading>
     <Copy>Trên trang đăng nhập, chọn Đăng ký để tạo tài khoản hoặc Quên mật khẩu để nhận email khôi phục.</Copy>

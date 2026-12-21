@@ -35,12 +35,11 @@ const config: ExpoConfig = {
   owner: process.env.EXPO_ACCOUNT_OWNER?.trim() || 'nguyenle114s-team',
   version: '1.0.0',
   orientation: 'portrait',
-  icon: './assets/images/icon.png',
+  icon: './assets/ben/icon.png',
   scheme: 'com.geotimecapsule.app',
-  userInterfaceStyle: 'automatic',
+  userInterfaceStyle: 'light',
   ios: {
     bundleIdentifier: 'com.geotimecapsule.app',
-    icon: './assets/expo.icon',
     infoPlist: {
       NSLocationWhenInUseUsageDescription: locationWhenInUsePermission,
       NSLocationAlwaysAndWhenInUseUsageDescription: locationAlwaysAndWhenInUsePermission,
@@ -53,10 +52,8 @@ const config: ExpoConfig = {
     package: 'com.geotimecapsule.app',
     googleServicesFile,
     adaptiveIcon: {
-      backgroundColor: '#E6F4FE',
-      foregroundImage: './assets/images/android-icon-foreground.png',
-      backgroundImage: './assets/images/android-icon-background.png',
-      monochromeImage: './assets/images/android-icon-monochrome.png',
+      backgroundColor: '#FFFFFF',
+      foregroundImage: './assets/ben/foreground.png',
     },
     predictiveBackGestureEnabled: false,
     permissions: [
@@ -72,7 +69,7 @@ const config: ExpoConfig = {
   },
   web: {
     output: 'server',
-    favicon: './assets/images/favicon.png',
+    favicon: './assets/ben/icon.png',
   },
   plugins: [
     'expo-router',
@@ -90,9 +87,9 @@ const config: ExpoConfig = {
     [
       'expo-splash-screen',
       {
-        backgroundColor: '#208AEF',
-        image: './assets/images/splash-icon.png',
-        imageWidth: 76,
+        backgroundColor: '#FFFFFF',
+        image: './assets/ben/splash.png',
+        imageWidth: 104,
       },
     ],
     [

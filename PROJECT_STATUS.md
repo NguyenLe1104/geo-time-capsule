@@ -1,5 +1,14 @@
 # Geo-fenced Time Capsule — bàn giao để làm tiếp
 
+## Buổi 62 · Giao diện Bến
+
+[TASK-018](docs/management/tasks/TASK-018.md) · [Kiểm thử Android](docs/ANDROID_E2E.md)
+
+- **Thiết kế** · Dùng màu xanh biển #1067AD trên nút chính, tab đang chọn và liên kết. Manrope được đóng gói trong ứng dụng. Trang chủ ưu tiên lần gửi dở, kỷ niệm đã mở và các hộp chờ. Hộp thư, Quanh đây, Hộ chiếu, bốn bước tạo hộp và màn đọc dùng dữ liệu hiện có.
+- **Giới hạn dữ liệu** · Hộ chiếu chỉ tìm trong các trang đã tải, dùng tranh theo ngày mở để tránh tải nội dung của từng hộp. Trang chủ chỉ xin nội dung của một kỷ niệm đã mở khi màn hình được xem. Khi thiếu cấu hình Maps, Quanh đây chỉ vẽ sơ đồ các ghim được phép hiện.
+- **Kiểm tra** · Node 127/127, `verify.ps1 -Export` 8/8 gồm lint, TypeScript và xuất Android, xuất riêng iOS và smoke lab đạt. Xem thử sáu màn ở 360 × 700 bằng dữ liệu mẫu ngoài ứng dụng. Cần thử tiếp trên Android thật và iPhone, gồm chữ lớn, TalkBack hoặc VoiceOver, GPS, camera, micro, phát audio và bản đồ nền.
+- **Tương thích** · Cài bản mới để thấy biểu tượng Bến và màn khởi động. Giữ nguyên tên ứng dụng trên hệ điều hành, đường dẫn liên kết, API và dữ liệu cũ.
+
 ## Buổi 61.1 · Sửa UX trên ứng dụng · 20/12/2026
 
 [TASK-017](docs/management/tasks/TASK-017.md) · [Đối chiếu bảy phát hiện](docs/UX_AUDIT_61.md) · [Kịch bản kiểm tra lại](docs/ANDROID_E2E.md)

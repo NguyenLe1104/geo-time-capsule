@@ -4,6 +4,10 @@ Ghi lại các thay đổi quan trọng theo mốc hoàn thành hoặc `TASK-xxx
 
 ---
 
+## [Unreleased] · Buổi 62
+
+[TASK-018](tasks/TASK-018.md) · Áp dụng giao diện Bến, xanh biển và chữ Manrope. Thêm kỷ niệm nổi bật, xem Hộ chiếu theo lưới hoặc danh sách, tìm theo tiêu đề, sơ đồ ghim và xem trước ảnh trong lúc soạn.
+
 ## [Unreleased] · 20/12/2026
 
 [TASK-017](tasks/TASK-017.md) · Đưa Quanh đây và Hộp thư vào thanh điều hướng. Tạo hộp qua bốn bước, chọn người nhận trước khi viết. Làm rõ xác nhận công khai, lời mời đang chờ, điều kiện mở, trạng thái gửi và danh sách trống. Thêm nhãn cố định và tăng tương phản thanh trạng thái.

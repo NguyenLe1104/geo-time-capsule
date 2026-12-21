@@ -6,6 +6,7 @@ import * as jsx from 'react/jsx-runtime';
 import ts from 'typescript';
 import { z } from 'zod';
 import * as capsule from '../src/domain/capsule.ts';
+import { waitingMail } from '../src/domain/journal.ts';
 import { deliveryLabel, inboxLabels, noticeSummary } from '../src/domain/mailbox.ts';
 
 // Run the screen callbacks against an in-memory device, without importing native modules.
@@ -271,7 +272,8 @@ test('home prioritizes the account’s pending send and offers a due box only af
     'expo-router': { router: { push: path => destinations.push(path) }, useFocusEffect: fn => fn() },
     '@tanstack/react-query': { useQuery: () => query },
     './auth': { useCapsuleSession: () => ({ api: {} }) },
-    '@/domain/mailbox': { deliveryLabel },
+    '@/domain/mailbox': { deliveryLabel, inboxLabels },
+    '@/domain/journal': { waitingMail },
     '@/data/drafts': {
       listDrafts(owner) { assert.equal(owner, 'bob'); return pending ? [pending] : []; },
       watchDrafts(owner) { assert.equal(owner, 'bob'); },
@@ -281,7 +283,8 @@ test('home prioritizes the account’s pending send and offers a due box only af
     let result;
     for (let i = 0; i < 2; i++) {
       index = 0;
-      result = nodes(HomeActions({ owner: 'bob', focused: true })).filter(node => node.onPress);
+      const tree = HomeActions({ owner: 'bob', focused: true });
+      result = nodes([tree, tree.props.fallback]).filter(node => node.onPress);
     }
     return result;
   }
@@ -289,7 +292,7 @@ test('home prioritizes the account’s pending send and offers a due box only af
   assert.deepEqual(actions().map(node => node.label), ['Xem lần gửi']);
   actions()[0].onPress();
   pending = undefined;
-  actions()[0].onPress();
+  actions().find(node => node.label === 'Xem cách mở').onPress();
   assert.deepEqual(destinations, [
     { pathname: '/create', params: { draftId: 'draft-id' } },
     { pathname: '/capsule/[id]', params: { id: 'due-id' } },
@@ -297,7 +300,7 @@ test('home prioritizes the account’s pending send and offers a due box only af
   query.isFetching = true;
   assert.deepEqual(actions().map(node => node.label), ['Chôn hộp mới']);
   Object.assign(query, { isSuccess: false, isFetching: false, isError: true });
-  assert.deepEqual(actions().map(node => node.label), ['Chôn hộp mới', 'Thử tải lại Hộp đến']);
+  assert.deepEqual(actions().map(node => node.label).sort(), ['Chôn hộp mới', 'Thử tải lại Hộp đến']);
 });
 
 test('inbox offers the code first only on a confirmed empty first page, and retries failures', () => {

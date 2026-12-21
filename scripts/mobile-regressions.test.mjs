@@ -360,7 +360,7 @@ function screen(file, name, extra = {}, initialError = new Error('old')) {
   const state = [];
   let index = 0;
   const auth = { useCapsuleSession: () => ({ api: {} }) };
-  const ui = { Action: 'Action', Group: 'Group', Copy: 'Copy', Page: 'Page', Problem: 'Problem' };
+  const ui = { Action: 'Action', Group: 'Group', Copy: 'Copy', Page: 'Page', Problem: 'Problem', palette: {}, font: {} };
   const component = load('presentation/' + file + '.tsx', {
     react: {
       useCallback: (fn) => fn, useRef: (current) => ({ current }),
@@ -384,6 +384,7 @@ function screen(file, name, extra = {}, initialError = new Error('old')) {
     },
     'expo-router': { useFocusEffect: (effect) => effects.push(effect) },
     'react-native': { StyleSheet: { create: (styles) => styles } },
+    '@/presentation/journal': {}, './journal': {}, '@/presentation/memory-header': {},
     './auth': auth, '@/presentation/auth': auth, './ui': ui, '@/presentation/ui': ui, '@/presentation/capsule-safety': {},
     '@/presentation/feedback': {}, './community-cache': load('presentation/community-cache.tsx', {}),
     './audio-link': {}, './anniversary': {}, './meetup-recording': {}, '@/presentation/audio-link': {}, '@/presentation/anniversary': {},
@@ -773,6 +774,7 @@ test('an OAuth callback leaves the invitation intact for the next authenticated 
   });
   const pushed = [];
   const restore = load('app/_layout.tsx', {
+    'expo-font': {},
     '@/global.css': {}, '@/data/nearby-alerts': {}, '@/data/invitations': data,
     '@/presentation/auth': {}, '@/presentation/ui': {}, '@/presentation/notification-routes': {},
     '@/presentation/outbox': {}, 'expo-status-bar': {},

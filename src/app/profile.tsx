@@ -59,7 +59,7 @@ export default function Profile() {
     <Problem error={logout.error} />
     <SupportLinks />
     {account && <Group>
-      <Action label="Xóa tài khoản và dữ liệu" subtle disabled={logout.isPending || deletion.isPending} onPress={confirmDeletion} />
+      <Action label="Xóa tài khoản và dữ liệu" destructive disabled={logout.isPending || deletion.isPending} onPress={confirmDeletion} />
     </Group>}
     <Problem error={deletion.error} />
     {deletion.isPending && <Modal onRequestClose={() => undefined}>
