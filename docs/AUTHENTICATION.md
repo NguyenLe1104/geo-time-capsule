@@ -18,12 +18,14 @@ adb -s emulator-5556 reverse tcp:19000 tcp:19000
 Thay mã máy ảo theo kết quả `adb devices`. Bản `review-lab` dùng `localhost` qua ADB. Cổng 18080 là API, 18081 là Keycloak và 19000 là media.
 
 1. Chọn **Tạo tài khoản**. Dùng tên mới, mật khẩu riêng cho lab và địa chỉ như `ban01@example.test`.
-2. Mở [hộp thư Mailpit trên máy tính](http://127.0.0.1:18025), chọn thư vừa gửi đúng địa chỉ rồi bấm **Xác minh email**. Thư lab chỉ đến Mailpit. Nếu xác minh ở trình duyệt khác, quay lại app và đăng nhập lại.
+2. Mở [hộp thư Mailpit trên máy tính](http://127.0.0.1:18025), chọn thư vừa gửi đúng địa chỉ rồi bấm **Xác minh email**. Thư lab chỉ đến Mailpit. Nếu xác minh ở trình duyệt khác, kiểm tra địa chỉ trên trang **Xác nhận địa chỉ email**, bấm **Tiếp tục** rồi quay lại app và đăng nhập.
 3. Thử cả tên tài khoản và email. Đăng xuất rồi thử **Quên mật khẩu?**. Liên kết đổi mật khẩu cũng ở Mailpit. Kiểm tra mật khẩu cũ bị từ chối.
 4. Mở một lời mời khi đã đăng xuất. Hủy đăng nhập một lần rồi vào lại. Sau khi xác thực, kiểm tra mã đúng trước khi bấm **Nhận lời mời**. Người gửi vẫn phải xác nhận và chôn nếu đây là lời mời cho bản nháp.
 5. Với tài khoản có Hộp đến rỗng, bỏ qua hướng dẫn hoặc vào sửa hồ sơ. Đóng hẳn và mở lại để kiểm tra đúng phiên. Đổi tài khoản để kiểm tra dữ liệu tách biệt.
 
-**Nếu trình duyệt giữ phiên khác** sau khi bạn đóng bước xác minh hoặc đổi mật khẩu, đóng trang bằng nút X. Trên màn chào, chọn **Đăng xuất khỏi trình duyệt** rồi xác nhận **Đăng xuất** trên trang tài khoản. Mở lại Đăng nhập với tài khoản mong muốn. Thao tác này giữ nguyên lời mời và có thể kết thúc phiên Keycloak dùng chung với các trang khác trong cùng realm.
+**Nếu trình duyệt giữ phiên khác** sau khi bạn đóng bước xác minh hoặc đổi mật khẩu, đóng trang bằng nút X. Trên màn chào, chọn **Đăng xuất khỏi trình duyệt** rồi xác nhận **Đăng xuất** nếu được hỏi. Mở lại Đăng nhập với tài khoản mong muốn. Thao tác này giữ nguyên lời mời và có thể kết thúc phiên Keycloak dùng chung với các trang khác trong cùng realm.
+
+Một lần xác minh bị ngắt giữa chừng có thể giữ trạng thái đăng ký dù trình duyệt không còn phiên đăng nhập đầy đủ. Nếu vẫn báo khác tài khoản, hãy hoàn tất đăng nhập tài khoản vừa xác minh, vào **Hồ sơ và cài đặt → Đăng xuất** rồi mới đổi tài khoản. Kiểm tra đúng tên tài khoản trước khi nhận lời mời. Nếu không truy cập được tài khoản đó, dùng cửa sổ trình duyệt sạch hoặc đợi phiên xác thực hết hạn.
 
 Nếu vẫn thấy giao diện mặc định, kiểm tra mount `infra/keycloak/geo` và `assets/fonts` của container. Compose chỉ nhập JSON khi realm chưa tồn tại. Lệnh `node scripts/lab-access.mjs` cập nhật realm lab hiện có, giữ người dùng và chỉ cho quản trị viên xem hoặc sửa tên, họ trong Keycloak. Tên hiển thị của ứng dụng do hồ sơ trong app quản lý. Không chạy script lab trên máy chủ thật.
 

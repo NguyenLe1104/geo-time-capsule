@@ -110,7 +110,13 @@ function NativeAuthGate({ children }: PropsWithChildren) {
     const id = currentIDToken();
     try {
       if (api) await releaseNotificationDevice(api).catch(() => undefined);
-      if (api && discovery?.endSessionEndpoint) await endBrowserSession(discovery, id);
+      if (api && discovery?.endSessionEndpoint) {
+        const closed = await endBrowserSession(discovery, id).catch(() => false);
+        if (!closed) {
+          setOfferSwitch(true);
+          setStatus('Trình duyệt có thể vẫn nhớ tài khoản này. Hãy đăng xuất khỏi trình duyệt trước khi đổi tài khoản.');
+        }
+      }
     } finally {
       try {
         await clearSession();

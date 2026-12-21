@@ -78,18 +78,29 @@ try {
   await page.locator('form [type=submit]').last().click();
   step = 'verification';
   const verification = await mailLink('Xác minh email');
-  step = 'open verification email';
-  await page.goto(verification).catch((error) => {
-    if (!error.message.includes('ERR_ABORTED')) throw error;
-  });
+  step = 'verify from a separate browser session';
+  const otherDevice = await browser.newPage({ viewport: { width: 360, height: 740 } });
+  otherDevice.setDefaultTimeout(5000);
+  await otherDevice.goto(verification);
+  assert.equal(await otherDevice.locator('#kc-page-title').innerText(), 'Xác nhận địa chỉ email');
+  await otherDevice.locator('a[href*="login-actions"]').click();
   await delay(650);
-  if (await page.locator('#password-new').count()) await setPassword(page, initial);
+  await otherDevice.close();
+  await page.close();
   step = 'verified PKCE';
   const [user] = await admin('/users?exact=true&username=' + username);
   assert.ok(user.emailVerified);
   const profile = await request(await login(username, initial), '/v1/me');
   assert.equal((await request(await login(address, initial), '/v1/me')).id, profile.id);
   console.log('Verified lab email and first PKCE login.');
+  step = 'sign into browser by email';
+  page = await start('login');
+  await page.locator('#username').fill(address);
+  await page.locator('#password').fill(initial);
+  const authenticated = page.waitForResponse(response => response.request().method() === 'POST'
+    && response.url().startsWith(issuer + '/login-actions/'));
+  await page.locator('#kc-login').click({ noWaitAfter: true });
+  assert.equal((await authenticated).status(), 302);
   step = 'sign out of browser without an app token';
   const logout = new URLSearchParams({
     client_id: 'capsule-mobile', post_logout_redirect_uri: 'com.geotimecapsule.app://oauthredirect',

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
+import * as jsx from 'react/jsx-runtime';
 import { z } from 'zod';
 
 function load(file, adapters = {}, env = {}) {
@@ -164,6 +165,53 @@ test('browser sign-out works before the app has a token and cannot send an ID to
   const cancelled = flow({ result: 'cancel' });
   assert.equal(await cancelled.endBrowserSession({ endSessionEndpoint: endpoint }, 'test-only'), false);
   assert.equal(cancelled.calls.browserLogout.url.searchParams.get('id_token_hint'), 'test-only');
+});
+
+test('interrupted profile sign-out still clears the app session and offers a browser retry', async () => {
+  for (const failed of [true, false]) {
+    const slots = [];
+    let next, effects, cleared = 0;
+    const api = {};
+    const gate = load('src/presentation/auth.tsx', {
+      'react/jsx-runtime': jsx,
+      react: {
+        createContext: () => ({ Provider: 'session' }),
+        useState(value) {
+          const i = next++;
+          if (!(i in slots)) slots[i] = value;
+          return [slots[i], updated => { slots[i] = updated; }];
+        },
+        useMemo: run => run(), useRef: current => ({ current }), useCallback: fn => fn,
+        useEffect: effect => effects.push(effect),
+      },
+      'react-native': { Platform: { OS: 'ios' }, AppState: { addEventListener: () => ({ remove() {} }) } },
+      'expo-web-browser': { maybeCompleteAuthSession() {} },
+      'expo-auth-session': { fetchDiscoveryAsync: async () => ({ ...discovery, endSessionEndpoint: issuer + '/protocol/openid-connect/logout' }) },
+      '@/core/config/env': { env: { EXPO_PUBLIC_OIDC_ISSUER: issuer } },
+      '@/data/api': { createAPI: () => api },
+      '@/data/auth-flow': { endBrowserSession: async () => { if (failed) throw Error('offline'); return false; } },
+      '@/data/session': { accessToken: async () => 'local', currentIDToken: () => undefined, clearSession: async () => { cleared++; } },
+      '@/data/push': { releaseNotificationDevice: async () => {} },
+      '@/data/nearby-alerts': { setAlerts: async () => {} },
+      './auth-welcome': { AuthWelcome: 'welcome' },
+    });
+    function render() {
+      next = 0;
+      effects = [];
+      return gate.AuthGate({}).type({});
+    }
+    render();
+    const stop = effects[0]();
+    await new Promise(resolve => setImmediate(resolve));
+    const session = render().props.value;
+    await session.signOut();
+    assert.equal(cleared, 1);
+    const screen = render();
+    assert.equal(screen.type, 'welcome');
+    assert.equal(typeof screen.props.closeBrowserSession, 'function');
+    assert.match(screen.props.status, /trình duyệt/);
+    stop();
+  }
 });
 
 test('first steps are per account, removable on deletion and optional when storage fails', () => {
