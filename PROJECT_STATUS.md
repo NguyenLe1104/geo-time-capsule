@@ -1,5 +1,17 @@
 # Geo-fenced Time Capsule — bàn giao để làm tiếp
 
+## Buổi 63 · Tài khoản trên iOS và Android
+
+[TASK-019](docs/management/tasks/TASK-019.md) · [Hướng dẫn cấu hình và dùng thử](docs/AUTHENTICATION.md)
+
+- Ứng dụng mở đúng màn Keycloak tiếng Việt từ Đăng nhập, Tạo tài khoản và Quên mật khẩu. Lời mời được giữ qua xác thực, chỉ nhận khi người dùng bấm nút. Màn hướng dẫn cho Hộp đến rỗng lưu lựa chọn theo tài khoản trên thiết bị.
+- `verify.ps1 -Smoke -Export` qua 9 bước, Node qua 138 bài và Expo export iOS thành công. Chrome và Mailpit qua đăng ký, xác minh, đăng nhập bằng tên và email, đổi mật khẩu, từ chối mật khẩu cũ, kiểm tra đúng ID và luồng xóa tài khoản thử.
+- APK lab x86_64 vòng 1 trên GeoQA50, Android 9, SHA-256 `68bd63904db248b02c34865d69fba4809e5c79bad10e19ab34e5e46991c72ed5`. Đã thử mở và hủy đăng ký, khôi phục mật khẩu, đăng nhập qua Chrome, nhận lời mời sau khi khởi động lạnh, bỏ qua hướng dẫn và khởi động lại. `node scripts/android-e2e.mjs --permissions` qua 7 bước gồm đăng nhập và đăng xuất Bob. Khi đọc form Chrome, một lần tự động hóa không tìm thấy ô đang hiển thị. Chạy lại với biểu mẫu mới thành công.
+- Vòng 2 bổ sung cập nhật lời mời khi màn chào đang mở và đóng phiên trình duyệt sau khi hủy xác thực. Đã kiểm tra đăng xuất có xác nhận và trả về đúng URI ứng dụng bằng Chrome và Keycloak.
+- APK vòng 2, SHA-256 `10b1f509d78d79510056e61d809f3286dc27d83793bc7f7cd80b7b5efb9c5d1d`. Đã đăng ký từ APK, xác nhận email trên Chrome máy tính, đăng nhập bằng email, đổi mật khẩu qua thư và kiểm tra cùng ID. Mở link khi app đang chạy đã đổi màn chào ngay, sau đăng nhập mã đúng và chưa tự nhận. Đóng mở lại và đăng xuất thành công.
+- Trường hợp đặc biệt khi tự động mở URL xác minh ngay trong tab đăng ký rồi bỏ dở có thể giữ trạng thái xác thực cũ dù đã yêu cầu đăng xuất trình duyệt. Khi tái hiện lần đầu đã dọn riêng cookie AUTH_SESSION_ID của realm lab trên máy ảo. Đã thử hoàn tất đăng nhập của tài khoản vừa xác minh, đăng xuất trong Hồ sơ rồi đăng nhập tài khoản khác. Vòng 3 bổ sung hướng dẫn, dịch bước xác nhận trên thiết bị thứ hai, cho phép thử lại nếu đóng trình duyệt khi đăng xuất. Xem hướng dẫn trước khi đổi tài khoản.
+- Realm Keycloak thử tách biệt đã chuyển đúng đến Google và đúng callback với ID giả, dừng trước khi đi ra ngoài. Cần kiểm tra tài khoản Google thật, bộ kết nối Apple, email ngoài lab, HTTPS, iOS native và máy Android thật trước phát hành. Beta vẫn chỉ dành cho người được mời.
+
 ## Buổi 62 · Giao diện Bến
 
 [TASK-018](docs/management/tasks/TASK-018.md) · [Kiểm thử Android](docs/ANDROID_E2E.md)

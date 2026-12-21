@@ -9,10 +9,28 @@ const pendingKey = 'capsule-invite-pending';
 const sentKey = (id: string) => 'capsule-invite-sent-' + id;
 const renewalKey = (id: string) => 'capsule-invite-renew-' + id;
 let writes = Promise.resolve();
+const listeners = new Set<() => void>();
 
 function writePending(update: () => Promise<void>) {
   writes = writes.then(update, update);
-  return writes;
+  return writes.then(() => { for (const refresh of listeners) refresh(); });
+}
+
+// Warm links can arrive while the authentication screen is already mounted.
+export function watchPendingInvite(onChange: (present: boolean) => void) {
+  let revision = 0;
+  const refresh = () => {
+    const current = ++revision;
+    void pendingInvite().then(code => {
+      if (revision === current) onChange(!!code);
+    }).catch(() => undefined);
+  };
+  listeners.add(refresh);
+  refresh();
+  return () => {
+    revision++;
+    listeners.delete(refresh);
+  };
 }
 
 export function rememberInvite(code: string) {

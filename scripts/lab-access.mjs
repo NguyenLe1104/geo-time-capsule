@@ -51,6 +51,8 @@ export async function setupLab() {
   const admin = await adminAPI();
   await admin('', 'PUT', {
     registrationAllowed: true, verifyEmail: true, resetPasswordAllowed: true, bruteForceProtected: true,
+    loginWithEmailAllowed: true, duplicateEmailsAllowed: false, loginTheme: 'geo', emailTheme: 'geo',
+    internationalizationEnabled: true, supportedLocales: ['vi'], defaultLocale: 'vi',
     smtpServer: { host: 'mailpit', port: '1025', from: 'accounts@example.test' },
   });
   const clientId = 'capsule-web-deletion';
@@ -68,11 +70,17 @@ export async function setupLab() {
   };
   if (!existing) await admin('/clients', 'POST', client);
   const profile = await admin('/users/profile');
+  // The mobile profile has a separate display name. Do not collect legal names at signup.
+  for (const field of profile.attributes.filter(field => ['firstName', 'lastName'].includes(field.name))) {
+    delete field.required;
+    field.permissions = { view: ['admin'], edit: ['admin'] };
+  }
   const username = profile.attributes.find((a) => a.name === 'username');
-  username.validations.pattern = { pattern: '^[a-zA-Z0-9][a-zA-Z0-9_.-]{2,63}$', 'error-message': 'Use 3-63 letters, digits, dots, dashes or underscores.' };
+  username.annotations = { ...username.annotations, inputHelperTextAfter: '${geoUsernameHint}' };
+  username.validations.pattern = { pattern: '^[a-zA-Z0-9][a-zA-Z0-9_.-]{2,63}$', 'error-message': 'error-geo-username' };
   await admin('/users/profile', 'PUT', profile);
   const realm = await admin('');
-  assert.ok(realm.verifyEmail && realm.registrationAllowed && realm.resetPasswordAllowed);
+  assert.ok(realm.verifyEmail && realm.registrationAllowed && realm.resetPasswordAllowed && realm.loginWithEmailAllowed);
   console.log('Lab registration, verified email and reset enabled. Mailpit on loopback port 18025.');
 }
 

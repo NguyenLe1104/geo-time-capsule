@@ -13,6 +13,9 @@ const googleMapsApiKey = process.env.GOOGLE_MAPS_API_KEY?.trim();
 const googleServicesFile = process.env.GOOGLE_SERVICES_JSON?.trim();
 const easProjectID = process.env.EAS_PROJECT_ID?.trim() || '021f02b4-7611-4d76-ab91-15ef8b3ecbae';
 const betaOrigin = process.env.APP_VARIANT === 'beta' ? process.env.GEO_BETA_ORIGIN?.trim() : undefined;
+// Public UI capabilities only. Keycloak still enforces the realm's access policy.
+const local = !process.env.APP_VARIANT || process.env.APP_VARIANT === 'local';
+const production = process.env.APP_VARIANT === 'production';
 if (process.env.APP_VARIANT === 'beta') {
   const origin = betaOrigin && new URL(betaOrigin);
   if (!origin || origin.protocol !== 'https:' || origin.href !== origin.origin + '/') {
@@ -112,6 +115,12 @@ const config: ExpoConfig = {
     ['expo-camera', { cameraPermission, microphonePermission }],
   ],
   extra: {
+    account: {
+      registration: local || (production && process.env.AUTH_REGISTRATION === 'true'),
+      recovery: local || (production && process.env.AUTH_RECOVERY === 'true'),
+      google: production && process.env.AUTH_GOOGLE === 'true',
+      apple: production && process.env.AUTH_APPLE === 'true',
+    },
     androidMapsEnabled: Boolean(googleMapsApiKey),
     betaOrigin,
     eas: { projectId: easProjectID },

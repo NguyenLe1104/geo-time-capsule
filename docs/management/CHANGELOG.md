@@ -4,6 +4,11 @@ Ghi lại các thay đổi quan trọng theo mốc hoàn thành hoặc `TASK-xxx
 
 ---
 
+## [Unreleased] · Buổi 63
+
+- [TASK-019](tasks/TASK-019.md) · Màn chào, đăng ký và khôi phục trên Android và iOS. Trang và email Keycloak tiếng Việt, đăng nhập bằng email hoặc tên tài khoản, hướng dẫn lần đầu theo tài khoản.
+- Cờ Google và Apple mặc định tắt. Xem [hướng dẫn](../AUTHENTICATION.md) để cập nhật realm lab đang dùng và chuẩn bị máy chủ. Giữ nguyên API, DB và callback của APK cũ.
+
 ## [Unreleased] · Buổi 62
 
 [TASK-018](tasks/TASK-018.md) · Áp dụng giao diện Bến, xanh biển và chữ Manrope. Thêm kỷ niệm nổi bật, xem Hộ chiếu theo lưới hoặc danh sách, tìm theo tiêu đề, sơ đồ ghim và xem trước ảnh trong lúc soạn.

@@ -7,7 +7,13 @@
   "resetPasswordAllowed": true,
   "bruteForceProtected": true,
   "smtpServer": { "host": "mailpit", "port": "1025", "from": "accounts@example.test" },
-  "loginWithEmailAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "loginTheme": "geo",
+  "emailTheme": "geo",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["vi"],
+  "defaultLocale": "vi",
   "clients": [
     {
       "clientId": "capsule-api",

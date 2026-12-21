@@ -1,6 +1,8 @@
 # Geo-fenced Time Capsule
 
-[Hướng dẫn lab và vận hành buổi 36–45](docs/RELEASE_RUNBOOK.md) · [Hồ sơ Android review](docs/STORE_REVIEW.md). Với realm lab cũ, chạy `docker compose up -d mailpit` và `node scripts/lab-access.mjs` để thử tạo tài khoản qua email nội bộ.
+[Đăng nhập Android và iOS, Mailpit, HTTPS, Google và Apple](docs/AUTHENTICATION.md) · [Hướng dẫn lab và vận hành buổi 36–45](docs/RELEASE_RUNBOOK.md) · [Hồ sơ Android review](docs/STORE_REVIEW.md).
+
+Với realm lab cũ, chạy `docker compose up -d --wait keycloak mailpit` rồi `node scripts/lab-access.mjs` để cập nhật giao diện, đăng nhập bằng email, xác minh và khôi phục tài khoản qua [Mailpit](http://127.0.0.1:18025).
 
 Ứng dụng React Native cho phép chôn lời nhắn, ảnh và audio, sau đó mở bằng hai điều kiện vị trí và thời gian. Backend Go chạy cùng Keycloak, PostgreSQL/PostGIS, Redis GEO, Asynq, Kafka, MinIO, Prometheus và Grafana.
 

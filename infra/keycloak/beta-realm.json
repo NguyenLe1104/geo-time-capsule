@@ -3,7 +3,14 @@
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": false,
-  "loginWithEmailAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "loginTheme": "geo",
+  "emailTheme": "geo",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["vi"],
+  "defaultLocale": "vi",
   "bruteForceProtected": true,
   "clients": [
     {

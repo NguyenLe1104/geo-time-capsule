@@ -15,20 +15,26 @@ const password = () => randomBytes(24).toString('base64url');
 const initial = password(), replacement = password();
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 let step = 'start';
-async function start() {
-  const page = await browser.newPage();
+async function start(method) {
+  const page = await browser.newPage({ viewport: { width: 360, height: 740 } });
   page.setDefaultTimeout(5000);
   const options = new URLSearchParams({
     client_id: 'capsule-mobile', redirect_uri: 'com.geotimecapsule.app://oauthredirect',
     response_type: 'code', scope: 'openid profile', state: randomUUID(),
     code_challenge_method: 'S256', code_challenge: createHash('sha256').update(password()).digest('base64url'),
   });
-  await page.goto(issuer + '/protocol/openid-connect/auth?' + options);
+  if (method === 'register') options.set('prompt', 'create');
+  const path = method === 'recover' ? 'forgot-credentials' : 'auth';
+  await page.goto(issuer + '/protocol/openid-connect/' + path + '?' + options);
+  assert.equal(await page.locator('html').getAttribute('lang'), 'vi');
+  assert.equal(await page.locator('#kc-header-wrapper').innerText(), 'Hộp thời gian');
+  assert.equal(await page.locator('#kc-header-wrapper').evaluate(el => getComputedStyle(el).color), 'rgb(20, 29, 45)');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   return page;
 }
 
 const seen = new Set();
-async function mailLink() {
+async function mailLink(subject) {
   for (let attempt = 0; attempt < 24; attempt++) {
     const base = 'http://127.0.0.1:18025/api/v1/';
     const inbox = await (await fetch(base + 'messages')).json();
@@ -36,6 +42,8 @@ async function mailLink() {
     if (letter) {
       seen.add(letter.ID);
       const content = await (await fetch(base + 'message/' + letter.ID)).json();
+      assert.ok(content.Subject.includes(subject), 'Vietnamese email subject');
+      assert.ok(content.HTML.includes('quay lại ứng dụng'), 'Vietnamese email body');
       const link = content.HTML.match(/href="([^"]+login-actions[^"]+)"/)?.[1]?.replaceAll('&amp;', '&');
       assert.ok(link?.startsWith(issuer + '/login-actions/'));
       return link;
@@ -52,10 +60,15 @@ async function setPassword(page, value) {
 }
 let page;
 try {
-  page = await start();
+  page = await start('login');
+  assert.equal(await page.locator('#kc-page-title').innerText(), 'Đăng nhập');
+  assert.equal(await page.locator('a[href*="registration"]').count(), 1);
+  assert.equal(await page.locator('a[href*="reset-credentials"]').count(), 1);
+  await page.close();
   step = 'registration';
-  await page.locator('a[href*="registration"]').first().click();
-  for (const [id, value] of Object.entries({ username, firstName: 'Review', lastName: 'QA', email: address })) {
+  page = await start('register');
+  assert.equal(await page.locator('#kc-page-title').innerText(), 'Tạo tài khoản');
+  for (const [id, value] of Object.entries({ username, email: address })) {
     await page.locator('#' + id).fill(value);
   }
   if (await page.locator('#password').count()) {
@@ -64,24 +77,47 @@ try {
   }
   await page.locator('form [type=submit]').last().click();
   step = 'verification';
-  const verification = await mailLink();
-  step = 'open verification email';
-  await page.goto(verification).catch((error) => {
-    if (!error.message.includes('ERR_ABORTED')) throw error;
-  });
+  const verification = await mailLink('Xác minh email');
+  step = 'verify from a separate browser session';
+  const otherDevice = await browser.newPage({ viewport: { width: 360, height: 740 } });
+  otherDevice.setDefaultTimeout(5000);
+  await otherDevice.goto(verification);
+  assert.equal(await otherDevice.locator('#kc-page-title').innerText(), 'Xác nhận địa chỉ email');
+  await otherDevice.locator('a[href*="login-actions"]').click();
   await delay(650);
-  if (await page.locator('#password-new').count()) await setPassword(page, initial);
+  await otherDevice.close();
+  await page.close();
   step = 'verified PKCE';
   const [user] = await admin('/users?exact=true&username=' + username);
   assert.ok(user.emailVerified);
   const profile = await request(await login(username, initial), '/v1/me');
+  assert.equal((await request(await login(address, initial), '/v1/me')).id, profile.id);
   console.log('Verified lab email and first PKCE login.');
-  page = await start();
+  step = 'sign into browser by email';
+  page = await start('login');
+  await page.locator('#username').fill(address);
+  await page.locator('#password').fill(initial);
+  const authenticated = page.waitForResponse(response => response.request().method() === 'POST'
+    && response.url().startsWith(issuer + '/login-actions/'));
+  await page.locator('#kc-login').click({ noWaitAfter: true });
+  assert.equal((await authenticated).status(), 302);
+  step = 'sign out of browser without an app token';
+  const logout = new URLSearchParams({
+    client_id: 'capsule-mobile', post_logout_redirect_uri: 'com.geotimecapsule.app://oauthredirect',
+  });
+  await page.goto(issuer + '/protocol/openid-connect/logout?' + logout);
+  assert.equal(await page.locator('#kc-page-title').innerText(), 'Đăng xuất');
+  const confirmed = page.waitForResponse(response => response.request().method() === 'POST'
+    && response.url().startsWith(issuer + '/protocol/openid-connect/logout'));
+  await page.locator('#kc-logout-confirm [type=submit]').click({ noWaitAfter: true });
+  assert.equal((await confirmed).headers().location, 'com.geotimecapsule.app://oauthredirect');
+  console.log('Browser-only logout, explicit confirmation and app redirect passed.');
   step = 'password reset';
-  await page.locator('a[href*="reset-credentials"]').first().click();
-  await page.locator('#username').fill(username);
+  page = await start('recover');
+  assert.equal(await page.locator('#kc-page-title').innerText(), 'Đặt lại mật khẩu');
+  await page.locator('#username').fill(address);
   await page.locator('form [type=submit]').last().click();
-  await page.goto(await mailLink());
+  await page.goto(await mailLink('Đặt lại mật khẩu'));
   await setPassword(page, replacement);
   step = 'second PKCE';
   const token = await login(username, replacement);

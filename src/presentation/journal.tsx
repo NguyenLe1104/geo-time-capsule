@@ -68,14 +68,14 @@ export function JournalBar({ selected }: { selected: string }) {
   </View>;
 }
 
-export function Brand() {
+export function Brand({ name = 'Bến' }: { name?: string }) {
   return <View style={styles.brand}>
     <Svg viewBox="0 0 44 44" width={36} height={36} accessible={false}>
       <Path d="M2 22A20 20 0 0 1 42 22V36Q42 41 37 41H7Q2 41 2 36Z" fill={palette.primary} />
       <Circle cx={29} cy={14} r={5.6} fill={palette.sun} />
       <Path d="M2 21C15 17 21 35 42 21M2 29C15 25 21 43 42 29" fill="none" stroke="white" strokeWidth={3.25} />
     </Svg>
-    <Text accessibilityRole="header" style={styles.wordmark}>Bến</Text>
+    <Text accessibilityRole="header" style={[styles.wordmark, name !== 'Bến' && { fontSize: 22, letterSpacing: -0.7, flexShrink: 1 }]}>{name}</Text>
   </View>;
 }
 

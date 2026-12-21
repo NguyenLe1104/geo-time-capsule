@@ -562,6 +562,7 @@ function deletionDevice() {
       'expo-auth-session': { refreshAsync: async () => ({ accessToken: 'qa', refreshToken: 'rotated' }) },
     });
     const deletion = load('data/account-deletion.ts', {
+      './auth-onboarding': { forgetFirstSteps() {} },
       './venue-codes': { forgetVenues: async () => {} },
       zod: { z }, './session': session, 'expo-secure-store': secureStore,
       'expo-crypto': { randomUUID: () => receipt },
@@ -785,7 +786,13 @@ test('an OAuth callback leaves the invitation intact for the next authenticated 
       router: { push: (route) => pushed.push(route) },
     },
   }, 'OpenPendingInvite');
-  await redirectSystemPath({ path: invitation.invitationLink(alice), initial: true });
+  const banner = [];
+  const unsubscribe = data.watchPendingInvite(visible => banner.push(visible));
+  await setImmediate();
+  assert.deepEqual(banner, [false]);
+  await redirectSystemPath({ path: invitation.invitationLink(alice), initial: false });
+  await setImmediate();
+  assert.deepEqual(banner, [false, true]);
   assert.equal(await redirectSystemPath({ path: 'com.geotimecapsule.app://oauthredirect', initial: false }), '/');
   restore();
   await setImmediate();
@@ -794,6 +801,11 @@ test('an OAuth callback leaves the invitation intact for the next authenticated 
   restore();
   await setImmediate();
   assert.equal(pushed.length, 1);
+  assert.deepEqual(banner, [false, true, false]);
+  unsubscribe();
+  await redirectSystemPath({ path: invitation.invitationLink(alice), initial: true });
+  await setImmediate();
+  assert.deepEqual(banner, [false, true, false]);
 });
 
 const capsule = load('domain/capsule.ts', { zod: { z } });

@@ -61,6 +61,8 @@ services:
       - "${CAPSULE_BIND:-127.0.0.1}:18081:8080"
     volumes:
       - ./infra/keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
+      - ./infra/keycloak/geo:/opt/keycloak/themes/geo:ro
+      - ./assets/fonts:/opt/keycloak/themes/geo/login/resources/fonts:ro
     depends_on:
       postgres:
         condition: service_healthy
