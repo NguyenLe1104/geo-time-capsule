@@ -63,7 +63,8 @@ export async function exerciseAlerts({ ui, alice, bob, recipient, request, step,
     report.activity = counts;
     assert.ok(counts.resumes >= 1 && counts.resumes <= 2);
     assert.equal(counts.permissionScreens, 0);
-    // The single test pin now has a heading and a separate distance line.
+    // Refreshing the diagram on resume can put the distance line below the fold.
+    await ui.scrollTo('Cách ');
     await ui.see(title);
     await ui.see(item => Number(item.label.match(/^Cách (\d+) m · Bán kính mở 100 m$/)?.[1]) > 1000);
   }, true);
