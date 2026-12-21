@@ -8,7 +8,7 @@ import { selectDraftPhoto } from '@/data/draft-media';
 import { exportPolaroid, PhotoLibraryPermissionError, type PolaroidExport } from '@/data/polaroid';
 import type { CapsuleContent } from '@/domain/capsule';
 import { useCapsuleSession } from './auth';
-import { Action, Copy, Field, Group, Loading, Page, Problem, Title } from './ui';
+import { Action, Copy, Field, Group, Loading, Page, Problem, Title, font, palette } from './ui';
 
 export function PolaroidScreen({ id }: { id: string }) {
   const { api } = useCapsuleSession();
@@ -104,8 +104,8 @@ function PolaroidEditor({ content, loading, refresh }: { content: CapsuleContent
 }
 
 const styles = StyleSheet.create({
-  card: { padding: 16, paddingBottom: 27, minHeight: 146, backgroundColor: '#FFFCF2', gap: 8, borderWidth: 1, borderColor: '#E3D9C2' },
-  photo: { aspectRatio: 1, width: '100%', backgroundColor: '#E4EBDD' },
-  caption: { color: '#1D372C', fontSize: 22, fontWeight: '700', lineHeight: 29 },
-  metadata: { color: '#47574B', fontSize: 15, lineHeight: 20 },
+  card: { padding: 16, paddingBottom: 27, minHeight: 146, backgroundColor: palette.white, gap: 8, borderWidth: 1, borderColor: palette.rule },
+  photo: { aspectRatio: 1, width: '100%', backgroundColor: palette.soft },
+  caption: { color: palette.ink, fontSize: 22, fontFamily: font.title, lineHeight: 29 },
+  metadata: { fontFamily: font.medium, color: palette.muted, fontSize: 15, lineHeight: 20 },
 });

@@ -43,7 +43,7 @@ export function CapsuleSafety({ id, sender }: { id: string; sender?: string }) {
           onPress={() => report.mutate(code)} />)}
         <Action label="Hủy báo cáo" subtle disabled={busy} onPress={() => { report.reset(); setChoosing(false); }} />
       </> : <Action label="Báo cáo hộp" subtle disabled={busy} onPress={() => setChoosing(true)} />}
-    <Action label="Chặn người gửi" subtle disabled={busy} onPress={() =>
+    <Action label="Chặn người gửi" destructive disabled={busy} onPress={() =>
       Alert.alert('Chặn người gửi này?',
         'Các hộp của họ sẽ bị ẩn. Họ không thể gửi lời mời hoặc hẹn gặp bạn. Bạn có thể bỏ chặn trong Hồ sơ và cài đặt.',
         [

@@ -10,6 +10,7 @@ import type { Meetup, MeetupDetail } from '@/domain/meetup';
 import { Anniversary } from './anniversary';
 import { AudioLink } from './audio-link';
 import { useCapsuleSession } from './auth';
+import { Stamp } from './journal';
 import { MeetupRecording } from './meetup-recording';
 import { Action, Copy, Field, Group, Loading, Page, Problem, Title } from './ui';
 
@@ -151,8 +152,8 @@ function MeetupProgress({ meetup, refresh }: { meetup: MeetupDetail; refresh: ()
 
   return <>
     <Group>
-      <Copy>Bạn · {progress(meetup.sealed, meetup.visited)}</Copy>
-      <Copy>@{meetup.partner_username} · {progress(meetup.partner_sealed, meetup.partner_visited)}</Copy>
+      <Stamp>Bạn · {progress(meetup.sealed, meetup.visited)}</Stamp>
+      <Stamp>@{meetup.partner_username} · {progress(meetup.partner_sealed, meetup.partner_visited)}</Stamp>
       {meetup.center && !meetup.visited && <Copy>Điểm của bạn · {meetup.center.latitude.toFixed(5)}, {meetup.center.longitude.toFixed(5)} · {meetup.radius_m} m</Copy>}
     </Group>
     {!meetup.sealed && <SealNote id={meetup.id} refresh={refresh} />}

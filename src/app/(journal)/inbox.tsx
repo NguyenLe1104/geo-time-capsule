@@ -2,9 +2,10 @@ import { router, useIsFocused } from 'expo-router';
 
 import { inboxLabels } from '@/domain/mailbox';
 import { useCapsuleSession } from '@/presentation/auth';
-import { JournalLink, Spread, Stamp } from '@/presentation/journal';
+import { JournalLink, Spread } from '@/presentation/journal';
+import { MailRow } from '@/presentation/memories';
 import { PageControls, useListPage } from '@/presentation/list-pages';
-import { Action, Caption, Copy, Group, Heading, Loading, Page, Problem, Title } from '@/presentation/ui';
+import { Action, Caption, Copy, Heading, Loading, Page, Problem, Title } from '@/presentation/ui';
 
 export default function Inbox() {
   const { api } = useCapsuleSession();
@@ -28,13 +29,8 @@ export default function Inbox() {
     {firstEmpty && invite}
     {firstEmpty && otherFolders}
     {!firstEmpty && <Action label="Tìm và lọc hộp đến" subtle onPress={() => router.push('/library')} />}
-    {items?.map(item => <Group key={item.capsule_id}>
-      <Stamp>{inboxLabels[item.status].stamp}</Stamp>
-      <Heading>{item.title}</Heading>
-      <Caption>Giờ mở {new Date(item.unlock_at).toLocaleString('vi-VN')}</Caption>
-      <Action label={inboxLabels[item.status].action} subtle={item.status !== 'due'}
-        onPress={() => router.push({ pathname: '/capsule/[id]', params: { id: item.capsule_id } })} />
-    </Group>)}
+    {items?.map(item => <MailRow key={item.capsule_id} item={item} label={inboxLabels[item.status].action}
+      onPress={() => router.push({ pathname: '/capsule/[id]', params: { id: item.capsule_id } })} />)}
     <PageControls {...page} />
     <Action {...update('Cập nhật hộp đến')} subtle disabled={query.isFetching} />
     {!firstEmpty && invite}

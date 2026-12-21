@@ -1,5 +1,20 @@
 # Geo-fenced Time Capsule — bàn giao để làm tiếp
 
+## Buổi 62 · Giao diện Bến
+
+[TASK-018](docs/management/tasks/TASK-018.md) · [Kiểm thử Android](docs/ANDROID_E2E.md)
+
+- **Thiết kế** · Dùng màu xanh biển #1067AD trên nút chính, tab đang chọn và liên kết. Manrope được đóng gói trong ứng dụng. Trang chủ ưu tiên lần gửi dở, kỷ niệm đã mở và các hộp chờ. Hộp thư, Quanh đây, Hộ chiếu, bốn bước tạo hộp và màn đọc dùng dữ liệu hiện có.
+- **Giới hạn dữ liệu** · Hộ chiếu chỉ tìm trong các trang đã tải, dùng tranh theo ngày mở để tránh tải nội dung của từng hộp. Trang chủ chỉ xin nội dung của một kỷ niệm đã mở khi màn hình được xem. Khi thiếu cấu hình Maps, Quanh đây chỉ vẽ sơ đồ các ghim được phép hiện.
+- **Kiểm tra** · Node 129/129, `verify.ps1 -Export` 8/8 gồm lint, TypeScript và xuất Android, xuất riêng iOS và smoke lab đạt. Xem thử sáu màn ở 360 × 700 bằng dữ liệu mẫu ngoài ứng dụng. Cần thử tiếp trên Android thật và iPhone, gồm chữ lớn, TalkBack hoặc VoiceOver, GPS, camera, micro, phát audio và bản đồ nền.
+- **Bản cài đầu trước khi chỉnh tranh và nhãn đọc màn hình** · EAS local `review-lab`, chỉ x86_64. Đối chiếu cả 114 tệp nguồn trong `src`, cấu hình và tài nguyên. Cài đè GeoQA50 trên Android 9, 720 × 1280, 320 dpi. SHA-256 của APK trên máy ảo khớp tệp build `5d706fdd15674755a1bb83d0ed1d68bd76215797fa655c0c2f5b36992dc04281`.
+- **Đăng nhập và vị trí** · Lượt đầu dừng ở bước kết nối máy chủ đăng nhập sau khi khởi động lại Docker. Nút Kết nối lại khôi phục đăng nhập. Chạy lại `--permissions` đạt 7/7 (`a68dfd33`), gồm từ chối vị trí, sang Hộp thư, cấp lại quyền và đăng xuất.
+- **Hộp thư nhiều trang** · Maestro khôi phục phiên, chôn riêng tư, tạo và giải mã QR. Ở lab cũ, Bob có 242 hộp xếp theo giờ mở, hộp thử đứng thứ 239. Bộ thử dừng sau 80 lượt cuộn (`4374621e`). Đã tìm đúng hộp bằng chức năng Tìm và lọc hộp đến trên APK. Dùng lab riêng cho lượt chạy xuyên suốt để tránh phụ thuộc số hộp cũ. Xem [PR #13](https://github.com/NguyenLe1104/geo-time-capsule/pull/13) để đối chiếu kết quả cuối và các ca mô phỏng.
+- **Luồng chính** · Trên lab riêng, lần đầu (`97ee6cdb`) Maestro chạm mép hàng Hành trình sát nút tạo hộp. Đã sửa kịch bản để cuộn rõ hàng rồi mới bấm. Chạy lại `node scripts/android-e2e.mjs` đạt 16/16 (`5b444f99`) với khôi phục phiên, bốn bước tạo hộp, QR, nhận lời mời đã chôn hoặc chờ xác nhận, đổi tài khoản, thử ngoài và trong vùng, đọc lại từ Hộ chiếu, hộp nhóm và chuỗi điểm. Mã QR được đọc từ ảnh chụp máy ảo.
+- **Geofence** · Sau khi quay lại, dòng khoảng cách có thể nằm dưới màn hình (`33273a75`). Kịch bản cuộn đến dòng này trước khi kiểm tra khoảng cách lớn hơn 1 km. Chạy lại `--geofence --sample-gps` đạt 8/8 (`ee635566`), một lần khôi phục, không hiện lại hộp thoại xin quyền và thêm đúng một thông báo khi vào vùng ở nền. Ứng dụng hỗ trợ ở tiền cảnh nhận 11 mẫu GPS. Chưa kết luận về khả năng tự đánh thức trên máy thật.
+- **Đối chiếu giao diện** · Đã thử chuyển lưới và danh sách, tìm kiếm rỗng, thẻ Cặp đôi, Hồ sơ và Bản nháp. Ảnh chụp Android cho thấy hình nền ngày bị hụt ở hai cạnh. Đã chuyển khoảng đệm sang phần chữ, ngăn tải ảnh cũ khi Hộ chiếu còn đang cập nhật và đưa tên hộp vào nhãn nút dành cho trình đọc màn hình. Kết quả kiểm tra bản cài sau các chỉnh sửa này được ghi ở [PR #13](https://github.com/NguyenLe1104/geo-time-capsule/pull/13).
+- **Tương thích** · Cài bản mới để thấy biểu tượng Bến và màn khởi động. Giữ nguyên tên ứng dụng trên hệ điều hành, đường dẫn liên kết, API và dữ liệu cũ.
+
 ## Buổi 61.1 · Sửa UX trên ứng dụng · 20/12/2026
 
 [TASK-017](docs/management/tasks/TASK-017.md) · [Đối chiếu bảy phát hiện](docs/UX_AUDIT_61.md) · [Kịch bản kiểm tra lại](docs/ANDROID_E2E.md)

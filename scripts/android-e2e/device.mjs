@@ -97,7 +97,7 @@ export function android(dir) {
       const row = items.findIndex(item => item.label === title);
       if (row >= 0) {
         if (!open) return;
-        const button = items.slice(row + 1).find(item => item.label === 'Xem cách mở');
+        const button = items.slice(row + 1).find(item => item.label === 'Xem cách mở. ' + title);
         if (button && button.y < height * 0.88) {
           input('tap', button.x, button.y);
           await delay(500);

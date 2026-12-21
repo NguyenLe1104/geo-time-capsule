@@ -9,6 +9,7 @@ import type { Invitation } from '@/domain/invitation';
 import { useCapsuleSession } from '@/presentation/auth';
 import { capsuleReviewText } from '@/presentation/draft-editor';
 import { SentFeedback } from '@/presentation/feedback';
+import { Stamp } from '@/presentation/journal';
 import { PageControls, useListPage } from '@/presentation/list-pages';
 import { Action, Copy, Group, Heading, Loading, Page, Problem, Tabs } from '@/presentation/ui';
 
@@ -119,7 +120,7 @@ export default function SentInvitations() {
         <Heading>{item.title}</Heading>
         <Copy>{item.visibility === 'private' ? 'Riêng tư' + (item.recipient_username ? ' · @' + item.recipient_username : '') : 'Công khai'}</Copy>
         <Copy>Giờ mở {new Date(item.unlock_at).toLocaleString('vi-VN')}</Copy>
-        {item.invitation_status === 'claimed' && <Copy>Đã nhận lời mời</Copy>}
+        {item.invitation_status === 'claimed' && <Stamp>Đã nhận lời mời</Stamp>}
         <SentFeedback id={item.capsule_id} />
       </Group>)}
     </> : <>

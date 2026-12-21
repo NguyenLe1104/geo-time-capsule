@@ -46,7 +46,8 @@ export async function exerciseAlerts({ ui, alice, bob, recipient, request, step,
     await ui.see('Tắt báo hộp gần đây');
     await ui.scrollTo('Tìm hộp gần tôi', true);
     await ui.tap('Tìm hộp gần tôi');
-    await ui.see(item => item.label.startsWith(title));
+    await ui.scrollTo('Cách ');
+    await ui.see(title);
     ui.capture('registered');
   }, true);
 
@@ -62,7 +63,10 @@ export async function exerciseAlerts({ ui, alice, bob, recipient, request, step,
     report.activity = counts;
     assert.ok(counts.resumes >= 1 && counts.resumes <= 2);
     assert.equal(counts.permissionScreens, 0);
-    await ui.see(item => item.label.startsWith(title) && Number(item.label.match(/ · (\d+) m$/)?.[1]) > 1000);
+    // Refreshing the diagram on resume can put the distance line below the fold.
+    await ui.scrollTo('Cách ');
+    await ui.see(title);
+    await ui.see(item => Number(item.label.match(/^Cách (\d+) m · Bán kính mở 100 m$/)?.[1]) > 1000);
   }, true);
 
   await step('background-entry', async () => {

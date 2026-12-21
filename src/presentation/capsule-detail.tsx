@@ -1,9 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Text } from 'react-native';
+import { Linking, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { APIError } from '@/data/api';
@@ -14,7 +13,9 @@ import { AudioLink } from '@/presentation/audio-link';
 import { useCapsuleSession } from '@/presentation/auth';
 import { CapsuleSafety } from '@/presentation/capsule-safety';
 import { RecipientFeedback } from '@/presentation/feedback';
-import { Action, Copy, Group, Loading, Page, Problem, Title } from '@/presentation/ui';
+import { Envelope, Icon } from '@/presentation/journal';
+import { MemoryHeader } from '@/presentation/memory-header';
+import { Action, Caption, Copy, Group, Loading, Page, Problem, Title, palette } from '@/presentation/ui';
 
 function Radar({ bearing, distance }: { bearing: number; distance: number }) {
   const [heading, setHeading] = useState<number>();
@@ -34,7 +35,11 @@ function Radar({ bearing, distance }: { bearing: number; distance: number }) {
   }, [angle, bearing, heading]);
   const style = useAnimatedStyle(() => ({ transform: [{ rotate: angle.get() + 'deg' }] }));
   return <Group>
-    <Animated.Text accessible={false} style={[{ alignSelf: 'center', fontSize: 70, color: '#126452' }, style]}>↑</Animated.Text>
+    <View style={{ alignSelf: 'center', borderRadius: 92, padding: 36, backgroundColor: palette.soft }}>
+      <Animated.View accessible={false} style={[{ padding: 12 }, style]}>
+        <View style={{ transform: [{ rotate: '-45deg' }, { scale: 2 }] }}><Icon name="compass" /></View>
+      </Animated.View>
+    </View>
     <Copy>{distance} m · {bearing}°{heading === undefined ? ' so với hướng Bắc' : ''}</Copy>
   </Group>;
 }
@@ -130,18 +135,9 @@ export function CapsuleDetail({ id }: { id: string }) {
       <Problem error={opening.error} />
       {opening.isError && <Action label="Thử lại" onPress={() => void opening.refetch()} />}
     </> : opened && content.data ? <>
-      <Title>{content.data.title}</Title>
+      <MemoryHeader content={content.data} updatedAt={content.dataUpdatedAt} onError={() => setFailedPhoto(content.dataUpdatedAt)} />
       {content.data.message && <Copy>{content.data.message}</Copy>}
-      {content.data.photo_url && <Image
-        key={content.dataUpdatedAt}
-        accessibilityLabel="Ảnh kỷ niệm"
-        source={content.data.photo_url}
-        cachePolicy="none"
-        contentFit="contain"
-        onError={() => setFailedPhoto(content.dataUpdatedAt)}
-        style={{ width: '100%', height: 300, borderRadius: 14 }}
-      />}
-      {failedPhoto === content.dataUpdatedAt && <Copy>Ảnh chưa tải được. Hãy tải lại tệp.</Copy>}
+      {content.data.photo_url && failedPhoto === content.dataUpdatedAt && <Copy>Ảnh chưa tải được. Hãy tải lại tệp.</Copy>}
       {content.data.audio_url && <AudioLink key={content.dataUpdatedAt} refresh={async () => {
         // Refetching the parent query here would remount the player during playback.
         const result = await api.content(id);
@@ -150,11 +146,11 @@ export function CapsuleDetail({ id }: { id: string }) {
       }} />}
       {(content.data.photo_url || content.data.audio_url) &&
         <Action label="Tải lại tệp" subtle disabled={content.isFetching} onPress={() => void refetchContent()} />}
-      {content.data.sender_username && <RecipientFeedback id={id} sender={content.data.sender_username} />}
       {content.data.sender_username && <Action label="Gửi hộp đáp lại" onPress={() => {
         const sender = content.data?.sender_username;
         if (sender) router.push({ pathname: '/create', params: { replyTo: sender } });
       }} />}
+      {content.data.sender_username && <RecipientFeedback id={id} sender={content.data.sender_username} />}
       <Action label="Tạo thẻ Polaroid" subtle onPress={() => router.push({ pathname: '/polaroid/[id]', params: { id } })} />
       {content.data.sender_username && <Action label="Hẹn mở ở hai nơi" subtle onPress={() => {
         const partner = content.data?.sender_username;
@@ -169,6 +165,7 @@ export function CapsuleDetail({ id }: { id: string }) {
       {content.isError && <Action label="Tải lại kỷ niệm" onPress={() => void refetchContent()} />}
       <Problem error={content.error} />
     </> : <>
+      <Envelope waiting={opening.data.status === 'not_due'} />
       <Title>{opening.data.title}</Title>
       <Copy>Giờ mở {opensAt}</Copy>
       {opening.data.status === 'not_due' ? <>
@@ -190,7 +187,7 @@ export function CapsuleDetail({ id }: { id: string }) {
       {unlock.isPending && <Loading />}
       <Problem error={error ?? opening.error} />
     </>}
-    <Text accessibilityLiveRegion="polite">{content.data ? 'Hộp đã mở' : ''}</Text>
+    {opened && content.data && <Caption announce>Hộp đã mở</Caption>}
     {opening.data && <CapsuleSafety id={id} sender={content.data?.sender_username} />}
   </Page>;
 }

@@ -3,11 +3,13 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { listDrafts, watchDrafts } from '@/data/drafts';
+import { waitingMail } from '@/domain/journal';
 import type { LocalDraft } from '@/domain/local-draft';
-import { deliveryLabel } from '@/domain/mailbox';
+import { deliveryLabel, inboxLabels } from '@/domain/mailbox';
 import { useCapsuleSession } from './auth';
 import { Cover } from './journal';
-import { Action, Caption } from './ui';
+import { HomeJournal, MailRow } from './memories';
+import { Action, Caption, Heading } from './ui';
 
 export function HomeActions({ owner, focused }: { owner: string; focused: boolean }) {
   const { api } = useCapsuleSession();
@@ -27,23 +29,24 @@ export function HomeActions({ owner, focused }: { owner: string; focused: boolea
     return watchDrafts(owner, refresh);
   }, [owner]));
 
-  // Only promote a known due item. Other pages remain accessible in the inbox.
+  // Never promote a waiting item until a fresh page confirms its server status.
   const inbox = useQuery({
     queryKey: ['inbox', null], queryFn: () => api.inboxPage(),
     enabled: focused && !pending, staleTime: 0,
   });
-  const due = inbox.isSuccess && !inbox.isFetching && inbox.data.items.find(item => item.status === 'due');
   if (pending) return <Cover label={deliveryLabel(pending)} title={pending.title || 'Lần gửi trên máy'}>
     <Action label="Xem lần gửi" warm onPress={() => router.push({ pathname: '/create', params: { draftId: pending.id } })} />
   </Cover>;
-  if (due) return <Cover label="Đã đến giờ · Cần xác nhận vị trí" title={due.title}>
-    <Action label="Xem cách mở" warm onPress={() => router.push({ pathname: '/capsule/[id]', params: { id: due.capsule_id } })} />
-  </Cover>;
-  return <>
+  const waiting = inbox.isSuccess && !inbox.isFetching ? waitingMail(inbox.data.items) : [];
+  return <HomeJournal focused={focused} fallback={
     <Cover label="Hộp thời gian" title="Gửi một kỷ niệm">
-      <Action label="Chôn hộp mới" warm onPress={() => router.push('/create')} />
+      <Action label="Chôn hộp mới" onPress={() => router.push('/create')} />
     </Cover>
+  }>
     {unavailable && <Caption>Không đọc được bản nháp trên máy.</Caption>}
     {inbox.isError && <Action label="Thử tải lại Hộp đến" subtle onPress={() => void inbox.refetch()} />}
-  </>;
+    {!!waiting.length && <Heading>Đang chờ bạn</Heading>}
+    {waiting.map(item => <MailRow compact key={item.capsule_id} item={item} label={inboxLabels[item.status].action}
+      onPress={() => router.push({ pathname: '/capsule/[id]', params: { id: item.capsule_id } })} />)}
+  </HomeJournal>;
 }

@@ -6,6 +6,7 @@ import * as jsx from 'react/jsx-runtime';
 import ts from 'typescript';
 import { z } from 'zod';
 import * as capsule from '../src/domain/capsule.ts';
+import { highlight, waitingMail } from '../src/domain/journal.ts';
 import { deliveryLabel, inboxLabels, noticeSummary } from '../src/domain/mailbox.ts';
 
 // Run the screen callbacks against an in-memory device, without importing native modules.
@@ -271,7 +272,8 @@ test('home prioritizes the account’s pending send and offers a due box only af
     'expo-router': { router: { push: path => destinations.push(path) }, useFocusEffect: fn => fn() },
     '@tanstack/react-query': { useQuery: () => query },
     './auth': { useCapsuleSession: () => ({ api: {} }) },
-    '@/domain/mailbox': { deliveryLabel },
+    '@/domain/mailbox': { deliveryLabel, inboxLabels },
+    '@/domain/journal': { waitingMail },
     '@/data/drafts': {
       listDrafts(owner) { assert.equal(owner, 'bob'); return pending ? [pending] : []; },
       watchDrafts(owner) { assert.equal(owner, 'bob'); },
@@ -281,7 +283,8 @@ test('home prioritizes the account’s pending send and offers a due box only af
     let result;
     for (let i = 0; i < 2; i++) {
       index = 0;
-      result = nodes(HomeActions({ owner: 'bob', focused: true })).filter(node => node.onPress);
+      const tree = HomeActions({ owner: 'bob', focused: true });
+      result = nodes([tree, tree.props.fallback]).filter(node => node.onPress);
     }
     return result;
   }
@@ -289,7 +292,7 @@ test('home prioritizes the account’s pending send and offers a due box only af
   assert.deepEqual(actions().map(node => node.label), ['Xem lần gửi']);
   actions()[0].onPress();
   pending = undefined;
-  actions()[0].onPress();
+  actions().find(node => node.label === 'Xem cách mở').onPress();
   assert.deepEqual(destinations, [
     { pathname: '/create', params: { draftId: 'draft-id' } },
     { pathname: '/capsule/[id]', params: { id: 'due-id' } },
@@ -297,7 +300,69 @@ test('home prioritizes the account’s pending send and offers a due box only af
   query.isFetching = true;
   assert.deepEqual(actions().map(node => node.label), ['Chôn hộp mới']);
   Object.assign(query, { isSuccess: false, isFetching: false, isError: true });
-  assert.deepEqual(actions().map(node => node.label), ['Chôn hộp mới', 'Thử tải lại Hộp đến']);
+  assert.deepEqual(actions().map(node => node.label).sort(), ['Chôn hộp mới', 'Thử tải lại Hộp đến']);
+});
+
+test('inbox actions name their capsule without relying on screen reader hints', () => {
+  const { MailRow } = load('presentation/memories.tsx', {
+    'react/jsx-runtime': jsx,
+    'react-native': { StyleSheet: { create: s => s } },
+    './ui': { palette: {}, font: {} },
+    '@/domain/mailbox': { inboxLabels },
+  });
+  for (const [status, { action }] of Object.entries(inboxLabels)) {
+    const item = { title: 'Hẹn mùa thu', status, unlock_at: new Date().toISOString() };
+    const row = nodes(MailRow({ item, label: action, onPress() {} }));
+    assert.equal(row.find(node => node.accessibilityRole === 'header').children, item.title);
+    assert.equal(row.find(node => node.onPress).accessibilityLabel, action + '. ' + item.title);
+  }
+});
+
+test('home requests only the featured memory while focused and handles absent or failed photos', async () => {
+  const entries = ['first', 'second', 'third'].map(capsule_id => ({
+    capsule_id, title: capsule_id, unlocked_at: new Date().toISOString(),
+  }));
+  const requested = [];
+  let failed = false;
+  let cover;
+  const latest = { isSuccess: true, isFetching: true, data: entries.slice(1) };
+  const photo = { isSuccess: true, isFetchedAfterMount: true, data: null };
+  const { HomeJournal } = load('presentation/memories.tsx', {
+    'react/jsx-runtime': jsx,
+    react: { useState: () => [failed, next => { failed = next; }] },
+    'react-native': { StyleSheet: { create: s => s } },
+    './ui': { palette: {}, font: {} },
+    './auth': { useCapsuleSession: () => ({ api: {
+      content: async id => { requested.push(id); return { photo_url: 'fixture-photo' }; },
+    } }) },
+    '@/domain/journal': { highlight },
+    '@tanstack/react-query': { useQuery(options) {
+      if (options.queryKey[1] === 'latest') return latest;
+      cover = options;
+      return photo;
+    } },
+  });
+  function render(focused) {
+    const [hero] = HomeJournal({ focused, fallback: null }).props.children;
+    return hero ? nodes(hero.type(hero.props)).find(p => p.source) : undefined;
+  }
+  assert.equal(render(false), undefined);
+  assert.equal(render(true), undefined);
+  assert.equal(cover, undefined);
+  Object.assign(latest, { isFetching: false, data: entries });
+  assert.equal(render(true), undefined);
+  assert.equal(cover.gcTime, 0);
+  photo.data = await cover.queryFn();
+  assert.deepEqual(requested, ['first']);
+  photo.isFetchedAfterMount = false;
+  assert.equal(render(true), undefined);
+  photo.isFetchedAfterMount = true;
+  const image = render(true);
+  assert.equal(image.cachePolicy, 'none');
+  assert.equal(image.source, 'fixture-photo');
+  image.onError();
+  assert.equal(render(true), undefined);
+  assert.equal(render(false), undefined);
 });
 
 test('inbox offers the code first only on a confirmed empty first page, and retries failures', () => {

@@ -6,6 +6,7 @@ import { APIError } from '@/data/api';
 import { clearPendingInvite, rememberInvite } from '@/data/invitations';
 import { parseInviteCode } from '@/domain/invitation';
 import { useCapsuleSession } from '@/presentation/auth';
+import { Envelope } from '@/presentation/journal';
 import { InviteScanner } from '@/presentation/invite-scanner';
 import { Action, Copy, Field, Loading, Page, Problem, Title } from '@/presentation/ui';
 
@@ -32,6 +33,7 @@ function InviteForm({ initialCode }: { initialCode: string }) {
   });
 
   return <Page>
+    <Envelope opened={!!claim.data} />
     {claim.data ? <>
       {claim.data.published ? <>
         <Title>Đã nhận hộp</Title>

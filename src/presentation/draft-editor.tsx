@@ -17,7 +17,7 @@ import { draftContent, draftDetails, draftRecipient, selectUnlockDate, type Draf
 import { useCapsuleSession } from './auth';
 import { AudiencePicker, DraftStep, type AudienceChoice } from './draft-steps';
 import { DeliveryControls } from './outbox';
-import { Action, Caption, Copy, Field, Group, Loading, Page, Problem, Title } from './ui';
+import { Action, Caption, Copy, Field, Group, Heading, Loading, Page, Problem, Title } from './ui';
 
 export function capsuleReviewText(draft: Pick<Draft, 'unlock_at' | 'center' | 'radius_m' | 'discovery_mode'>) {
   const time = new Date(draft.unlock_at).toLocaleString('vi-VN');
@@ -211,7 +211,9 @@ export function DraftEditor({ owner, username, initial, replyTo, resumed }: {
       {draft.submission ? <Title>Lần gửi trên máy</Title> : <DraftStep number={4} title="Xem lại hộp" />}
       <Group>
         <Copy>{capsule.visibility === 'public' ? 'Công khai' : 'Riêng tư'} · {recipient}</Copy>
-        <Copy>{capsule.title}</Copy>
+        <Heading>{capsule.title}</Heading>
+        {photoUri && <Image source={photoUri} contentFit="contain" accessibilityLabel="Ảnh sẽ gửi"
+          style={{ height: 194, borderRadius: 16 }} />}
         {capsule.message && <Copy>{capsule.message}</Copy>}
         <Copy>{capsuleReviewText(capsule)}</Copy>
         {(photoUri || audioUri) && <Copy>{[photoUri && 'Có ảnh', audioUri && 'Có audio'].filter(Boolean).join(' · ')}</Copy>}
@@ -293,18 +295,19 @@ export function DraftEditor({ owner, username, initial, replyTo, resumed }: {
       {draftTemplates.map(({ id, label }) => <Action key={id} label={label} subtle
         disabled={busy} onPress={() => applyTemplate(id, Date.now())} />)}
     </Group>}
-    <Field testID="draft-title" accessibilityLabel="Tiêu đề" placeholder="Tiêu đề" value={draft.title} maxLength={100} editable={editable} onChangeText={(title) => edit({ title })} />
-    <Field testID="draft-message" accessibilityLabel="Lời nhắn" placeholder="Lời nhắn" value={draft.message} multiline maxLength={4000}
+    <Field testID="draft-title" accessibilityLabel="Tiêu đề" placeholder="Đặt tên cho hộp" value={draft.title} maxLength={100} editable={editable} onChangeText={(title) => edit({ title })} />
+    <Field testID="draft-message" accessibilityLabel="Lời nhắn" placeholder="Bạn muốn nhắn điều gì?" value={draft.message} multiline maxLength={4000}
       editable={editable} onChangeText={(message) => edit({ message })} />
     <Group>
-      {photoUri && <Image accessibilityLabel="Ảnh trong bản nháp" source={photoUri} contentFit="contain" style={{ height: 180, borderRadius: 12 }} />}
+      <Heading>Ảnh và ghi âm</Heading>
+      {photoUri && <Image accessibilityLabel="Ảnh trong bản nháp" source={photoUri} contentFit="contain" style={{ height: 180, borderRadius: 16 }} />}
       <Action label={draft.photo ? 'Thay ảnh từ thư viện' : 'Chọn ảnh từ thư viện'} subtle disabled={busy} onPress={() => photo.mutate('library')} />
       <Action label={draft.photo ? 'Chụp ảnh khác' : 'Chụp ảnh'} subtle disabled={busy} onPress={() => photo.mutate('camera')} />
-      {draft.photo && <Action label="Xóa ảnh" subtle disabled={busy} onPress={() => removeMedia('photo')} />}
+      {draft.photo && <Action label="Xóa ảnh" destructive disabled={busy} onPress={() => removeMedia('photo')} />}
       <Action label={recorder.isRecording ? 'Dừng ghi âm' : draft.audio ? 'Ghi âm lại' : 'Ghi âm tối đa 30 giây'}
         subtle disabled={savingMedia || play.isPending || prepare.isPending} onPress={() => record.mutate()} />
       {audioUri && <Action label={playback.playing ? 'Tạm dừng audio' : 'Nghe thử audio'} subtle disabled={busy} onPress={() => play.mutate()} />}
-      {draft.audio && <Action label="Xóa audio" subtle disabled={busy} onPress={() => {
+      {draft.audio && <Action label="Xóa audio" destructive disabled={busy} onPress={() => {
         if (playback.playing) player.pause();
         removeMedia('audio');
       }} />}
@@ -320,6 +323,7 @@ export function DraftEditor({ owner, username, initial, replyTo, resumed }: {
   return <Page key="place">
     <DraftStep number={3} title="Hẹn ở đâu?" />
     <Group>
+      <Heading>Thời gian mở</Heading>
       <Action label={`Ngày mở ${date.toLocaleDateString('vi-VN')}`} subtle disabled={!editable} onPress={() => setPicker('date')} />
       <Action label={`Giờ mở ${date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`}
         subtle disabled={!editable} onPress={() => setPicker('time')} />
@@ -333,6 +337,9 @@ export function DraftEditor({ owner, username, initial, replyTo, resumed }: {
           onDismiss={() => setPicker(undefined)} />
         {Platform.OS === 'ios' && <Action label="Xong" subtle onPress={() => setPicker(undefined)} />}
       </>}
+    </Group>
+    <Group>
+      <Heading>Điểm hẹn</Heading>
       <Field accessibilityLabel="Bán kính mở (mét)" keyboardType="number-pad" value={draft.radius} editable={editable} onChangeText={(radius) => edit({ radius })} />
       {draft.latitude && draft.longitude && <Copy>Vị trí đã chọn {draft.latitude}, {draft.longitude}</Copy>}
       <Caption>Chọn từ 20 đến 500 m. Dùng vị trí hiện tại hoặc nhập tọa độ.</Caption>

@@ -1,13 +1,16 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Linking } from 'react-native';
+import { AppState, Linking, View } from 'react-native';
 
 import { currentLocation, LocationPermissionError, refreshLocation } from '@/data/location';
 import { alertsEnabled, monitor, setAlerts } from '@/data/nearby-alerts';
 import type { Point } from '@/domain/capsule';
 import { useCapsuleSession } from '@/presentation/auth';
 import { CapsuleMap } from '@/presentation/capsule-map';
+import { ExpandableList } from '@/presentation/community';
+import { Icon } from '@/presentation/journal';
+import { PinDiagram } from '@/presentation/pin-diagram';
 import { Action, Caption, Copy, Group, Heading, Loading, Page, Problem, Title } from '@/presentation/ui';
 
 export default function Explore() {
@@ -71,6 +74,7 @@ export default function Explore() {
 
   return <Page cover>
     <Title>Quanh đây</Title>
+    {!point && <PinDiagram cards={[]} />}
     <Caption>Khám phá các hộp trong vòng 2 km. Bạn chọn khi nào chia sẻ vị trí.</Caption>
     {profile.isPending && <Loading />}
     <Problem error={profile.error} />
@@ -81,15 +85,20 @@ export default function Explore() {
       <Action label="Mở cài đặt vị trí" subtle onPress={() => void Linking.openSettings()} />
       <Action label="Xem Hộp thư" subtle onPress={() => router.navigate('/inbox')} />
     </>}
-    {(location.isPending || nearby.isFetching) && <Loading />}
+    {(location.isPending || nearby.isLoading) && <Loading />}
     {point && nearby.data && <>
       <CapsuleMap center={point} cards={nearby.data} open={open} />
       {nearby.data.length === 0 && <Copy>Chưa tìm thấy hộp trong 2 km quanh bạn.</Copy>}
-      {nearby.data.map((card) => <Group key={card.id}>
-        <Copy>{card.title} · {card.distance_m} m</Copy>
-        <Copy>Giờ mở {new Date(card.unlock_at).toLocaleString('vi-VN')}</Copy>
+      {nearby.data.length > 0 && <Heading>Gần bạn · {nearby.data.length} hộp</Heading>}
+      <ExpandableList items={nearby.data} render={card => <Group key={card.id}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Icon name={card.discovery_mode === 'radar' ? 'compass' : 'pin'} />
+          <View style={{ flex: 1 }}><Heading>{card.title}</Heading></View>
+        </View>
+        <Copy>Cách {card.distance_m} m · Bán kính mở {card.radius_m} m</Copy>
+        <Caption>Giờ mở {new Date(card.unlock_at).toLocaleString('vi-VN')}</Caption>
         <Action label={card.discovery_mode === 'radar' ? 'Dò bằng radar' : 'Xem hộp'} subtle onPress={() => open(card.id)} />
-      </Group>)}
+      </Group>} />
     </>}
     <Heading>Thông báo khi đến gần</Heading>
     <Action label={alerts ? 'Tắt báo hộp gần đây' : 'Bật báo hộp gần đây'} subtle onPress={() => alertsMutation.mutate(!alerts)} disabled={alertsMutation.isPending || (!alerts && !profile.data)} />
