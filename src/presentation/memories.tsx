@@ -36,9 +36,9 @@ export function MailRow({ item, label, onPress, compact }: {
   return <View style={styles.row}>
     <Envelope waiting={item.status === 'not_due'} opened={item.status === 'opened'} />
     <View style={styles.summary}>
-      <Text style={styles.name}>{item.title}</Text>
+      <Text accessibilityRole="header" style={styles.name}>{item.title}</Text>
       <Text style={[styles.meta, due && styles.due]}>{state} · Giờ mở {date}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={item.title}
+      <Pressable accessibilityRole="button" accessibilityLabel={label + '. ' + item.title}
         onPress={onPress} style={styles.link}>
         <Text style={styles.linkText}>{label}</Text><Icon name="arrow" />
       </Pressable>
@@ -61,7 +61,7 @@ function DateArt({ openedAt, variant, large }: { openedAt: string; variant: numb
       <Path d="M0 81Q45 94 98 74T200 71V110H0Z" fill={ocean} />
       <Path d="M108 88q12-6 23 0t23 0M134 98h18" fill="none" stroke="white" opacity={0.6} strokeLinecap="round" strokeWidth={2} />
     </Svg>
-    <Text style={styles.number}>{date.getDate()}/{date.getMonth() + 1}</Text>
+    <Text style={[styles.number, large && styles.largeNumber]}>{date.getDate()}/{date.getMonth() + 1}</Text>
   </View>;
 }
 
@@ -115,7 +115,7 @@ export function HomeJournal({ focused, children, fallback }: PropsWithChildren<{
   const first = highlight(entries, new Date());
   const rest = entries.filter(item => item !== first).slice(0, 6);
   return <>
-    {first && focused ? <Featured key={first.capsule_id} entry={first} /> : fallback}
+    {first && focused && !latest.isFetching ? <Featured key={first.capsule_id} entry={first} /> : fallback}
     {children}
     {!!rest.length && <>
       <View style={styles.between}>
@@ -144,9 +144,11 @@ const styles = StyleSheet.create({
   rail: { gap: 12 },
   railItem: { width: 142, gap: 5 },
   tile: { width: '48%', gap: 6 },
-  art: { padding: 12, minHeight: 106, borderRadius: 16, overflow: 'hidden', backgroundColor: '#DBEDFB' },
-  number: { fontFamily: font.title, fontSize: 18, color: palette.ink },
-  tall: { ...StyleSheet.absoluteFill, padding: 22 },
+  // Padding on the parent shrinks the percentage-sized SVG on Android.
+  art: { minHeight: 106, borderRadius: 16, overflow: 'hidden', backgroundColor: '#DBEDFB' },
+  number: { padding: 12, fontFamily: font.title, fontSize: 18, color: palette.ink },
+  largeNumber: { padding: 22 },
+  tall: StyleSheet.absoluteFill,
   hero: { borderRadius: 23, overflow: 'hidden', backgroundColor: palette.soft, justifyContent: 'flex-end', minHeight: 222 },
   overlay: { padding: 18, gap: 5 },
   heroLabel: { fontFamily: font.medium, fontSize: 13, color: palette.white },

@@ -303,6 +303,21 @@ test('home prioritizes the account’s pending send and offers a due box only af
   assert.deepEqual(actions().map(node => node.label).sort(), ['Chôn hộp mới', 'Thử tải lại Hộp đến']);
 });
 
+test('inbox actions name their capsule without relying on screen reader hints', () => {
+  const { MailRow } = load('presentation/memories.tsx', {
+    'react/jsx-runtime': jsx,
+    'react-native': { StyleSheet: { create: s => s } },
+    './ui': { palette: {}, font: {} },
+    '@/domain/mailbox': { inboxLabels },
+  });
+  for (const [status, { action }] of Object.entries(inboxLabels)) {
+    const item = { title: 'Hẹn mùa thu', status, unlock_at: new Date().toISOString() };
+    const row = nodes(MailRow({ item, label: action, onPress() {} }));
+    assert.equal(row.find(node => node.accessibilityRole === 'header').children, item.title);
+    assert.equal(row.find(node => node.onPress).accessibilityLabel, action + '. ' + item.title);
+  }
+});
+
 test('home requests only the featured memory while focused and handles absent or failed photos', async () => {
   const entries = ['first', 'second', 'third'].map(capsule_id => ({
     capsule_id, title: capsule_id, unlocked_at: new Date().toISOString(),
@@ -310,6 +325,7 @@ test('home requests only the featured memory while focused and handles absent or
   const requested = [];
   let failed = false;
   let cover;
+  const latest = { isSuccess: true, isFetching: true, data: entries.slice(1) };
   const photo = { isSuccess: true, isFetchedAfterMount: true, data: null };
   const { HomeJournal } = load('presentation/memories.tsx', {
     'react/jsx-runtime': jsx,
@@ -321,7 +337,7 @@ test('home requests only the featured memory while focused and handles absent or
     } }) },
     '@/domain/journal': { highlight },
     '@tanstack/react-query': { useQuery(options) {
-      if (options.queryKey[1] === 'latest') return { isSuccess: true, data: entries };
+      if (options.queryKey[1] === 'latest') return latest;
       cover = options;
       return photo;
     } },
@@ -331,7 +347,9 @@ test('home requests only the featured memory while focused and handles absent or
     return hero ? nodes(hero.type(hero.props)).find(p => p.source) : undefined;
   }
   assert.equal(render(false), undefined);
+  assert.equal(render(true), undefined);
   assert.equal(cover, undefined);
+  Object.assign(latest, { isFetching: false, data: entries });
   assert.equal(render(true), undefined);
   assert.equal(cover.gcTime, 0);
   photo.data = await cover.queryFn();
