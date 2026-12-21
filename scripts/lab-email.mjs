@@ -90,6 +90,17 @@ try {
   const profile = await request(await login(username, initial), '/v1/me');
   assert.equal((await request(await login(address, initial), '/v1/me')).id, profile.id);
   console.log('Verified lab email and first PKCE login.');
+  step = 'sign out of browser without an app token';
+  const logout = new URLSearchParams({
+    client_id: 'capsule-mobile', post_logout_redirect_uri: 'com.geotimecapsule.app://oauthredirect',
+  });
+  await page.goto(issuer + '/protocol/openid-connect/logout?' + logout);
+  assert.equal(await page.locator('#kc-page-title').innerText(), 'Đăng xuất');
+  const confirmed = page.waitForResponse(response => response.request().method() === 'POST'
+    && response.url().startsWith(issuer + '/protocol/openid-connect/logout'));
+  await page.locator('#kc-logout-confirm [type=submit]').click({ noWaitAfter: true });
+  assert.equal((await confirmed).headers().location, 'com.geotimecapsule.app://oauthredirect');
+  console.log('Browser-only logout, explicit confirmation and app redirect passed.');
   step = 'password reset';
   page = await start('recover');
   assert.equal(await page.locator('#kc-page-title').innerText(), 'Đặt lại mật khẩu');

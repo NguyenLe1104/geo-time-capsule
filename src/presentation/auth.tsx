@@ -6,7 +6,7 @@ import { Alert, AppState, Platform } from 'react-native';
 import { env } from '@/core/config/env';
 import { resumeAccountDeletions } from '@/data/account-deletion';
 import { createAPI, type CapsuleAPI } from '@/data/api';
-import { authenticate, redirectUri } from '@/data/auth-flow';
+import { authenticate, endBrowserSession } from '@/data/auth-flow';
 import { hasQueuedDrafts } from '@/data/drafts';
 import { setAlerts } from '@/data/nearby-alerts';
 import { releaseNotificationDevice } from '@/data/push';
@@ -32,6 +32,7 @@ function NativeAuthGate({ children }: PropsWithChildren) {
   const [ready, setReady] = useState(false);
   const [authorized, setAuthorized] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [offerSwitch, setOfferSwitch] = useState(false);
   const inFlight = useRef(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState<unknown>(null);
@@ -76,20 +77,28 @@ function NativeAuthGate({ children }: PropsWithChildren) {
   const api = useMemo(() => authorized && discovery ? createAPI(discovery) : null, [authorized, discovery]);
   const outbox = useMemo(() => api && new AbortController(), [api]);
 
-  async function signIn(method: SignInMethod) {
+  async function accountAction(method: SignInMethod | 'browser-logout') {
     if (!discovery || inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setStatus('');
     setError(null);
     try {
-      if (await authenticate(discovery, method)) {
+      if (method === 'browser-logout') {
+        if (await endBrowserSession(discovery)) setOfferSwitch(false);
+      } else if (await authenticate(discovery, method)) {
+        setOfferSwitch(false);
         setAuthorized(true);
-      } else if (method === 'recover' || method === 'register') {
-        setStatus('Nếu đã nhận email, hãy mở liên kết trong thư rồi quay lại đăng nhập. Lời mời đang chờ vẫn được giữ.');
+      } else {
+        setOfferSwitch(true);
+        if (method === 'recover' || method === 'register') {
+          setStatus('Nếu đã nhận email, hãy mở liên kết trong thư rồi quay lại đăng nhập.');
+        }
       }
     } catch {
-      setError(new Error('Chưa thể xác thực tài khoản. Hãy thử lại hoặc chọn cách đăng nhập khác.'));
+      setOfferSwitch(true);
+      setError(new Error(method === 'browser-logout' ? 'Chưa đóng được phiên trình duyệt. Hãy thử lại.'
+        : 'Chưa thể xác thực tài khoản. Hãy thử lại hoặc chọn cách đăng nhập khác.'));
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -101,11 +110,7 @@ function NativeAuthGate({ children }: PropsWithChildren) {
     const id = currentIDToken();
     try {
       if (api) await releaseNotificationDevice(api).catch(() => undefined);
-      if (api && discovery?.endSessionEndpoint) {
-        const params = new URLSearchParams({ client_id: env.EXPO_PUBLIC_OIDC_CLIENT_ID, post_logout_redirect_uri: redirectUri });
-        if (id) params.set('id_token_hint', id);
-        await WebBrowser.openAuthSessionAsync(discovery.endSessionEndpoint + '?' + params, redirectUri);
-      }
+      if (api && discovery?.endSessionEndpoint) await endBrowserSession(discovery, id);
     } finally {
       try {
         await clearSession();
@@ -148,7 +153,8 @@ function NativeAuthGate({ children }: PropsWithChildren) {
 
   if (api && outbox) return <context.Provider value={{ api, signOut, outboxSignal: outbox.signal }}>{children}</context.Provider>;
   return <AuthWelcome ready={ready} connected={!!discovery} busy={busy} status={status} error={error}
-    start={method => void signIn(method)} connect={() => {
+    closeBrowserSession={offerSwitch && discovery?.endSessionEndpoint ? () => void accountAction('browser-logout') : undefined}
+    start={method => void accountAction(method)} connect={() => {
       setReady(false);
       setError(null);
       setAttempt(attempt + 1);

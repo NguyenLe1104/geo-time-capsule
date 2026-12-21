@@ -23,6 +23,8 @@ Thay mã máy ảo theo kết quả `adb devices`. Bản `review-lab` dùng `loc
 4. Mở một lời mời khi đã đăng xuất. Hủy đăng nhập một lần rồi vào lại. Sau khi xác thực, kiểm tra mã đúng trước khi bấm **Nhận lời mời**. Người gửi vẫn phải xác nhận và chôn nếu đây là lời mời cho bản nháp.
 5. Với tài khoản có Hộp đến rỗng, bỏ qua hướng dẫn hoặc vào sửa hồ sơ. Đóng hẳn và mở lại để kiểm tra đúng phiên. Đổi tài khoản để kiểm tra dữ liệu tách biệt.
 
+**Nếu trình duyệt giữ phiên khác** sau khi bạn đóng bước xác minh hoặc đổi mật khẩu, đóng trang bằng nút X. Trên màn chào, chọn **Đăng xuất khỏi trình duyệt** rồi xác nhận **Đăng xuất** trên trang tài khoản. Mở lại Đăng nhập với tài khoản mong muốn. Thao tác này giữ nguyên lời mời và có thể kết thúc phiên Keycloak dùng chung với các trang khác trong cùng realm.
+
 Nếu vẫn thấy giao diện mặc định, kiểm tra mount `infra/keycloak/geo` và `assets/fonts` của container. Compose chỉ nhập JSON khi realm chưa tồn tại. Lệnh `node scripts/lab-access.mjs` cập nhật realm lab hiện có, giữ người dùng và chỉ cho quản trị viên xem hoặc sửa tên, họ trong Keycloak. Tên hiển thị của ứng dụng do hồ sơ trong app quản lý. Không chạy script lab trên máy chủ thật.
 
 ## 2. Lấy HTTPS ở đâu

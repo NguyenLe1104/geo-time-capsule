@@ -60,7 +60,8 @@ test('beta remains invitation-only and both realms require the code flow', () =>
     assert.equal(realm.emailTheme, 'geo');
     const client = realm.clients.find(c => c.clientId === 'capsule-mobile');
     assert.equal(client.directAccessGrantsEnabled, false);
-    assert.ok(client.redirectUris.includes('com.geotimecapsule.app://oauthredirect'));
+    assert.deepEqual(client.redirectUris, ['com.geotimecapsule.app://oauthredirect']);
+    assert.equal(client.attributes['pkce.code.challenge.method'], 'S256');
   }
 });
 
@@ -70,6 +71,12 @@ function flow(options = {}) {
   const auth = load('src/data/auth-flow.ts', {
     '@/core/config/env': { env: { EXPO_PUBLIC_OIDC_CLIENT_ID: 'capsule-mobile', EXPO_PUBLIC_OIDC_ISSUER: issuer } },
     '@/domain/auth': domain,
+    'expo-web-browser': {
+      openAuthSessionAsync: async (url, redirect) => {
+        calls.browserLogout = { url: new URL(url), redirect };
+        return { type: options.result ?? 'success' };
+      },
+    },
     './session': {
       sessionRevision: () => revision,
       acceptSession: async token => { calls.accepted = token; },
@@ -138,6 +145,25 @@ test('unexpected endpoint, invalid state, missing code or verifier, and exchange
     assert.equal(calls.accepted, undefined);
     if (!options.offline) assert.equal(calls.exchange, undefined);
   }
+});
+
+test('browser sign-out works before the app has a token and cannot send an ID token to another issuer', async () => {
+  const endpoint = issuer + '/protocol/openid-connect/logout';
+  const { endBrowserSession, redirectUri, calls } = flow();
+  for (const endSessionEndpoint of [undefined, 'https://elsewhere.test/logout']) {
+    await assert.rejects(endBrowserSession({ endSessionEndpoint }, 'test-only'));
+    assert.equal(calls.browserLogout, undefined);
+  }
+  assert.equal(await endBrowserSession({ endSessionEndpoint: endpoint }), true);
+  const { url, redirect } = calls.browserLogout;
+  assert.equal(url.origin + url.pathname, endpoint);
+  assert.equal(redirect, redirectUri);
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    client_id: 'capsule-mobile', post_logout_redirect_uri: redirectUri,
+  });
+  const cancelled = flow({ result: 'cancel' });
+  assert.equal(await cancelled.endBrowserSession({ endSessionEndpoint: endpoint }, 'test-only'), false);
+  assert.equal(cancelled.calls.browserLogout.url.searchParams.get('id_token_hint'), 'test-only');
 });
 
 test('first steps are per account, removable on deletion and optional when storage fails', () => {

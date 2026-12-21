@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { pendingInvite } from '@/data/invitations';
+import { watchPendingInvite } from '@/data/invitations';
 import { accountOptions, type SignInMethod } from '@/domain/auth';
 import { Brand, Cover, Icon } from './journal';
 import { SupportLinks } from './support-links';
@@ -23,16 +23,13 @@ function ProviderMark({ apple }: { apple: boolean }) {
   </Svg>;
 }
 
-export function AuthWelcome({ ready, connected, busy, error, status, connect, start }: {
+export function AuthWelcome({ ready, connected, busy, error, status, connect, start, closeBrowserSession }: {
   ready: boolean; connected: boolean; busy: boolean; error: unknown; status: string;
   connect: () => void; start: (method: SignInMethod) => void;
+  closeBrowserSession?: () => void;
 }) {
   const [invited, setInvited] = useState(false);
-  useEffect(() => {
-    let active = true;
-    void pendingInvite().then(code => { if (active) setInvited(!!code); }).catch(() => undefined);
-    return () => { active = false; };
-  }, [busy]);
+  useEffect(() => watchPendingInvite(setInvited), []);
   const social = options.google || options.apple;
   return <Page cover>
     <Brand name="Hộp thời gian" />
@@ -64,6 +61,7 @@ export function AuthWelcome({ ready, connected, busy, error, status, connect, st
     </>}
     <Problem error={error} />
     {!!status && <View style={styles.notice}><Icon name="inbox" /><Text accessibilityLiveRegion="polite" style={styles.note}>{status}</Text></View>}
+    {closeBrowserSession && <Action label="Đăng xuất khỏi trình duyệt" subtle disabled={busy} onPress={closeBrowserSession} />}
     <SupportLinks compact />
   </Page>;
 }
