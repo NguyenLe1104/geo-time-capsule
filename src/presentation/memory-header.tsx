@@ -32,7 +32,7 @@ export function MemoryHeader({ content, updatedAt, onError }: {
       accessibilityState={{ expanded: whole }} onPress={() => setWhole(!whole)} style={styles.photo}>
       <Image key={updatedAt} source={content.photo_url} accessible={false} cachePolicy="none"
         contentFit={whole ? 'contain' : 'cover'} style={StyleSheet.absoluteFill} onError={onError} />
-      <Seal />
+      {!whole && <Seal />}
     </Pressable>}
     {content.unlocked_at && <Caption>Mở ngày {new Date(content.unlocked_at).toLocaleDateString('vi-VN')}</Caption>}
     <Title>{content.title}</Title>

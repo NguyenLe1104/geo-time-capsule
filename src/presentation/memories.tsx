@@ -20,7 +20,7 @@ export function MailRow({ item, label, onPress, compact }: {
   item: InboxItem; label: string; onPress: () => void; compact?: boolean;
 }) {
   const due = item.status === 'due';
-  const state = due ? 'Đã đến giờ' : inboxLabels[item.status].stamp;
+  const state = inboxLabels[item.status].stamp;
   const date = new Date(item.unlock_at).toLocaleString('vi-VN', {
     hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'numeric', year: 'numeric',
   });
@@ -29,7 +29,7 @@ export function MailRow({ item, label, onPress, compact }: {
     <Envelope waiting={!due} />
     <View style={styles.summary}>
       <Text style={styles.name} numberOfLines={2}>{item.title}</Text>
-      <Text style={[styles.meta, due && styles.due]}>{due ? inboxLabels.due.stamp : 'Mở từ ' + date}</Text>
+      <Text style={[styles.meta, due && styles.due]}>{due ? state : 'Mở từ ' + date}</Text>
     </View>
     <Icon name="arrow" color={palette.muted} />
   </Pressable>;

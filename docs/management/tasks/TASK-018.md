@@ -32,5 +32,6 @@ REVIEW
 
 ## 9. Completion Report
 - Áp dụng Bến trên các tuyến Expo, thay biểu tượng khởi động và dùng Manrope đóng gói. Trang chủ dùng tối đa một ảnh từ hộp đã mở khi màn hình có tiêu điểm. Hộ chiếu tìm trong các trang đã tải và có chế độ danh sách. Quanh đây dùng sơ đồ điểm khi không có bản đồ nền.
-- Node 127/127, verify.ps1 -Export 8/8 qua Go trong Docker, xuất iOS và smoke lab đạt. Kiểm tra bố cục 360 × 700 với dữ liệu mẫu tách khỏi ứng dụng. Xem PROJECT_STATUS.md và PR để đối chiếu bản cài với mã được đánh giá.
+- Node 128/128, verify.ps1 -Export 8/8 qua Go trong Docker, xuất iOS và smoke lab đạt. Kiểm tra bố cục 360 × 700 với dữ liệu mẫu tách khỏi ứng dụng. Xem PROJECT_STATUS.md và [PR #13](https://github.com/NguyenLe1104/geo-time-capsule/pull/13) để đối chiếu bản cài với mã được đánh giá.
+- Sau review độc lập, ẩn con dấu khi xem toàn ảnh, nhắc điều kiện vị trí ở cả hai danh sách, bổ sung kiểm tra ảnh nổi bật khi mất tiêu điểm, ảnh lỗi hoặc chưa tải.
 - Giữ nguyên API, DB, định danh ứng dụng, phiên và quyền. Cần cài bản mới để nhận biểu tượng. Chưa nghiệm thu trên Android thật, iPhone, TalkBack và bản đồ có khóa dịch vụ.

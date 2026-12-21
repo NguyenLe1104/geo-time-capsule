@@ -6,7 +6,7 @@ import * as jsx from 'react/jsx-runtime';
 import ts from 'typescript';
 import { z } from 'zod';
 import * as capsule from '../src/domain/capsule.ts';
-import { waitingMail } from '../src/domain/journal.ts';
+import { highlight, waitingMail } from '../src/domain/journal.ts';
 import { deliveryLabel, inboxLabels, noticeSummary } from '../src/domain/mailbox.ts';
 
 // Run the screen callbacks against an in-memory device, without importing native modules.
@@ -301,6 +301,50 @@ test('home prioritizes the account’s pending send and offers a due box only af
   assert.deepEqual(actions().map(node => node.label), ['Chôn hộp mới']);
   Object.assign(query, { isSuccess: false, isFetching: false, isError: true });
   assert.deepEqual(actions().map(node => node.label).sort(), ['Chôn hộp mới', 'Thử tải lại Hộp đến']);
+});
+
+test('home requests only the featured memory while focused and handles absent or failed photos', async () => {
+  const entries = ['first', 'second', 'third'].map(capsule_id => ({
+    capsule_id, title: capsule_id, unlocked_at: new Date().toISOString(),
+  }));
+  const requested = [];
+  let failed = false;
+  let cover;
+  const photo = { isSuccess: true, isFetchedAfterMount: true, data: null };
+  const { HomeJournal } = load('presentation/memories.tsx', {
+    'react/jsx-runtime': jsx,
+    react: { useState: () => [failed, next => { failed = next; }] },
+    'react-native': { StyleSheet: { create: s => s } },
+    './ui': { palette: {}, font: {} },
+    './auth': { useCapsuleSession: () => ({ api: {
+      content: async id => { requested.push(id); return { photo_url: 'fixture-photo' }; },
+    } }) },
+    '@/domain/journal': { highlight },
+    '@tanstack/react-query': { useQuery(options) {
+      if (options.queryKey[1] === 'latest') return { isSuccess: true, data: entries };
+      cover = options;
+      return photo;
+    } },
+  });
+  function render(focused) {
+    const [hero] = HomeJournal({ focused, fallback: null }).props.children;
+    return hero ? nodes(hero.type(hero.props)).find(p => p.source) : undefined;
+  }
+  assert.equal(render(false), undefined);
+  assert.equal(cover, undefined);
+  assert.equal(render(true), undefined);
+  assert.equal(cover.gcTime, 0);
+  photo.data = await cover.queryFn();
+  assert.deepEqual(requested, ['first']);
+  photo.isFetchedAfterMount = false;
+  assert.equal(render(true), undefined);
+  photo.isFetchedAfterMount = true;
+  const image = render(true);
+  assert.equal(image.cachePolicy, 'none');
+  assert.equal(image.source, 'fixture-photo');
+  image.onError();
+  assert.equal(render(true), undefined);
+  assert.equal(render(false), undefined);
 });
 
 test('inbox offers the code first only on a confirmed empty first page, and retries failures', () => {

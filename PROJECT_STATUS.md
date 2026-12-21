@@ -6,7 +6,10 @@
 
 - **Thiết kế** · Dùng màu xanh biển #1067AD trên nút chính, tab đang chọn và liên kết. Manrope được đóng gói trong ứng dụng. Trang chủ ưu tiên lần gửi dở, kỷ niệm đã mở và các hộp chờ. Hộp thư, Quanh đây, Hộ chiếu, bốn bước tạo hộp và màn đọc dùng dữ liệu hiện có.
 - **Giới hạn dữ liệu** · Hộ chiếu chỉ tìm trong các trang đã tải, dùng tranh theo ngày mở để tránh tải nội dung của từng hộp. Trang chủ chỉ xin nội dung của một kỷ niệm đã mở khi màn hình được xem. Khi thiếu cấu hình Maps, Quanh đây chỉ vẽ sơ đồ các ghim được phép hiện.
-- **Kiểm tra** · Node 127/127, `verify.ps1 -Export` 8/8 gồm lint, TypeScript và xuất Android, xuất riêng iOS và smoke lab đạt. Xem thử sáu màn ở 360 × 700 bằng dữ liệu mẫu ngoài ứng dụng. Cần thử tiếp trên Android thật và iPhone, gồm chữ lớn, TalkBack hoặc VoiceOver, GPS, camera, micro, phát audio và bản đồ nền.
+- **Kiểm tra** · Node 128/128, `verify.ps1 -Export` 8/8 gồm lint, TypeScript và xuất Android, xuất riêng iOS và smoke lab đạt. Xem thử sáu màn ở 360 × 700 bằng dữ liệu mẫu ngoài ứng dụng. Cần thử tiếp trên Android thật và iPhone, gồm chữ lớn, TalkBack hoặc VoiceOver, GPS, camera, micro, phát audio và bản đồ nền.
+- **Bản cài** · EAS local `review-lab`, chỉ x86_64. Đối chiếu cả 114 tệp nguồn trong `src`, cấu hình và tài nguyên. Cài đè GeoQA50 trên Android 9, 720 × 1280, 320 dpi. SHA-256 của APK trên máy ảo khớp tệp build `5d706fdd15674755a1bb83d0ed1d68bd76215797fa655c0c2f5b36992dc04281`.
+- **Đăng nhập và vị trí** · Lượt đầu dừng ở bước kết nối máy chủ đăng nhập sau khi khởi động lại Docker. Nút Kết nối lại khôi phục đăng nhập. Chạy lại `--permissions` đạt 7/7 (`a68dfd33`), gồm từ chối vị trí, sang Hộp thư, cấp lại quyền và đăng xuất.
+- **Hộp thư nhiều trang** · Maestro khôi phục phiên, chôn riêng tư, tạo và giải mã QR. Ở lab cũ, Bob có 242 hộp xếp theo giờ mở, hộp thử đứng thứ 239. Bộ thử dừng sau 80 lượt cuộn (`4374621e`). Đã tìm đúng hộp bằng chức năng Tìm và lọc hộp đến trên APK. Dùng lab riêng cho lượt chạy xuyên suốt để tránh phụ thuộc số hộp cũ. Xem [PR #13](https://github.com/NguyenLe1104/geo-time-capsule/pull/13) để đối chiếu kết quả cuối và các ca mô phỏng.
 - **Tương thích** · Cài bản mới để thấy biểu tượng Bến và màn khởi động. Giữ nguyên tên ứng dụng trên hệ điều hành, đường dẫn liên kết, API và dữ liệu cũ.
 
 ## Buổi 61.1 · Sửa UX trên ứng dụng · 20/12/2026
