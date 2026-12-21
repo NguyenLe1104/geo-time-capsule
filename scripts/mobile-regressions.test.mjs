@@ -562,6 +562,7 @@ function deletionDevice() {
       'expo-auth-session': { refreshAsync: async () => ({ accessToken: 'qa', refreshToken: 'rotated' }) },
     });
     const deletion = load('data/account-deletion.ts', {
+      './auth-onboarding': { forgetFirstSteps() {} },
       './venue-codes': { forgetVenues: async () => {} },
       zod: { z }, './session': session, 'expo-secure-store': secureStore,
       'expo-crypto': { randomUUID: () => receipt },

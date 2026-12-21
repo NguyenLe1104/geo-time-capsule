@@ -52,6 +52,7 @@ Bảng theo dõi tập trung cho quy trình phát triển đa-agent (hoặc 1 ag
 | [TASK-016](tasks/TASK-016.md) | Buổi 61 · Kiểm tra UX và thiết kế luồng | Product Design | Codex | Fresh session | bd95f50 | `REVIEW` | [Đánh giá](../UX_AUDIT_61.md) và [mẫu thử](../ux-61.html) |
 | [TASK-017](tasks/TASK-017.md) | Buổi 61.1 · Sửa UX thực tế | Mobile | Codex | Fresh session | TASK-016 | `REVIEW` | Bảy điểm UX |
 | [TASK-018](tasks/TASK-018.md) | Buổi 62 · Giao diện Bến | Mobile UI | Codex | Fresh session | TASK-017 | `REVIEW` | Xanh biển sâu và Manrope |
+| [TASK-019](tasks/TASK-019.md) | Buổi 63 · Đăng nhập và đăng ký iOS, Android | Mobile, Keycloak | Codex | Fresh session | TASK-018 | `REVIEW` | [Lab và cấu hình Google, Apple](../AUTHENTICATION.md) |
 
 ### Nghiệm thu còn mở
 

@@ -1,21 +1,21 @@
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
-import { Alert, AppState, Platform, Text } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
+import { Alert, AppState, Platform } from 'react-native';
 
 import { env } from '@/core/config/env';
 import { resumeAccountDeletions } from '@/data/account-deletion';
 import { createAPI, type CapsuleAPI } from '@/data/api';
+import { authenticate, redirectUri } from '@/data/auth-flow';
 import { hasQueuedDrafts } from '@/data/drafts';
 import { setAlerts } from '@/data/nearby-alerts';
 import { releaseNotificationDevice } from '@/data/push';
-import { acceptSession, accessToken, clearSession, currentIDToken } from '@/data/session';
-import { Brand, Cover } from './journal';
-import { SupportLinks } from './support-links';
-import { Action, Caption, Copy, Heading, Loading, Page, Problem, Title, font, palette } from './ui';
+import { accessToken, clearSession, currentIDToken } from '@/data/session';
+import type { SignInMethod } from '@/domain/auth';
+import { AuthWelcome } from './auth-welcome';
+import { Copy, Page, Title } from './ui';
 
 const context = createContext<{ api: CapsuleAPI; signOut: () => Promise<void>; outboxSignal: AbortSignal } | null>(null);
-const redirectUri = 'com.geotimecapsule.app://oauthredirect';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -32,6 +32,8 @@ function NativeAuthGate({ children }: PropsWithChildren) {
   const [ready, setReady] = useState(false);
   const [authorized, setAuthorized] = useState(false);
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  const [status, setStatus] = useState('');
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
@@ -74,27 +76,22 @@ function NativeAuthGate({ children }: PropsWithChildren) {
   const api = useMemo(() => authorized && discovery ? createAPI(discovery) : null, [authorized, discovery]);
   const outbox = useMemo(() => api && new AbortController(), [api]);
 
-  async function signIn() {
-    if (!discovery) return;
+  async function signIn(method: SignInMethod) {
+    if (!discovery || inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
+    setStatus('');
     setError(null);
     try {
-      const request = new AuthSession.AuthRequest({
-        clientId: env.EXPO_PUBLIC_OIDC_CLIENT_ID, redirectUri,
-        responseType: AuthSession.ResponseType.Code, scopes: ['openid', 'profile'], usePKCE: true,
-      });
-      const result = await request.promptAsync(discovery);
-      if (result.type !== 'success') return;
-      if (!request.codeVerifier) throw new Error('Thiếu mã xác minh đăng nhập.');
-      const token = await AuthSession.exchangeCodeAsync({
-        clientId: env.EXPO_PUBLIC_OIDC_CLIENT_ID, code: result.params.code, redirectUri,
-        extraParams: { code_verifier: request.codeVerifier },
-      }, discovery);
-      await acceptSession(token);
-      setAuthorized(true);
+      if (await authenticate(discovery, method)) {
+        setAuthorized(true);
+      } else if (method === 'recover' || method === 'register') {
+        setStatus('Nếu đã nhận email, hãy mở liên kết trong thư rồi quay lại đăng nhập. Lời mời đang chờ vẫn được giữ.');
+      }
     } catch {
-      setError(new Error('Chưa đăng nhập được. Sau khi xác minh email hoặc đổi mật khẩu, hãy đăng nhập lại.'));
+      setError(new Error('Chưa thể xác thực tài khoản. Hãy thử lại hoặc chọn cách đăng nhập khác.'));
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
@@ -150,19 +147,12 @@ function NativeAuthGate({ children }: PropsWithChildren) {
   }, [api, ready, signOut]);
 
   if (api && outbox) return <context.Provider value={{ api, signOut, outboxSignal: outbox.signal }}>{children}</context.Provider>;
-  return <Page cover>
-    <Brand />
-    <Cover label="Hộp thời gian" title="Gặp nhau ở chỗ cũ">
-      <Text style={{ color: palette.white, fontFamily: font.body, fontSize: 16, lineHeight: 25 }}>Để lại một lời nhắn ở nơi có ý nghĩa. Hẹn người thương đến mở đúng ngày.</Text>
-    </Cover>
-    {ready ? <Action label={discovery ? 'Đăng nhập' : 'Kết nối lại'} disabled={busy}
-      onPress={() => discovery ? void signIn() : setAttempt(attempt + 1)} /> : <Loading />}
-    <Problem error={error} />
-    <Heading>Lần đầu ghé thăm?</Heading>
-    <Copy>Trên trang đăng nhập, chọn Đăng ký để tạo tài khoản hoặc Quên mật khẩu để nhận email khôi phục.</Copy>
-    <Caption>Sau khi mở link trong email, quay lại ứng dụng và đăng nhập nếu cần. Lời mời đang chờ sẽ hiện lại để bạn xác nhận.</Caption>
-    <SupportLinks />
-  </Page>;
+  return <AuthWelcome ready={ready} connected={!!discovery} busy={busy} status={status} error={error}
+    start={method => void signIn(method)} connect={() => {
+      setReady(false);
+      setError(null);
+      setAttempt(attempt + 1);
+    }} />;
 }
 
 export function useCapsuleSession() {

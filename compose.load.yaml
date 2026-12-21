@@ -33,6 +33,8 @@ services:
       KC_HOSTNAME: http://127.0.0.1:28081
     ports: !override ["127.0.0.1:28081:8080"]
     volumes: !override
+      - ./infra/keycloak/geo:/opt/keycloak/themes/geo:ro
+      - ./assets/fonts:/opt/keycloak/themes/geo/login/resources/fonts:ro
       - type: bind
         source: ./.artifacts/load/realm.json
         target: /opt/keycloak/data/import/realm.json

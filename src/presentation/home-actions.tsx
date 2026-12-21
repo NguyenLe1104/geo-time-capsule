@@ -7,6 +7,7 @@ import { waitingMail } from '@/domain/journal';
 import type { LocalDraft } from '@/domain/local-draft';
 import { deliveryLabel, inboxLabels } from '@/domain/mailbox';
 import { useCapsuleSession } from './auth';
+import { FirstSteps } from './first-steps';
 import { Cover } from './journal';
 import { HomeJournal, MailRow } from './memories';
 import { Action, Caption, Heading } from './ui';
@@ -44,6 +45,7 @@ export function HomeActions({ owner, focused }: { owner: string; focused: boolea
     </Cover>
   }>
     {unavailable && <Caption>Không đọc được bản nháp trên máy.</Caption>}
+    {inbox.isSuccess && !inbox.isFetching && !inbox.data.items.length && <FirstSteps key={owner} owner={owner} />}
     {inbox.isError && <Action label="Thử tải lại Hộp đến" subtle onPress={() => void inbox.refetch()} />}
     {!!waiting.length && <Heading>Đang chờ bạn</Heading>}
     {waiting.map(item => <MailRow compact key={item.capsule_id} item={item} label={inboxLabels[item.status].action}

@@ -4,6 +4,7 @@ import { createMMKV } from 'react-native-mmkv';
 import { z } from 'zod';
 
 import { deletionConfirmed, type CapsuleAPI } from './api';
+import { forgetFirstSteps } from './auth-onboarding';
 import { removeAccountDrafts } from './drafts';
 import { clearPendingInvite, clearSentInvite, pendingInvite } from './invitations';
 import { forgetDeletedDevice } from './push';
@@ -32,6 +33,7 @@ async function cleanup(owner: string, marker: Marker, api: CapsuleAPI | undefine
   const raw: unknown = JSON.parse(index.getString(owner) ?? '[]');
   const invitations = z.array(z.uuid()).parse(raw);
   const results = await Promise.allSettled([
+    Promise.resolve().then(() => forgetFirstSteps(owner)),
     Promise.resolve().then(() => removeAccountDrafts(owner)),
     forgetDeletedDevice(current ? api : undefined, owner),
     forgetVenues(owner),
