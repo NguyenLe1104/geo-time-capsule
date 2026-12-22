@@ -9,7 +9,7 @@ import type { InboxItem } from '@/domain/capsule';
 import { highlight, type Memory } from '@/domain/journal';
 import { inboxLabels } from '@/domain/mailbox';
 import { useCapsuleSession } from './auth';
-import { Envelope, Icon } from './journal';
+import { Envelope, Icon, JournalLink } from './journal';
 import { Caption, Heading, font, palette } from './ui';
 
 function openMemory(id: string) {
@@ -116,6 +116,7 @@ export function HomeJournal({ focused, children, fallback }: PropsWithChildren<{
   const rest = entries.filter(item => item !== first).slice(0, 6);
   return <>
     {first && focused && !latest.isFetching ? <Featured key={first.capsule_id} entry={first} /> : fallback}
+    {latest.isError && <JournalLink icon="book" label="Thử tải lại kỷ niệm" onPress={() => void latest.refetch()} />}
     {children}
     {!!rest.length && <>
       <View style={styles.between}>

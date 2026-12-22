@@ -64,14 +64,43 @@ export function createAPI(discovery: DiscoveryDocument) {
   function assertSession() {
     if (sessionRevision() !== revision) throw new APIError('unauthorized');
   }
-  async function request<T>(path: string, schema: z.ZodType<T>, body?: object, signal?: AbortSignal): Promise<T> {
+  // Bound token acquisition and response decoding too, even if native I/O ignores cancellation.
+  async function bounded<T>(signal: AbortSignal | undefined, limit: number, message: string,
+    run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    if (signal?.aborted) throw new Error('Yêu cầu đã bị hủy.');
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    const stopped = new Promise<never>((_, reject) => {
+      controller.signal.addEventListener('abort', () => reject(new Error(
+        signal?.aborted ? 'Yêu cầu đã bị hủy.' : message,
+      )), { once: true });
+    });
+    signal?.addEventListener('abort', cancel);
+    const timer = setTimeout(cancel, limit);
+    try {
+      return await Promise.race([stopped, run(controller.signal)]);
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', cancel);
+    }
+  }
+
+  function request<T>(path: string, schema: z.ZodType<T>, body?: object, signal?: AbortSignal) {
+    const message = path === '/me' ? 'Quá thời gian tải tài khoản. Hãy thử lại.'
+      : 'Quá thời gian chờ. Kiểm tra kết quả trước khi thử lại.';
+    return bounded(signal, 30_000, message, active => perform(path, schema, body, active));
+  }
+
+  async function perform<T>(path: string, schema: z.ZodType<T>, body?: object, signal?: AbortSignal): Promise<T> {
+    let previousToken: string | undefined;
     const send = async (force: boolean) => {
       assertSession();
       if (signal?.aborted) throw new Error('Yêu cầu đã bị hủy.');
-      const token = await accessToken(discovery, force);
+      const token = await accessToken(discovery, force, previousToken);
       assertSession();
       if (signal?.aborted) throw new Error('Yêu cầu đã bị hủy.');
       if (!token) throw new APIError('unauthorized');
+      previousToken = token;
       return fetch(env.EXPO_PUBLIC_API_BASE_URL.replace(/\/$/, '') + '/v1' + path, {
         signal,
         method: body ? 'POST' : 'GET',
@@ -106,30 +135,14 @@ export function createAPI(discovery: DiscoveryDocument) {
     form.append('file', file, kind === 'photo' ? 'photo.jpg' : 'audio.m4a');
     assertSession();
     if (signal?.aborted) throw new Error('Yêu cầu đã bị hủy.');
-    const uploaded = await expoFetch(ticket.url, { method: 'POST', body: form, signal });
+    const uploaded = await bounded(signal, 90_000, 'Tải tệp quá lâu. Hãy thử lại.', active =>
+      expoFetch(ticket.url, { method: 'POST', body: form, signal: active }));
     assertSession();
     if (!uploaded.ok) throw new Error('Tải tệp lên thất bại. Hãy thử lại.');
   }
 
-  // The first /me also determines who owns queued drafts. A token refresh
-  // can outlive fetch cancellation, so bound the entire call and ignore late results.
-  async function me({ signal }: { signal?: AbortSignal } = {}) {
-    if (signal?.aborted) throw new Error('Yêu cầu đã bị hủy.');
-    const controller = new AbortController();
-    const cancel = () => controller.abort();
-    const stopped = new Promise<never>((_, reject) => {
-      controller.signal.addEventListener('abort', () => reject(new Error(
-        signal?.aborted ? 'Yêu cầu đã bị hủy.' : 'Quá thời gian tải tài khoản. Hãy thử lại.',
-      )), { once: true });
-    });
-    signal?.addEventListener('abort', cancel);
-    const timer = setTimeout(cancel, 30_000);
-    try {
-      return await Promise.race([stopped, request('/me', userSchema, undefined, controller.signal)]);
-    } finally {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', cancel);
-    }
+  function me({ signal }: { signal?: AbortSignal } = {}) {
+    return request('/me', userSchema, undefined, signal);
   }
 
   return {
