@@ -1,5 +1,13 @@
 # Geo-fenced Time Capsule — bàn giao để làm tiếp
 
+## Buổi 65–69 · Nghiệm thu trước beta
+
+[TASK-020](docs/management/tasks/TASK-020.md) · [Kết quả và ca còn chờ](docs/QA_65_69.md) · [Checklist](PROJECT_PLAN.md)
+
+Đã kiểm tra luồng tạo hộp, hướng dẫn tài khoản mới, tải tới 100 máy khách, mất phản hồi khi chôn, cách ly phiên và xóa dữ liệu mẫu. Không dùng kết quả máy ảo thay cho nghiệm thu máy thật. Tiếp tục từ các ô còn trống và các ca thiết bị trong báo cáo.
+
+Buổi 64 đã cấu hình thử Google cục bộ ngoài repo và đi tới màn Google. Chưa xác nhận đăng nhập Google trọn luồng. Kiểm tra lại môi trường trước khi dùng, không mặc định tunnel còn chạy. Brevo tạm hoãn do chưa nhận mã xác minh. Dùng Mailpit cho lab, không cần chờ SMTP thật để bắt đầu 65–69. iOS export chưa thay thế nghiệm thu trên iPhone.
+
 ## Buổi 63 · Tài khoản trên iOS và Android
 
 [TASK-019](docs/management/tasks/TASK-019.md) · [Hướng dẫn cấu hình và dùng thử](docs/AUTHENTICATION.md)

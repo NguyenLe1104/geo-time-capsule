@@ -323,8 +323,9 @@ test('notification client forwards cancellation and skips retries after cancella
   });
   const controller = new AbortController();
   const send = t.mock.method(globalThis, 'fetch', async (_, init) => {
-    assert.equal(init.signal, controller.signal);
+    assert.equal(init.signal.aborted, false);
     controller.abort();
+    assert.equal(init.signal.aborted, true);
     return new Response(null, { status: 401 });
   });
   const api = createAPI({});
@@ -1111,4 +1112,127 @@ test('only opened memories can include paired notes, timestamps or audio links',
     assert.equal(meetupDetailSchema.safeParse({ ...item, [key]: value }).success, false);
   }
   assert.ok(meetupDetailSchema.safeParse({ ...item, ...pair, state: 'opened', partner_visited: true }).success);
+});
+
+test('a delayed 401 uses a newer access token, while invalid_grant ends the session', async () => {
+  let attempts = 0;
+  class TokenError extends Error { code = 'invalid_grant'; }
+  const session = load('data/session.ts', {
+    'react-native-mmkv': sessionFlags(),
+    './anniversaries': { clearAnniversaries: async () => {} },
+    '@/core/config/env': { env: {} },
+    'expo-auth-session': { TokenError, refreshAsync: async () => {
+      if (++attempts > 1) throw new TokenError();
+      return { accessToken: 'second', refreshToken: 'new', issuedAt: Date.now()/1000, expiresIn: 300 };
+    } },
+    'expo-secure-store': { setItemAsync: async () => {}, deleteItemAsync: async () => {} },
+  });
+  await session.acceptSession({ accessToken: 'first', refreshToken: 'old', issuedAt: 0 });
+  const tokens = await Promise.all([session.accessToken({}), session.accessToken({})]);
+  assert.deepEqual(tokens, ['second', 'second']);
+  assert.equal(await session.accessToken({}, true, 'first'), 'second');
+  assert.equal(attempts, 1);
+  assert.equal(await session.accessToken({}, true, 'second'), null);
+  assert.equal(await session.accessToken({}), null);
+  assert.equal(attempts, 2);
+});
+
+test('a stalled recipient lookup times out even during response decoding and can retry', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { createAPI } = load('data/api.ts', {
+    'expo/fetch': {}, 'expo-file-system': {}, zod: { z },
+    './session': { sessionRevision: () => 0, accessToken: async () => 'qa' },
+    '@/core/config/env': { env: { EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid' } },
+    '@/domain/capsule': capsule, '@/domain/community': {}, '@/domain/pagination': pagination,
+    '@/domain/invitation': {}, '@/domain/meetup': {}, '@/domain/safety': {}, '@/domain/journey': {},
+  });
+  const api = createAPI({});
+  const slow = Promise.withResolvers();
+  let first;
+  const account = { id: bob, username: 'bob' };
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    if (first) return Response.json(account);
+    first = init.signal;
+    return { ok: true, json: () => slow.promise };
+  });
+  const expired = assert.rejects(api.recipient('bob'), /Quá thời gian chờ/);
+  await setImmediate();
+  t.mock.timers.tick(30_000);
+  assert.ok(first?.aborted);
+  await expired;
+  assert.deepEqual(await api.recipient('bob'), account);
+  slow.resolve({ id: alice, username: 'alice' });
+});
+
+test('first steps stay available after exploring, only explicit dismissal persists', () => {
+  const calls = [];
+  let visible = true;
+  const { FirstSteps } = load('presentation/first-steps.tsx', {
+    react: { useState: () => [visible, value => { visible = value; }] },
+    'react/jsx-runtime': jsx, 'react-native': { View: 'View', Pressable: 'Pressable', Text: 'Text' },
+    'expo-router': { router: { push: path => calls.push(path) } },
+    '@/data/auth-onboarding': { finishFirstSteps: owner => calls.push(owner) },
+    './journal': { JournalLink: 'JournalLink' }, './ui': { font: {}, palette: {}, Caption: 'Caption', Heading: 'Heading' },
+  });
+  const actions = FirstSteps({ owner: alice }).props.children.filter(node => node.props.onPress);
+  for (const link of actions.filter(node => node.type === 'JournalLink')) link.props.onPress();
+  assert.deepEqual(calls, ['/create', '/edit-profile', '/invite']);
+  assert.ok(visible);
+  actions.find(node => node.type === 'Pressable').props.onPress();
+  assert.equal(calls.at(-1), alice);
+  assert.equal(FirstSteps({ owner: alice }), null);
+});
+
+test('stalled media upload aborts without replaying a POST when native fetch finishes late', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const late = Promise.withResolvers();
+  const signals = [];
+  const { createAPI } = load('data/api.ts', {
+    'expo/fetch': { fetch: (_, init) => { signals.push(init.signal); return late.promise; } },
+    'expo-file-system': { File: class extends Blob { constructor() { super(['image']); } } },
+    zod: { z }, './session': { sessionRevision: () => 0, accessToken: async () => 'qa' },
+    '@/core/config/env': { env: { EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid' } },
+    '@/domain/capsule': { uploadSchema: z.object({ url: z.url(), fields: z.object({}) }) },
+    '@/domain/community': {}, '@/domain/pagination': pagination,
+    '@/domain/invitation': {}, '@/domain/meetup': {}, '@/domain/safety': {}, '@/domain/journey': {},
+  });
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ url: 'https://example.invalid', fields: {} }));
+  const failed = assert.rejects(createAPI({}).upload('draft', 'photo', 'file:///photo'), /Tải tệp quá lâu/);
+  await setImmediate();
+  t.mock.timers.tick(89_999);
+  assert.equal(signals[0].aborted, false);
+  t.mock.timers.tick(1);
+  await failed;
+  assert.equal(signals[0].aborted, true);
+  late.resolve({ ok: true });
+  await setImmediate();
+  assert.equal(signals.length, 1);
+});
+
+test('an unresponsive shared refresh releases all waiters and ignores a late token after retry', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const late = Promise.withResolvers();
+  let calls = 0, saved = 'initial';
+  const session = load('data/session.ts', {
+    'react-native-mmkv': sessionFlags(),
+    './anniversaries': { clearAnniversaries: async () => {} },
+    '@/core/config/env': { env: {} },
+    'expo-auth-session': { TokenError: class extends Error {}, refreshAsync: async () => {
+      if (++calls === 1) return late.promise;
+      return { accessToken: 'retry', refreshToken: 'new', issuedAt: Date.now()/1000, expiresIn: 300 };
+    } },
+    'expo-secure-store': { getItemAsync: async () => saved, setItemAsync: async (_, value) => { saved = value; } },
+  });
+  const first = Promise.allSettled([session.accessToken({}), session.accessToken({})]);
+  await setImmediate();
+  t.mock.timers.tick(25_000);
+  assert.deepEqual((await first).map(item => item.status), ['rejected', 'rejected']);
+  assert.equal(calls, 1);
+  assert.equal(saved, 'initial');
+  assert.equal(await session.accessToken({}), 'retry');
+  late.resolve({ accessToken: 'late', refreshToken: 'obsolete' });
+  await setImmediate();
+  assert.equal(await session.accessToken({}), 'retry');
+  assert.equal(saved, 'new');
+  assert.equal(calls, 2);
 });

@@ -2,6 +2,10 @@
 
 Bảng theo dõi tập trung cho quy trình phát triển đa-agent (hoặc 1 agent dự phòng). Mọi feature lớn, thay đổi DB/API hoặc công việc chia song song đều đi qua bảng này và có file chi tiết trong [`tasks/`](tasks/_TEMPLATE.md).
 
+## Ưu tiên trước beta
+
+Xem [checklist và tiêu chí nghiệm thu](../../PROJECT_PLAN.md) và [điểm tiếp tục](../../PROJECT_STATUS.md). Ưu tiên 65 giao diện → 66 người mới → 67 hiệu năng → 68 mất mạng → 69 phiên và quyền riêng tư. Tiếp theo là 70–75 chuẩn bị beta và phát hành. Trước khi triển khai, đối chiếu task cũ và lập task cho phạm vi mới theo quy trình bên dưới.
+
 ## Tài liệu nguồn chuẩn (không nhân bản)
 
 - **Quy tắc bắt buộc & phân quyền:** [AGENTS.md](../../AGENTS.md) · [geo-capsule-engineering](../../.agents/skills/geo-capsule-engineering/SKILL.md) · [github-pr-autopilot](../../.agents/skills/github-pr-autopilot/SKILL.md)
@@ -53,6 +57,7 @@ Bảng theo dõi tập trung cho quy trình phát triển đa-agent (hoặc 1 ag
 | [TASK-017](tasks/TASK-017.md) | Buổi 61.1 · Sửa UX thực tế | Mobile | Codex | Fresh session | TASK-016 | `REVIEW` | Bảy điểm UX |
 | [TASK-018](tasks/TASK-018.md) | Buổi 62 · Giao diện Bến | Mobile UI | Codex | Fresh session | TASK-017 | `REVIEW` | Xanh biển sâu và Manrope |
 | [TASK-019](tasks/TASK-019.md) | Buổi 63 · Đăng nhập và đăng ký iOS, Android | Mobile, Keycloak | Codex | Fresh session | TASK-018 | `REVIEW` | [Lab và cấu hình Google, Apple](../AUTHENTICATION.md) |
+| [TASK-020](tasks/TASK-020.md) | Buổi 65–69 · Nghiệm thu trước beta | Mobile, QA | Codex | Fresh session | TASK-019 | `REVIEW` | [Kết quả lab](../QA_65_69.md) |
 
 ### Nghiệm thu còn mở
 

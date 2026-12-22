@@ -2,6 +2,54 @@
 
 Tài liệu này ghi lại mục tiêu, phạm vi, kiến trúc và các quyết định cần giữ khi tiếp tục dự án từ một bản clone mới. Đọc [PROJECT_STATUS.md](PROJECT_STATUS.md) để biết mốc hiện tại và việc kế tiếp. Dùng [README.md](README.md) để chạy dự án và thực hành các bài kiểm thử.
 
+## Lộ trình từ buổi 65 đến phát hành
+
+Đang nghiệm thu buổi 65–69. Xem [kết quả từng môi trường](docs/QA_65_69.md). Ô trống có thể đã đạt một phần. Chỉ đánh dấu khi có kết quả trong [bàn giao](PROJECT_STATUS.md) hoặc báo cáo được liên kết. Ghi rõ commit, bản cài, thiết bị, bước thử, kết quả, lỗi còn mở và ca phải chờ. Dùng dữ liệu lab, che thông tin cá nhân trong ảnh và log.
+
+### Buổi 65 · Kiểm tra và sửa giao diện
+
+- [x] Cài APK khớp nguồn trên máy ảo, thử hộp chữ, chọn vị trí, gửi, nhận mã QR, mở và xem lại bằng hai tài khoản.
+- [ ] Kiểm tra bản đồ nền, chọn giờ tùy chỉnh và tạo hộp ảnh/audio trên bản cài cuối.
+- [ ] Thử Hộp đến, Đã gửi, nháp, Hộ chiếu, Polaroid, hẹn hai nơi, nhóm, hành trình, QR và hồ sơ. Ghi màn nào chưa chạy được.
+- [ ] Kiểm tra chữ lớn, vùng an toàn, bàn phím, nút quay lại, hộp thoại, trạng thái tải/rỗng/lỗi và thử lại. Chụp trước và sau sửa, chạy lại ca lỗi. Đạt khi không còn lỗi giao diện chặn các luồng đã thử.
+
+### Buổi 66 · Người dùng mới
+
+- [ ] Dùng tài khoản sạch thử hai đường vào app, tự tạo hộp đầu tiên và mở lời mời trước đăng nhập. Giữ đúng lời mời và chỉ nhận khi người dùng xác nhận.
+- [ ] Rà lại hướng dẫn hiện có, tiếng Việt, bỏ qua và ghi nhớ theo tài khoản. Xin quyền khi cần GPS, camera hoặc mic. Thử từ chối, cấp lại và tiếp tục.
+- [ ] Xác nhận cả hai luồng hoàn tất sau khi đóng mở app và đổi tài khoản. Để buổi 74 kiểm chứng mức dễ hiểu với người mới.
+
+### Buổi 67 · Hiệu năng
+
+- [ ] Đo khởi động lạnh, độ trễ thao tác, cuộn danh sách dài, phân trang, API trùng, cache ảnh, giải phóng audio và GPS nền. Ghi cấu hình máy, loại build, số lần đo và dữ liệu mẫu.
+- [x] Chạy kiểm thử tăng dần 5, 20, 50, 100 máy khách ở lab riêng. Ghi tải, thời lượng, P95 và tỷ lệ lỗi.
+- [ ] Đo truy vấn chậm dưới tải bền, tối ưu điểm nghẽn rồi đo lại cùng kịch bản.
+- [ ] So sánh với mục tiêu đề xuất dưới 3 giây khởi động, dưới 100 ms phản hồi nút, API thông thường P95 dưới 500 ms trong lab, cuộn gần 60 FPS, không crash hoặc gọi trùng ngoài dự kiến. Ghi rõ sai lệch và phép đo cần máy thật.
+
+### Buổi 68 · Mất mạng và khôi phục
+
+- [x] Ngắt API khi khởi động, khôi phục kết nối và thử tải lại đúng tài khoản trên APK.
+- [ ] Ngắt mạng khi viết, tải ảnh/audio, tắt app giữa chừng, giả lập hết dung lượng. Kiểm tra mở lại đúng nháp, báo lỗi lưu rõ ràng và không xóa tệp còn dùng.
+- [x] Thử timeout, mất phản hồi sau khi server đã chôn và gửi lại cùng ID. Đối chiếu database chỉ có một hộp và một sự kiện chôn.
+- [ ] Thử server ngừng giữa lần gửi và bấm gửi liên tục trên APK.
+- [ ] Kiểm tra hủy yêu cầu, giới hạn thử lại, đồng bộ khi có mạng và cấp lại link media khi còn quyền. Đạt khi không mất nháp đã lưu hoặc tạo trùng trong các ca trên.
+
+### Buổi 69 · Phiên và quyền riêng tư
+
+- [ ] Thử khởi động lại, hết hạn access/refresh token, đăng xuất, hủy đăng xuất trình duyệt, đổi tài khoản và quay lại lời mời. Dùng Keycloak và Mailpit trong lab. Tách riêng ca Google cần chủ tài khoản đăng nhập.
+- [ ] Dùng Alice, Bob, Charlie đối chiếu quyền hộp riêng, chưa đến giờ, ngoài vùng, radar và media. Đảm bảo không lộ tâm radar, nội dung khóa, nháp, ảnh hoặc audio của tài khoản trước.
+- [x] Thử chặn, báo cáo và xóa tài khoản lab dùng một lần, kiểm tra DB và media.
+- [ ] Rà cấu hình, log và bản build phát hành để tránh lộ bí mật, tọa độ và lời nhắn. Chặn phát hành nếu còn truy cập sai quyền.
+
+### Buổi 70–75 · Điều kiện đưa app tới người dùng
+
+- [ ] **70 · Thông báo.** Cấu hình Firebase và APNs theo nền tảng. Thử hộp mới, đến giờ, bật/tắt, từ chối quyền, mở đúng hộp khi app tắt và đổi tài khoản.
+- [ ] **71 · Nhận diện.** Chủ dự án chốt tên, icon, splash và nội dung hiển thị trên cả hai hệ điều hành.
+- [ ] **72 · Hồi quy.** Chạy verify với smoke và export, thử APK mới trên máy ảo, kiểm tra nâng cấp giữ dữ liệu. Lưu mã phiên bản, commit, checksum, ma trận đạt/lỗi/chưa thử.
+- [ ] **73 · Hạ tầng.** Tách staging và production, HTTPS cho API/Keycloak/media, secrets riêng, giới hạn truy cập, email thật và OAuth. Thử xác minh, đặt lại mật khẩu, cảnh báo, phục hồi backup và quay lui bản phát hành. Brevo đang hoãn, có thể chọn SMTP khác.
+- [ ] **74 · Beta thật.** Android và iPhone trên hai mạng, thử GPS/geofence nền, camera, mic, upload, thiếu bộ nhớ, push, TalkBack/VoiceOver và đăng nhập thực tế. Quan sát một cặp mới tự nhận, mở và gửi lại. Sửa lỗi chặn rồi thử lại.
+- [ ] **75 · Phát hành.** Chuẩn bị tài khoản nhà phát triển, bản ký, trang riêng tư/hỗ trợ/xóa tài khoản, khai báo dữ liệu, ảnh store và tài khoản review. Chỉ phát hành từng nền tảng khi bản ứng viên đã qua beta, không còn lỗi chặn, mất dữ liệu hoặc sai quyền và có phương án quay lui.
+
 ## 1. Mục tiêu sản phẩm và mục tiêu học
 
 Geo-fenced Time Capsule là ứng dụng iOS và Android để gửi một kỷ niệm gắn với địa điểm và thời gian. Người tạo đặt hộp tại một nơi có ý nghĩa và chọn khi nào hộp được phép mở. Người nhận tìm hộp bằng bản đồ hoặc radar, đi tới nơi sau giờ hẹn và lưu kỷ niệm vào Hộ chiếu Ký ức.

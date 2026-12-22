@@ -46,6 +46,8 @@ export function HomeActions({ owner, focused }: { owner: string; focused: boolea
   }>
     {unavailable && <Caption>Không đọc được bản nháp trên máy.</Caption>}
     {inbox.isSuccess && !inbox.isFetching && !inbox.data.items.length && <FirstSteps key={owner} owner={owner} />}
+    {inbox.isLoading && <Caption>Đang tải Hộp đến…</Caption>}
+    {inbox.isError && <Caption>Chưa tải được Hộp đến. Kiểm tra kết nối mạng rồi thử lại.</Caption>}
     {inbox.isError && <Action label="Thử tải lại Hộp đến" subtle onPress={() => void inbox.refetch()} />}
     {!!waiting.length && <Heading>Đang chờ bạn</Heading>}
     {waiting.map(item => <MailRow compact key={item.capsule_id} item={item} label={inboxLabels[item.status].action}

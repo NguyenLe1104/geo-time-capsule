@@ -98,8 +98,27 @@ export function sessionRevision() {
   return revision;
 }
 
-export async function accessToken(discovery: AuthSession.DiscoveryDocument, force = false) {
-  if (!force && session && session.issuedAt + (session.expiresIn ?? 60) > Date.now() / 1000 + 15) {
+// A shared refresh can outlive a cancelled screen. Only the winning result may
+// update the session or SecureStore, even if the native request resolves later.
+async function refreshToken(stored: string, discovery: AuthSession.DiscoveryDocument) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Quá thời gian làm mới phiên. Hãy thử lại.')), 25_000);
+  });
+  try {
+    return await Promise.race([
+      AuthSession.refreshAsync({ clientId: env.EXPO_PUBLIC_OIDC_CLIENT_ID, refreshToken: stored }, discovery),
+      deadline,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function accessToken(discovery: AuthSession.DiscoveryDocument, force = false, rejectedToken?: string) {
+  // A late 401 for a superseded token must not rotate the fresh credential again.
+  const alreadyRotated = rejectedToken !== undefined && rejectedToken !== session?.accessToken;
+  if (session && (!force || alreadyRotated) && session.issuedAt + (session.expiresIn ?? 60) > Date.now() / 1000 + 15) {
     return session.accessToken;
   }
   if (refresh) return refresh;
@@ -110,7 +129,7 @@ export async function accessToken(discovery: AuthSession.DiscoveryDocument, forc
     const stored = session?.refreshToken ?? await SecureStore.getItemAsync(storageKey);
     if (!stored || revision !== started) return null;
     try {
-      const token = await AuthSession.refreshAsync({ clientId: env.EXPO_PUBLIC_OIDC_CLIENT_ID, refreshToken: stored }, discovery);
+      const token = await refreshToken(stored, discovery);
       if (revision !== started) return null;
       session = token;
       await saveRefresh(token.refreshToken ?? stored);
