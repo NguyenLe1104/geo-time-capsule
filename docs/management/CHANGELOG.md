@@ -4,6 +4,10 @@ Ghi lại các thay đổi quan trọng theo mốc hoàn thành hoặc `TASK-xxx
 
 ---
 
+## [Unreleased] · TASK-020 · 25/12/2026
+
+Giới hạn thời gian chờ xác minh trạng thái xóa tài khoản khi mất mạng hoặc khi máy chủ không trả hết phản hồi. Báo lỗi bằng tiếng Việt khi không thể bắt đầu ghi âm. Bổ sung kiểm thử hồi quy và số liệu QA từ GeoQA50 và geo-load51.
+
 ## [Unreleased] · Buổi 63
 
 - [TASK-019](tasks/TASK-019.md) · Màn chào, đăng ký và khôi phục trên Android và iOS. Trang và email Keycloak tiếng Việt, đăng nhập bằng email hoặc tên tài khoản, hướng dẫn lần đầu theo tài khoản.

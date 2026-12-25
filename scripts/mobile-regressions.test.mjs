@@ -1236,3 +1236,74 @@ test('an unresponsive shared refresh releases all waiters and ignores a late tok
   assert.equal(saved, 'new');
   assert.equal(calls, 2);
 });
+
+test('receipt lookup bounds stalled decoding and retries without a session or receipt in the URL', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { deletionConfirmed } = load('data/api.ts', {
+    'expo/fetch': {}, 'expo-file-system': {}, zod: { z }, './session': {},
+    '@/core/config/env': { env: { EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid/' } },
+    '@/domain/capsule': capsule, '@/domain/community': {}, '@/domain/pagination': pagination,
+    '@/domain/invitation': {}, '@/domain/meetup': {}, '@/domain/safety': await import('../src/domain/safety.ts'),
+    '@/domain/journey': {},
+  });
+  const stalled = Promise.withResolvers();
+  let calls = 0, signal;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, 'https://example.invalid/v1/account/deletion/receipt');
+    assert.equal(init.method, 'POST');
+    assert.deepEqual(JSON.parse(init.body), { receipt: alice });
+    assert.equal(init.headers.Authorization, undefined);
+    if (++calls === 1) {
+      signal = init.signal;
+      return { ok: true, json: () => stalled.promise };
+    }
+    return Response.json({ confirmed: false });
+  });
+  const expired = assert.rejects(deletionConfirmed(alice), /Quá thời gian/);
+  await setImmediate();
+  t.mock.timers.tick(30_000);
+  stalled.resolve({ confirmed: true });
+  await expired;
+  assert.equal(signal.aborted, true);
+  assert.equal(calls, 1);
+  assert.equal(await deletionConfirmed(alice), false);
+  await assert.rejects(deletionConfirmed('invalid'));
+  assert.equal(calls, 2);
+});
+
+test('recorder handles denied permission, native start failure and retry without losing the draft', async () => {
+  let granted = false, blocked = true;
+  const modes = [], saved = [];
+  const recorder = {
+    isRecording: false, uri: 'file:///qa.m4a',
+    prepareToRecordAsync: async () => {},
+    record({ forDuration }) {
+      assert.equal(forDuration, 30);
+      if (blocked) throw new Error('AudioRecorder.record failed');
+      this.isRecording = true;
+    },
+    async stop() { this.isRecording = false; },
+  };
+  const { useDraftRecorder } = load('data/draft-media.ts', {
+    react: { useRef: current => ({ current }) },
+    'expo-image-manipulator': {}, 'expo-image-picker': {},
+    'expo-audio': {
+      RecordingPresets: { HIGH_QUALITY: {} },
+      AudioModule: { requestRecordingPermissionsAsync: async () => ({ granted }) },
+      setAudioModeAsync: async mode => { modes.push(mode.allowsRecording); },
+      useAudioRecorder: () => recorder, useAudioRecorderState: () => recorder,
+    },
+  });
+  const { toggle } = useDraftRecorder(uri => saved.push(uri));
+  await assert.rejects(toggle(), /Hãy cấp quyền micrô/);
+  assert.deepEqual(modes, []);
+  granted = true;
+  await assert.rejects(toggle(), { message: 'Không thể bắt đầu ghi âm. Hãy kiểm tra quyền micrô và thử lại.' });
+  assert.deepEqual(modes, [true, false]);
+  assert.deepEqual(saved, []);
+  blocked = false;
+  await toggle();
+  await toggle();
+  assert.deepEqual(modes, [true, false, true, false]);
+  assert.deepEqual(saved, [recorder.uri]);
+});

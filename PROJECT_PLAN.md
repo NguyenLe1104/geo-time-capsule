@@ -9,20 +9,23 @@ Tài liệu này ghi lại mục tiêu, phạm vi, kiến trúc và các quyết
 ### Buổi 65 · Kiểm tra và sửa giao diện
 
 - [x] Cài APK khớp nguồn trên máy ảo, thử hộp chữ, chọn vị trí, gửi, nhận mã QR, mở và xem lại bằng hai tài khoản.
-- [ ] Kiểm tra bản đồ nền, chọn giờ tùy chỉnh và tạo hộp ảnh/audio trên bản cài cuối.
+- [x] Đổi giờ tùy chỉnh và đối chiếu trên Hộp đã gửi (GeoQA50 ngày 25/12).
+- [x] Xem sơ đồ 2 km, gửi ảnh từ thư viện, mở lại từ Hộ chiếu và xem trước Polaroid trong lab.
+- [ ] Kiểm tra bản đồ nền và tạo hộp ảnh/audio trên bản cài cuối.
 - [ ] Thử Hộp đến, Đã gửi, nháp, Hộ chiếu, Polaroid, hẹn hai nơi, nhóm, hành trình, QR và hồ sơ. Ghi màn nào chưa chạy được.
 - [ ] Kiểm tra chữ lớn, vùng an toàn, bàn phím, nút quay lại, hộp thoại, trạng thái tải/rỗng/lỗi và thử lại. Chụp trước và sau sửa, chạy lại ca lỗi. Đạt khi không còn lỗi giao diện chặn các luồng đã thử.
 
 ### Buổi 66 · Người dùng mới
 
-- [ ] Dùng tài khoản sạch thử hai đường vào app, tự tạo hộp đầu tiên và mở lời mời trước đăng nhập. Giữ đúng lời mời và chỉ nhận khi người dùng xác nhận.
+- [x] Dùng tài khoản sạch thử hai đường vào app, tự tạo hộp đầu tiên và mở lời mời trước đăng nhập. Giữ đúng lời mời và chỉ nhận khi người dùng xác nhận.
 - [ ] Rà lại hướng dẫn hiện có, tiếng Việt, bỏ qua và ghi nhớ theo tài khoản. Xin quyền khi cần GPS, camera hoặc mic. Thử từ chối, cấp lại và tiếp tục.
-- [ ] Xác nhận cả hai luồng hoàn tất sau khi đóng mở app và đổi tài khoản. Để buổi 74 kiểm chứng mức dễ hiểu với người mới.
+- [x] Xác nhận cả hai luồng hoàn tất sau khi đóng mở app và đổi tài khoản. Để buổi 74 kiểm chứng mức dễ hiểu với người mới.
 
 ### Buổi 67 · Hiệu năng
 
 - [ ] Đo khởi động lạnh, độ trễ thao tác, cuộn danh sách dài, phân trang, API trùng, cache ảnh, giải phóng audio và GPS nền. Ghi cấu hình máy, loại build, số lần đo và dữ liệu mẫu.
 - [x] Chạy kiểm thử tăng dần 5, 20, 50, 100 máy khách ở lab riêng. Ghi tải, thời lượng, P95 và tỷ lệ lỗi.
+- [x] Đo khám phá liên tục trong 120 giây với 20 máy khách và ghi số liệu cuộn, khởi động Activity trên GeoQA50.
 - [ ] Đo truy vấn chậm dưới tải bền, tối ưu điểm nghẽn rồi đo lại cùng kịch bản.
 - [ ] So sánh với mục tiêu đề xuất dưới 3 giây khởi động, dưới 100 ms phản hồi nút, API thông thường P95 dưới 500 ms trong lab, cuộn gần 60 FPS, không crash hoặc gọi trùng ngoài dự kiến. Ghi rõ sai lệch và phép đo cần máy thật.
 
@@ -31,12 +34,16 @@ Tài liệu này ghi lại mục tiêu, phạm vi, kiến trúc và các quyết
 - [x] Ngắt API khi khởi động, khôi phục kết nối và thử tải lại đúng tài khoản trên APK.
 - [ ] Ngắt mạng khi viết, tải ảnh/audio, tắt app giữa chừng, giả lập hết dung lượng. Kiểm tra mở lại đúng nháp, báo lỗi lưu rõ ràng và không xóa tệp còn dùng.
 - [x] Thử timeout, mất phản hồi sau khi server đã chôn và gửi lại cùng ID. Đối chiếu database chỉ có một hộp và một sự kiện chôn.
-- [ ] Thử server ngừng giữa lần gửi và bấm gửi liên tục trên APK.
-- [ ] Kiểm tra hủy yêu cầu, giới hạn thử lại, đồng bộ khi có mạng và cấp lại link media khi còn quyền. Đạt khi không mất nháp đã lưu hoặc tạo trùng trong các ca trên.
+- [x] Bấm gửi hai lần nhanh, kiểm tra số hộp qua API. Thử mất kết nối trước gửi, tạm dừng, đóng app, nối lại và gửi lại thủ công trên APK.
+- [x] Ngắt kết nối giữa lần gửi trên APK và kiểm tra tự thử lại, chỉ một hộp và một sự kiện trong DB.
+- [ ] Thử dừng hẳn tiến trình API giữa lần gửi trên APK ở lab biệt lập.
+- [x] Kiểm tra cấp lại link ảnh sau khi hết hạn và từ chối tài khoản khác.
+- [ ] Kiểm tra hủy yêu cầu, giới hạn thử lại, đồng bộ khi có mạng. Đạt khi không mất nháp đã lưu hoặc tạo trùng trong các ca trên.
 
 ### Buổi 69 · Phiên và quyền riêng tư
 
-- [ ] Thử khởi động lại, hết hạn access/refresh token, đăng xuất, hủy đăng xuất trình duyệt, đổi tài khoản và quay lại lời mời. Dùng Keycloak và Mailpit trong lab. Tách riêng ca Google cần chủ tài khoản đăng nhập.
+- [x] Thử đăng xuất, đổi Bob sang Alice, khởi động lại trên APK. Kiểm tra đặt lại mật khẩu và khôi phục biên nhận xóa bằng Chrome và Mailpit trong lab.
+- [ ] Thử hết hạn access/refresh token, hủy đăng xuất trình duyệt và quay lại lời mời trên APK. Tách riêng ca Google cần chủ tài khoản đăng nhập.
 - [ ] Dùng Alice, Bob, Charlie đối chiếu quyền hộp riêng, chưa đến giờ, ngoài vùng, radar và media. Đảm bảo không lộ tâm radar, nội dung khóa, nháp, ảnh hoặc audio của tài khoản trước.
 - [x] Thử chặn, báo cáo và xóa tài khoản lab dùng một lần, kiểm tra DB và media.
 - [ ] Rà cấu hình, log và bản build phát hành để tránh lộ bí mật, tọa độ và lời nhắn. Chặn phát hành nếu còn truy cập sai quyền.

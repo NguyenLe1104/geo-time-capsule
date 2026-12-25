@@ -50,13 +50,13 @@ export function useDraftRecorder(save: (uri: string) => void) {
       return;
     }
     if (!(await AudioModule.requestRecordingPermissionsAsync()).granted) throw new Error('Hãy cấp quyền micrô.');
-    await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
     try {
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
       recorder.record({ forDuration: 30 });
-    } catch (error) {
+    } catch {
       await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
-      throw error;
+      throw new Error('Không thể bắt đầu ghi âm. Hãy kiểm tra quyền micrô và thử lại.');
     }
   }
   return { isRecording, toggle };

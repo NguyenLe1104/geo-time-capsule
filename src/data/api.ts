@@ -46,17 +46,41 @@ export class APIError extends Error {
   }
 }
 
+// Bound token acquisition and response decoding too, even if native I/O ignores cancellation.
+async function bounded<T>(signal: AbortSignal | undefined, limit: number, message: string,
+  run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  if (signal?.aborted) throw new Error('Yêu cầu đã bị hủy.');
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  const stopped = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener('abort', () => reject(new Error(
+      signal?.aborted ? 'Yêu cầu đã bị hủy.' : message,
+    )), { once: true });
+  });
+  signal?.addEventListener('abort', cancel);
+  const timer = setTimeout(cancel, limit);
+  try {
+    return await Promise.race([stopped, run(controller.signal)]);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
+  }
+}
+
 // The session may have expired or already been revoked on another device.
 // Send the random receipt in the body so it never appears in an access log.
 export async function deletionConfirmed(receipt: string) {
-  const response = await fetch(env.EXPO_PUBLIC_API_BASE_URL.replace(/\/$/, '') + '/v1/account/deletion/receipt', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ receipt: z.uuidv4().parse(receipt) }),
+  return bounded(undefined, 30_000, 'Quá thời gian kiểm tra trạng thái xóa tài khoản. Hãy thử lại.', async signal => {
+    const response = await fetch(env.EXPO_PUBLIC_API_BASE_URL.replace(/\/$/, '') + '/v1/account/deletion/receipt', {
+      signal,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ receipt: z.uuidv4().parse(receipt) }),
+    });
+    if (!response.ok) throw new APIError('unknown');
+    const result: unknown = await response.json();
+    return deletionReceiptSchema.parse(result).confirmed;
   });
-  if (!response.ok) throw new APIError('unknown');
-  const result: unknown = await response.json();
-  return deletionReceiptSchema.parse(result).confirmed;
 }
 
 export function createAPI(discovery: DiscoveryDocument) {
@@ -64,27 +88,6 @@ export function createAPI(discovery: DiscoveryDocument) {
   function assertSession() {
     if (sessionRevision() !== revision) throw new APIError('unauthorized');
   }
-  // Bound token acquisition and response decoding too, even if native I/O ignores cancellation.
-  async function bounded<T>(signal: AbortSignal | undefined, limit: number, message: string,
-    run: (signal: AbortSignal) => Promise<T>): Promise<T> {
-    if (signal?.aborted) throw new Error('Yêu cầu đã bị hủy.');
-    const controller = new AbortController();
-    const cancel = () => controller.abort();
-    const stopped = new Promise<never>((_, reject) => {
-      controller.signal.addEventListener('abort', () => reject(new Error(
-        signal?.aborted ? 'Yêu cầu đã bị hủy.' : message,
-      )), { once: true });
-    });
-    signal?.addEventListener('abort', cancel);
-    const timer = setTimeout(cancel, limit);
-    try {
-      return await Promise.race([stopped, run(controller.signal)]);
-    } finally {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', cancel);
-    }
-  }
-
   function request<T>(path: string, schema: z.ZodType<T>, body?: object, signal?: AbortSignal) {
     const message = path === '/me' ? 'Quá thời gian tải tài khoản. Hãy thử lại.'
       : 'Quá thời gian chờ. Kiểm tra kết quả trước khi thử lại.';

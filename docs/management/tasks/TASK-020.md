@@ -8,7 +8,7 @@ Codex phụ trách, phiên độc lập review.
 Rà giao diện, hướng dẫn, hiệu năng, lỗi mạng và cách ly phiên trong lab. Giữ nguyên hợp đồng và quyền phía server. Không dùng tài khoản cá nhân.
 ## 4. Files / Modules
 - src/presentation/{first-steps,memories,home-actions,journal,auth-welcome}.tsx
-- src/data/{api,session}.ts
+- src/data/{api,session,draft-media}.ts (chủ dự án duyệt thêm xử lý lỗi mic ngày 25/12)
 - scripts/{mobile-regressions,auth,ben-ui}.test.mjs, scripts/android-e2e.mjs
 - PROJECT_PLAN.md, PROJECT_STATUS.md, docs/management/{TASK_BOARD,CHANGELOG}.md, tài liệu này, docs/QA_65_69.md
 ## 5. Dependencies
@@ -20,6 +20,11 @@ Node, verify -Smoke -Export, APK lab, tải trên geo-load51.
 ## 8. Status
 REVIEW
 ## 9. Completion Report
+- Vòng 25/12/2026 · Tiếp tục theo yêu cầu chủ dự án từ fcd93c2. Giữ kiểm tra quyền, thời gian và vị trí ở server. Không phát lại thao tác xóa.
+- Sửa src/data/api.ts, thêm test scripts/mobile-regressions.test.mjs và cập nhật kế hoạch, bàn giao, bảng task, changelog và báo cáo QA. Xác minh biên nhận có hạn 30 giây kể cả đọc JSON. Không đổi API, DB hay module native. Cần cập nhật ứng dụng để nhận sửa lỗi.
+- Sửa src/data/draft-media.ts để báo lỗi bắt đầu ghi âm bằng tiếng Việt và khôi phục chế độ âm thanh. Hai test hồi quy thất bại trước sửa, đạt sau sửa. Node 145/145, verify -Smoke -Export 9/9, export iOS đạt. [Bằng chứng và giới hạn](../../QA_65_69.md). Chưa đủ căn cứ đóng toàn bộ checklist, tiếp tục từ các ô trống.
+
+### Vòng trước
 - Implementation · Giao diện khi tải lỗi, hướng dẫn theo tài khoản, giới hạn chờ API và upload, xử lý refresh chậm và 401 cũ.
 - Files changed · src/presentation/first-steps.tsx, home-actions.tsx, memories.tsx, src/data/api.ts, session.ts, scripts/mobile-regressions.test.mjs, kế hoạch, bàn giao, bảng task, tài liệu này và [báo cáo](../../QA_65_69.md).
 - Technical decisions · Không đổi hợp đồng. Chỉ nhận kết quả đầu tiên, không tự động gửi lại thao tác ghi khi hết giờ. Lần refresh được chia sẻ có thời hạn ngắn hơn yêu cầu API.
