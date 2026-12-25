@@ -57,7 +57,7 @@ Xem [checklist và tiêu chí nghiệm thu](../../PROJECT_PLAN.md) và [điểm 
 | [TASK-017](tasks/TASK-017.md) | Buổi 61.1 · Sửa UX thực tế | Mobile | Codex | Fresh session | TASK-016 | `REVIEW` | Bảy điểm UX |
 | [TASK-018](tasks/TASK-018.md) | Buổi 62 · Giao diện Bến | Mobile UI | Codex | Fresh session | TASK-017 | `REVIEW` | Xanh biển sâu và Manrope |
 | [TASK-019](tasks/TASK-019.md) | Buổi 63 · Đăng nhập và đăng ký iOS, Android | Mobile, Keycloak | Codex | Fresh session | TASK-018 | `REVIEW` | [Lab và cấu hình Google, Apple](../AUTHENTICATION.md) |
-| [TASK-020](tasks/TASK-020.md) | Buổi 65–69 · Nghiệm thu trước beta | Mobile, QA | Codex | Fresh session | TASK-019 | `REVIEW` | [Kết quả lab](../QA_65_69.md) |
+| [TASK-020](tasks/TASK-020.md) | Buổi 65–69 · Nghiệm thu trước beta | Mobile, QA | Codex | Fresh session | TASK-019 | `REVIEW` | [Đợt 25/12 và các ca chưa nghiệm thu](../QA_65_69.md) |
 
 ### Nghiệm thu còn mở
 

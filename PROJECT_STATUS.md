@@ -2,6 +2,8 @@
 
 ## Buổi 65–69 · Nghiệm thu trước beta
 
+Ngày 25/12/2026, tiếp tục từ fcd93c2. Đã xử lý trường hợp treo khi kiểm tra biên nhận xóa tài khoản và lỗi kỹ thuật khi máy không thể bắt đầu ghi âm. Node đạt 145/145, verify với smoke và export đạt 9/9, export iOS thành công. Hai tài khoản mới đã hoàn tất hai đường vào app trên GeoQA50. Xem [đợt kiểm tra bổ sung](docs/QA_65_69.md) và các ô còn mở trong kế hoạch.
+
 [TASK-020](docs/management/tasks/TASK-020.md) · [Kết quả và ca còn chờ](docs/QA_65_69.md) · [Checklist](PROJECT_PLAN.md)
 
 Đã kiểm tra luồng tạo hộp, hướng dẫn tài khoản mới, tải tới 100 máy khách, mất phản hồi khi chôn, cách ly phiên và xóa dữ liệu mẫu. Không dùng kết quả máy ảo thay cho nghiệm thu máy thật. Tiếp tục từ các ô còn trống và các ca thiết bị trong báo cáo.
