@@ -1272,7 +1272,7 @@ test('receipt lookup bounds stalled decoding and retries without a session or re
 });
 
 test('recorder handles denied permission, native start failure and retry without losing the draft', async () => {
-  let granted = false, blocked = true;
+  let granted = false, blocked = true, modeUnavailable = true;
   const modes = [], saved = [];
   const recorder = {
     isRecording: false, uri: 'file:///qa.m4a',
@@ -1290,7 +1290,10 @@ test('recorder handles denied permission, native start failure and retry without
     'expo-audio': {
       RecordingPresets: { HIGH_QUALITY: {} },
       AudioModule: { requestRecordingPermissionsAsync: async () => ({ granted }) },
-      setAudioModeAsync: async mode => { modes.push(mode.allowsRecording); },
+      setAudioModeAsync: async mode => {
+        modes.push(mode.allowsRecording);
+        if (modeUnavailable) throw new Error('native audio mode unavailable');
+      },
       useAudioRecorder: () => recorder, useAudioRecorderState: () => recorder,
     },
   });
@@ -1298,7 +1301,12 @@ test('recorder handles denied permission, native start failure and retry without
   await assert.rejects(toggle(), /Hãy cấp quyền micrô/);
   assert.deepEqual(modes, []);
   granted = true;
-  await assert.rejects(toggle(), { message: 'Không thể bắt đầu ghi âm. Hãy kiểm tra quyền micrô và thử lại.' });
+  const failure = { message: 'Không thể bắt đầu ghi âm. Hãy kiểm tra quyền micrô và thử lại.' };
+  await assert.rejects(toggle(), failure);
+  assert.deepEqual(modes.splice(0), [true, false]);
+  assert.deepEqual(saved, []);
+  modeUnavailable = false;
+  await assert.rejects(toggle(), failure);
   assert.deepEqual(modes, [true, false]);
   assert.deepEqual(saved, []);
   blocked = false;
