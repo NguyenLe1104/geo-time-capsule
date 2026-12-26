@@ -4,6 +4,10 @@ Ghi lại các thay đổi quan trọng theo mốc hoàn thành hoặc `TASK-xxx
 
 ---
 
+## [Unreleased] · TASK-020 · 26/12/2026
+
+Hiển thị thông báo tiếng Việt khi không mở được camera hoặc thư viện ảnh. Đối chiếu bảng task với các PR đã merge và biên bản nghiệm thu. Sửa thao tác tự động khi Chrome điền sẵn tên tài khoản và khi hàng nhận lời mời bị nút tạo hộp che một phần. Bổ sung [kết quả tải, khôi phục và điều kiện phát hành](../QA_65_69.md). Không đổi hợp đồng máy chủ.
+
 ## [Unreleased] · TASK-020 · 25/12/2026
 
 Giới hạn thời gian chờ xác minh trạng thái xóa tài khoản khi mất mạng hoặc khi máy chủ không trả hết phản hồi. Báo lỗi bằng tiếng Việt khi không thể bắt đầu ghi âm. Bổ sung kiểm thử hồi quy và số liệu QA từ GeoQA50 và geo-load51.

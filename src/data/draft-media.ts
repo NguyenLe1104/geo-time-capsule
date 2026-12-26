@@ -8,7 +8,14 @@ export async function selectDraftPhoto(source: 'camera' | 'library', save: (uri:
     throw new Error('Hãy cấp quyền camera.');
   }
   const pick = source === 'camera' ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync;
-  const result = await pick({ mediaTypes: ['images'], exif: false });
+  let result: ImagePicker.ImagePickerResult;
+  try {
+    result = await pick({ mediaTypes: ['images'], exif: false });
+  } catch {
+    throw new Error(source === 'camera'
+      ? 'Không thể mở camera. Hãy chọn ảnh từ thư viện.'
+      : 'Không thể mở thư viện ảnh. Hãy thử lại.');
+  }
   const asset = result.assets?.[0];
   if (!asset) return;
   const manipulator = ImageManipulator.manipulate(asset.uri);

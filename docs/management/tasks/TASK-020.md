@@ -20,6 +20,11 @@ Node, verify -Smoke -Export, APK lab, tải trên geo-load51.
 ## 8. Status
 REVIEW
 ## 9. Completion Report
+- Vòng 26/12/2026 · Nền 7906328. Đối chiếu PR #4–16, cập nhật PROJECT_PLAN.md, PROJECT_STATUS.md, docs/management/{TASK_BOARD,CHANGELOG}.md, phiếu này và [báo cáo QA](../../QA_65_69.md). Giữ quyết định quyền, thời gian, khoảng cách và media ở máy chủ. Chỉ dừng tiến trình API ở lab riêng.
+- Sửa src/data/draft-media.ts và scripts/mobile-regressions.test.mjs. Kiểm thử lỗi mở camera thất bại trước sửa, đạt sau sửa. Bổ sung ca hủy rồi chọn thư viện. Sửa scripts/android-e2e.mjs khi Chrome điền sẵn tên và nút tạo hộp che hàng lời mời. Tái hiện trên GeoQA50 rồi kiểm tra lại đăng nhập và nhận QR.
+- Kiểm tra bằng package-lock.json của master trong worktree tách biệt. Node 147/147, verify.ps1 -Smoke -Export 9/9 với Go Docker, export iOS đạt. Kết quả tải, DB, khôi phục, lỗi camera, giới hạn máy ảo và cấu hình thiếu tại báo cáo QA. Không đổi API, DB hoặc thư viện native. Cập nhật app để nhận thông báo mới. Chờ review độc lập, các ca thiết bị và dịch vụ còn mở.
+
+### Vòng 25/12
 - Vòng 25/12/2026 · Tiếp tục theo yêu cầu chủ dự án từ fcd93c2. Giữ kiểm tra quyền, thời gian và vị trí ở server. Không phát lại thao tác xóa.
 - Sửa src/data/api.ts, thêm test scripts/mobile-regressions.test.mjs và cập nhật kế hoạch, bàn giao, bảng task, changelog và báo cáo QA. Xác minh biên nhận có hạn 30 giây kể cả đọc JSON. Không đổi API, DB hay module native. Cần cập nhật ứng dụng để nhận sửa lỗi.
 - Sửa src/data/draft-media.ts để báo lỗi bắt đầu ghi âm bằng tiếng Việt và khôi phục chế độ âm thanh. Hai test hồi quy thất bại trước sửa, đạt sau sửa. Node 145/145, verify -Smoke -Export 9/9, export iOS đạt. [Bằng chứng và giới hạn](../../QA_65_69.md). Chưa đủ căn cứ đóng toàn bộ checklist, tiếp tục từ các ô trống.

@@ -52,8 +52,17 @@ async function signIn(account) {
   await ui.tap('Đăng nhập');
   const chrome = item => item.package === 'com.android.chrome';
   await ui.see(item => chrome(item) && /^(http:\/\/)?localhost:18081(\/|$)/.test(item.text));
-  await ui.tap(item => chrome(item) && item.class === 'android.widget.EditText' && item.password === 'false');
-  ui.type(account);
+  const username = item => chrome(item) && item.class === 'android.widget.EditText' && item.password === 'false';
+  await ui.tap(username);
+  // Chrome can restore a previous username after an interrupted login.
+  const field = await ui.see(item => username(item) && item.focused === 'true');
+  if (field.text !== account) {
+    if (field.text) {
+      ui.shell('input', 'keyevent', 'KEYCODE_MOVE_END', ...Array(64).fill('KEYCODE_DEL'));
+    }
+    ui.type(account);
+  }
+  await ui.see(item => username(item) && item.text === account && item.focused === 'true');
   ui.key('TAB');
   await ui.see(item => chrome(item) && item.password === 'true' && item.focused === 'true');
   ui.type('capsule-demo');
@@ -71,7 +80,8 @@ async function signOut() {
 }
 
 async function claim(code, expected) {
-  await ui.scrollTo('Nhận lời mời');
+  // A clipped invitation row can overlap the floating create button.
+  await ui.scrollTo('Hẹn mở ở hai nơi');
   await ui.tap('Nhận lời mời');
   await ui.tap(item => item.class === 'android.widget.EditText' && item.label.includes('lời mời'));
   ui.type(code);

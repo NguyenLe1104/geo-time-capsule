@@ -12,7 +12,7 @@ Tài liệu này ghi lại mục tiêu, phạm vi, kiến trúc và các quyết
 - [x] Đổi giờ tùy chỉnh và đối chiếu trên Hộp đã gửi (GeoQA50 ngày 25/12).
 - [x] Xem sơ đồ 2 km, gửi ảnh từ thư viện, mở lại từ Hộ chiếu và xem trước Polaroid trong lab.
 - [ ] Kiểm tra bản đồ nền và tạo hộp ảnh/audio trên bản cài cuối.
-- [ ] Thử Hộp đến, Đã gửi, nháp, Hộ chiếu, Polaroid, hẹn hai nơi, nhóm, hành trình, QR và hồ sơ. Ghi màn nào chưa chạy được.
+- [x] Thử Hộp đến, Đã gửi, nháp, Hộ chiếu, Polaroid, hẹn hai nơi, nhóm, hành trình, QR và hồ sơ. Ghi màn nào chưa chạy được. Xem [phạm vi từng lượt trên GeoQA50](docs/QA_65_69.md).
 - [ ] Kiểm tra chữ lớn, vùng an toàn, bàn phím, nút quay lại, hộp thoại, trạng thái tải/rỗng/lỗi và thử lại. Chụp trước và sau sửa, chạy lại ca lỗi. Đạt khi không còn lỗi giao diện chặn các luồng đã thử.
 
 ### Buổi 66 · Người dùng mới
@@ -26,7 +26,7 @@ Tài liệu này ghi lại mục tiêu, phạm vi, kiến trúc và các quyết
 - [ ] Đo khởi động lạnh, độ trễ thao tác, cuộn danh sách dài, phân trang, API trùng, cache ảnh, giải phóng audio và GPS nền. Ghi cấu hình máy, loại build, số lần đo và dữ liệu mẫu.
 - [x] Chạy kiểm thử tăng dần 5, 20, 50, 100 máy khách ở lab riêng. Ghi tải, thời lượng, P95 và tỷ lệ lỗi.
 - [x] Đo khám phá liên tục trong 120 giây với 20 máy khách và ghi số liệu cuộn, khởi động Activity trên GeoQA50.
-- [ ] Đo truy vấn chậm dưới tải bền, tối ưu điểm nghẽn rồi đo lại cùng kịch bản.
+- [x] Đo truy vấn chậm dưới tải bền, tối ưu điểm nghẽn rồi đo lại cùng kịch bản. Hai lượt Khám phá ngày 26/12 chưa thấy điểm nghẽn cần sửa trong lab. Xem [phạm vi đo](docs/QA_65_69.md).
 - [ ] So sánh với mục tiêu đề xuất dưới 3 giây khởi động, dưới 100 ms phản hồi nút, API thông thường P95 dưới 500 ms trong lab, cuộn gần 60 FPS, không crash hoặc gọi trùng ngoài dự kiến. Ghi rõ sai lệch và phép đo cần máy thật.
 
 ### Buổi 68 · Mất mạng và khôi phục
@@ -36,14 +36,14 @@ Tài liệu này ghi lại mục tiêu, phạm vi, kiến trúc và các quyết
 - [x] Thử timeout, mất phản hồi sau khi server đã chôn và gửi lại cùng ID. Đối chiếu database chỉ có một hộp và một sự kiện chôn.
 - [x] Bấm gửi hai lần nhanh, kiểm tra số hộp qua API. Thử mất kết nối trước gửi, tạm dừng, đóng app, nối lại và gửi lại thủ công trên APK.
 - [x] Ngắt kết nối giữa lần gửi trên APK và kiểm tra tự thử lại, chỉ một hộp và một sự kiện trong DB.
-- [ ] Thử dừng hẳn tiến trình API giữa lần gửi trên APK ở lab biệt lập.
+- [x] Thử dừng hẳn tiến trình API giữa lần gửi trên APK ở lab biệt lập. Ngày 26/12, tự gửi lại đạt 200, DB có một hộp và một sự kiện chôn.
 - [x] Kiểm tra cấp lại link ảnh sau khi hết hạn và từ chối tài khoản khác.
-- [ ] Kiểm tra hủy yêu cầu, giới hạn thử lại, đồng bộ khi có mạng. Đạt khi không mất nháp đã lưu hoặc tạo trùng trong các ca trên.
+- [x] Kiểm tra hủy yêu cầu, giới hạn thử lại, đồng bộ khi có mạng. Đạt khi không mất nháp đã lưu hoặc tạo trùng trong các ca trên. Node kiểm tra giới hạn và giữ nháp, APK lab kiểm tra tạm dừng, nối lại và chống trùng. Ca mất mạng khi tải media và hết dung lượng ở trên vẫn mở.
 
 ### Buổi 69 · Phiên và quyền riêng tư
 
 - [x] Thử đăng xuất, đổi Bob sang Alice, khởi động lại trên APK. Kiểm tra đặt lại mật khẩu và khôi phục biên nhận xóa bằng Chrome và Mailpit trong lab.
-- [ ] Thử hết hạn access/refresh token, hủy đăng xuất trình duyệt và quay lại lời mời trên APK. Tách riêng ca Google cần chủ tài khoản đăng nhập.
+- [x] Thử hết hạn access/refresh token, hủy đăng xuất trình duyệt và quay lại lời mời trên APK. Tách riêng ca Google cần chủ tài khoản đăng nhập. Xem [kết quả ngày 26/12](docs/QA_65_69.md).
 - [ ] Dùng Alice, Bob, Charlie đối chiếu quyền hộp riêng, chưa đến giờ, ngoài vùng, radar và media. Đảm bảo không lộ tâm radar, nội dung khóa, nháp, ảnh hoặc audio của tài khoản trước.
 - [x] Thử chặn, báo cáo và xóa tài khoản lab dùng một lần, kiểm tra DB và media.
 - [ ] Rà cấu hình, log và bản build phát hành để tránh lộ bí mật, tọa độ và lời nhắn. Chặn phát hành nếu còn truy cập sai quyền.

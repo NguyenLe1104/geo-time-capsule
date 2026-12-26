@@ -1271,6 +1271,59 @@ test('receipt lookup bounds stalled decoding and retries without a session or re
   assert.equal(calls, 2);
 });
 
+test('canceling the camera keeps the draft and the library can still save a photo', async () => {
+  const saved = [];
+  const released = [];
+  const { selectDraftPhoto } = load('data/draft-media.ts', {
+    react: {}, 'expo-audio': {},
+    'expo-image-picker': {
+      requestCameraPermissionsAsync: async () => ({ granted: true }),
+      launchCameraAsync: async () => ({ canceled: true, assets: null }),
+      launchImageLibraryAsync: async () => ({ assets: [{ uri: 'file:///input', width: 800 }] }),
+    },
+    'expo-image-manipulator': {
+      SaveFormat: { JPEG: 'jpeg' },
+      ImageManipulator: { manipulate: () => ({
+        renderAsync: async () => ({
+          saveAsync: async () => ({ uri: 'file:///output.jpg' }),
+          release: () => released.push('image'),
+        }),
+        release: () => released.push('manipulator'),
+      }) },
+    },
+  });
+  const save = async uri => { saved.push(uri); };
+  await selectDraftPhoto('camera', save);
+  assert.deepEqual(saved, []);
+  await selectDraftPhoto('library', save);
+  assert.deepEqual(saved, ['file:///output.jpg']);
+  assert.deepEqual(released, ['image', 'manipulator']);
+});
+
+test('unavailable camera and library keep native details private and preserve the draft', async () => {
+  let granted = false;
+  let attempts = 0;
+  const unavailable = async () => {
+    attempts++;
+    throw new Error('Failed to resolve activity for private file');
+  };
+  const { selectDraftPhoto } = load('data/draft-media.ts', {
+    react: {}, 'expo-audio': {}, 'expo-image-manipulator': {},
+    'expo-image-picker': {
+      requestCameraPermissionsAsync: async () => ({ granted }),
+      launchCameraAsync: unavailable,
+      launchImageLibraryAsync: unavailable,
+    },
+  });
+  const save = () => assert.fail('must preserve existing photo');
+  await assert.rejects(selectDraftPhoto('camera', save), { message: 'Hãy cấp quyền camera.' });
+  assert.equal(attempts, 0);
+  granted = true;
+  await assert.rejects(selectDraftPhoto('camera', save), { message: 'Không thể mở camera. Hãy chọn ảnh từ thư viện.' });
+  await assert.rejects(selectDraftPhoto('library', save), { message: 'Không thể mở thư viện ảnh. Hãy thử lại.' });
+  assert.equal(attempts, 2);
+});
+
 test('recorder handles denied permission, native start failure and retry without losing the draft', async () => {
   let granted = false, blocked = true, modeUnavailable = true;
   const modes = [], saved = [];

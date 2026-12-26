@@ -2,6 +2,10 @@
 
 ## Buổi 65–69 · Nghiệm thu trước beta
 
+Ngày 26/12/2026, tiếp tục từ 7906328. [Bảng task](docs/management/TASK_BOARD.md) đã đối chiếu PR #4–16. Kiểm tra lại trong worktree riêng, không đưa thay đổi expo-mcp cục bộ vào bản thử. Node đạt 147/147, verify với Go Docker, smoke và export Android đạt 9/9, xuất iOS thành công. Hai lượt Khám phá 120 giây không có lỗi. GeoQA50 tự phục hồi khi API bị dừng giữa POST publish, chỉ ghi một hộp và một sự kiện. Đã sửa lỗi kỹ thuật khi không mở được trình chọn ảnh và hai thao tác trong kịch bản Android.
+
+Checklist 65–69 đạt 19/27. GeoQA50 đạt 16/16 bước trên bản 25/12. Bản 26/12 cài đè giữ lời mời, kiểm tra lại thông báo camera và đạt 7/7 bước quyền GPS. Lỗi ảnh có thể che lỗi mic trong màn sửa nháp. Tiếp tục theo [bằng chứng và điều kiện buổi 70–75](docs/QA_65_69.md). Đã thử khôi phục, quay lui và kiểm tra luật cảnh báo ở lab. HTTPS preview trả 404 và EAS production chưa có biến URL. Cần thiết bị thật, cấu hình dịch vụ và bản ứng viên trước khi mở beta ngoài lab.
+
 Ngày 25/12/2026, tiếp tục từ fcd93c2. Đã xử lý trường hợp treo khi kiểm tra biên nhận xóa tài khoản và lỗi kỹ thuật khi máy không thể bắt đầu ghi âm. Node đạt 145/145, verify với smoke và export đạt 9/9, export iOS thành công. Hai tài khoản mới đã hoàn tất hai đường vào app trên GeoQA50. Xem [đợt kiểm tra bổ sung](docs/QA_65_69.md) và các ô còn mở trong kế hoạch.
 
 [TASK-020](docs/management/tasks/TASK-020.md) · [Kết quả và ca còn chờ](docs/QA_65_69.md) · [Checklist](PROJECT_PLAN.md)
