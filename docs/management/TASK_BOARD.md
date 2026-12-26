@@ -38,26 +38,35 @@ Xem [checklist và tiêu chí nghiệm thu](../../PROJECT_PLAN.md) và [điểm 
 
 | ID | Task | Track | Primary Owner | Reviewer | Dependencies | Status | Ghi chú |
 |---|---|---|---|---|---|---|---|
-| [TASK-001](tasks/TASK-001.md) | API tài khoản và an toàn | Backend | Codex | Fresh session | Lab | `REVIEW` | Buổi 37–41, 43 |
-| [TASK-002](tasks/TASK-002.md) | Luồng an toàn trong app | Mobile UI | Mobile | Fresh session | TASK-001 | `REVIEW` | Buổi 36–41, 43–44 |
+| [TASK-001](tasks/TASK-001.md) | API tài khoản và an toàn | Backend | Codex | Fresh session | Lab | `DONE` | Buổi 37–41, 43 · PR #4 |
+| [TASK-002](tasks/TASK-002.md) | Luồng an toàn trong app | Mobile UI | Mobile | Fresh session | TASK-001 | `DONE` | Buổi 36–41, 43–44 · PR #4 |
 | [TASK-003](tasks/TASK-003.md) | Danh tính, vận hành và nghiệm thu Android | Infra | Codex | Fresh session | TASK-001 | `BLOCKED` | Buổi 36, 42–45 |
-| [TASK-004](tasks/TASK-004.md) | Mở rộng hộp và Hẹn mở ở hai nơi | Backend | Codex | Fresh session | PR #4 | `REVIEW` | Sau buổi 45 |
-| [TASK-005](tasks/TASK-005.md) | Mobile và giao diện sổ hành trình | Mobile | Codex | Fresh session | TASK-004 | `REVIEW` | Sau buổi 45 |
+| [TASK-004](tasks/TASK-004.md) | Mở rộng hộp và Hẹn mở ở hai nơi | Backend | Codex | Fresh session | PR #4 | `DONE` | Sau buổi 45 · PR #5 |
+| [TASK-005](tasks/TASK-005.md) | Mobile và giao diện sổ hành trình | Mobile | Codex | Fresh session | TASK-004 | `DONE` | Sau buổi 45 · PR #5 |
 | [TASK-006](tasks/TASK-006.md) | Nghiệm thu đa nền tảng và QR | QA | Codex | Fresh session | TASK-004, TASK-005 | `BLOCKED` | Thiết bị và buổi thử QR |
 | [TASK-007](tasks/TASK-007.md) | Buổi 46 · Audit toàn dự án | QA | Codex | Independent Reviewer | master 160097f | `DONE` | [Báo cáo](../AUDIT_REPORT.md) · PR #6 |
 | [TASK-008](tasks/TASK-008.md) | Buổi 47 · Phiên, GPS, bản nháp và worker | Fullstack | Codex | Independent Reviewer | TASK-007 | `DONE` | PR #6 · Kiểm thử bổ sung tại TASK-009, còn nghiệm thu Android thật |
 | [TASK-009](tasks/TASK-009.md) | Buổi 46–49 · Dọn nháp, phục hồi và phân trang | Fullstack | Codex | Fresh session | PR #6 | `DONE` | PR #7 · A46-05, A46-07, Kafka và CI |
 | [TASK-010](tasks/TASK-010.md) | Buổi 50 · Android E2E | QA | Codex | Fresh session | PR #7 | `DONE` | PR #8 · [Kết quả APK](../../PROJECT_STATUS.md#buổi-50--17122026) · geofence độc lập chờ Android thật |
 | [TASK-011](tasks/TASK-011.md) | Buổi 51 · Tải đồng thời | Backend / Infra | Codex | Fresh session | PR #8 | `DONE` | [Kết quả tải](../../PROJECT_STATUS.md#buổi-51--17122026) |
-| [TASK-012](tasks/TASK-012.md) | Nghiệp vụ và hợp đồng 52–59 | Backend / Contract | Codex | Fresh session | PR #9 | `REVIEW` | Buổi 52–59 |
-| [TASK-013](tasks/TASK-013.md) | Màn hình 52, 54–59 | Mobile UI | Mobile | Fresh session | PR #9 | `REVIEW` | Buổi 52–59 |
-| [TASK-014](tasks/TASK-014.md) | Buổi 53 · Hàng đợi gửi khi mất mạng | Mobile Device | Offline | Fresh session | PR #9 | `REVIEW` | Buổi 52–59 |
-| [TASK-015](tasks/TASK-015.md) | Buổi 52 · Tự động xử lý xóa danh tính | Infra | Erasure | Fresh session | PR #9 | `REVIEW` | Buổi 52–59 |
-| [TASK-016](tasks/TASK-016.md) | Buổi 61 · Kiểm tra UX và thiết kế luồng | Product Design | Codex | Fresh session | bd95f50 | `REVIEW` | [Đánh giá](../UX_AUDIT_61.md) và [mẫu thử](../ux-61.html) |
-| [TASK-017](tasks/TASK-017.md) | Buổi 61.1 · Sửa UX thực tế | Mobile | Codex | Fresh session | TASK-016 | `REVIEW` | Bảy điểm UX |
-| [TASK-018](tasks/TASK-018.md) | Buổi 62 · Giao diện Bến | Mobile UI | Codex | Fresh session | TASK-017 | `REVIEW` | Xanh biển sâu và Manrope |
-| [TASK-019](tasks/TASK-019.md) | Buổi 63 · Đăng nhập và đăng ký iOS, Android | Mobile, Keycloak | Codex | Fresh session | TASK-018 | `REVIEW` | [Lab và cấu hình Google, Apple](../AUTHENTICATION.md) |
-| [TASK-020](tasks/TASK-020.md) | Buổi 65–69 · Nghiệm thu trước beta | Mobile, QA | Codex | Fresh session | TASK-019 | `REVIEW` | [Đợt 25/12 và các ca chưa nghiệm thu](../QA_65_69.md) |
+| [TASK-012](tasks/TASK-012.md) | Nghiệp vụ và hợp đồng 52–59 | Backend / Contract | Codex | Fresh session | PR #9 | `DONE` | Buổi 52–59 · PR #10 |
+| [TASK-013](tasks/TASK-013.md) | Màn hình 52, 54–59 | Mobile UI | Mobile | Fresh session | PR #9 | `DONE` | Buổi 52–59 · PR #10 |
+| [TASK-014](tasks/TASK-014.md) | Buổi 53 · Hàng đợi gửi khi mất mạng | Mobile Device | Offline | Fresh session | PR #9 | `DONE` | Buổi 52–59 · PR #10 |
+| [TASK-015](tasks/TASK-015.md) | Buổi 52 · Tự động xử lý xóa danh tính | Infra | Erasure | Fresh session | PR #9 | `DONE` | Buổi 52–59 · PR #10 |
+| [TASK-016](tasks/TASK-016.md) | Buổi 61 · Kiểm tra UX và thiết kế luồng | Product Design | Codex | Fresh session | bd95f50 | `DONE` | [Đánh giá](../UX_AUDIT_61.md) và [mẫu thử](../ux-61.html) · PR #11 |
+| [TASK-017](tasks/TASK-017.md) | Buổi 61.1 · Sửa UX thực tế | Mobile | Codex | Fresh session | TASK-016 | `DONE` | Bảy điểm UX · PR #12 |
+| [TASK-018](tasks/TASK-018.md) | Buổi 62 · Giao diện Bến | Mobile UI | Codex | Fresh session | TASK-017 | `DONE` | Xanh biển sâu và Manrope · PR #13 |
+| [TASK-019](tasks/TASK-019.md) | Buổi 63 · Đăng nhập và đăng ký iOS, Android | Mobile, Keycloak | Codex | Fresh session | TASK-018 | `REVIEW` | [Lab và cấu hình Google, Apple](../AUTHENTICATION.md) · PR #14 · Chờ xác nhận iPhone và OAuth thật |
+| [TASK-020](tasks/TASK-020.md) | Buổi 65–69 · Nghiệm thu trước beta | Mobile, QA | Codex | Fresh session | TASK-019 | `REVIEW` | [PR #15–16 · QA 26/12, còn ca chưa nghiệm thu](../QA_65_69.md) |
+
+### Đối chiếu ngày 26/12/2026
+
+PR #4–16 đã vào master, có ai-reviewed, automerge, CI thành công và không còn luồng nhận xét chưa xử lý. Đối chiếu mục 6 và 9 của từng phiếu với [bằng chứng QA](../QA_65_69.md). Bảng này ghi trạng thái hiện tại. Phiếu cũ giữ nguyên báo cáo ở thời điểm gửi review.
+
+- TASK-001/002 và 004/005 hoàn tất phần triển khai. Nghiệm thu thiết bị, dịch vụ và QR thực địa tiếp tục ở TASK-003/006.
+- TASK-012–015 hoàn tất phần hợp đồng, UI, hàng đợi và worker trong lab. Thử đổi mạng khi tải media và kiểm duyệt trên hai nền tảng vẫn thuộc đợt nghiệm thu.
+- TASK-016–018 đã có audit, mẫu thử và kiểm tra APK. TASK-019 đã merge nhưng còn thiếu bằng chứng đăng nhập trên iPhone và nhà cung cấp thật. TASK-020 giữ REVIEW cho đợt lab, chưa đủ điều kiện phát hành.
+- [Buổi 70–75](../../PROJECT_PLAN.md) đang chuẩn bị. Đã bắt đầu hồi quy và diễn tập hạ tầng. Còn chờ cấu hình push, duyệt nhận diện, môi trường HTTPS, hai máy thật, người thử và hồ sơ store.
 
 ### Nghiệm thu còn mở
 
